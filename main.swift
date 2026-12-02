@@ -6001,6 +6001,7 @@ final class PetController: NSObject {
         let awayUntil: CFTimeInterval
         let to: String
         let screen: CGRect
+        let leaveBy: CFTimeInterval    // bu ana kadar ekrandan çıkamadıysa (bir şey kenarda tuttuysa) yine de gizlenip yola çıkar
     }
     let visitNet = VisitNet()
     let visitModel = VisitModel()
@@ -8250,7 +8251,7 @@ final class PetController: NSObject {
             self.closeVisit()
             self.endGesture()
             self.outgoing = Outgoing(phase: 0, dir: dir, homeX: self.panel.frame.minX, speed: speed,
-                                     awayUntil: now + exitT + dur, to: who, screen: scr)
+                                     awayUntil: now + exitT + dur, to: who, screen: scr, leaveBy: now + exitT + 1)
             self.flash = ("\(who) yolundayım! 🏃", 0xB49CFF, now + 2)
             self.sqV -= 1.5; self.brainV -= 250
         }
@@ -8264,7 +8265,7 @@ final class PetController: NSObject {
         case 0:
             state.walking = true; state.facing = o.dir; state.walkPhase += dt * 15
             f.origin.x += o.dir * o.speed * dt
-            if (o.dir < 0 && f.maxX < o.screen.minX - 2) || (o.dir > 0 && f.minX > o.screen.maxX + 2) {
+            if (o.dir < 0 && f.maxX < o.screen.minX - 2) || (o.dir > 0 && f.minX > o.screen.maxX + 2) || now >= o.leaveBy {
                 o.phase = 1
                 state.walking = false
                 panel.orderOut(nil)                     // başka ekranda yarım görünmesin
@@ -8608,7 +8609,7 @@ final class PetController: NSObject {
 
     /// Öfke patlar: 8 fantastik hareketten biri (son üçü tekrar etmez)
     func startRage(_ forced: RageMove? = nil) {
-        guard gChar == .zombie, !state.dragging else { return }
+        guard gChar == .zombie, !state.dragging, outgoing == nil else { return }          // ziyaretteyken patlamaz (pencereyi ekrana geri çekerdi)
         let now = CACurrentMediaTime()
         if rageStart != nil { finishRage(now) }
         endAct()
