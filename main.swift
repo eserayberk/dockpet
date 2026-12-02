@@ -9492,14 +9492,86 @@ enum AutoStart {
     }
 }
 
+// MARK: - Otomatik güncelleme (GitHub release)
+
+enum Updater {
+    static let api = URL(string: "https://api.github.com/repos/quaxel/dockpet/releases/latest")!
+
+    /// Daha yeni bir release varsa DMG'sini indirip uygulamanın yanına açar ve bu süreç kapanınca
+    /// eskiyle yer değiştirip yeniyi başlatacak betiği çalıştırır. true dönerse çağıran uygulamayı kapatmalı.
+    static func install() async -> Bool {
+        let fm = FileManager.default
+        let app = URL(fileURLWithPath: Bundle.main.bundlePath)
+        let dir = app.deletingLastPathComponent()
+        let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        // yalnızca kurulu kopya güncellenir (proje klasöründeki derleme değil)
+        guard app.path.contains("/Applications/"), fm.isWritableFile(atPath: dir.path),
+              let (d, _) = try? await URLSession.shared.data(from: api),
+              let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
+              let tag = (o["tag_name"] as? String)?.trimmingCharacters(in: CharacterSet(charactersIn: "v")),
+              tag.compare(current, options: .numeric) == .orderedDescending,
+              let s = (o["assets"] as? [[String: Any]])?.compactMap({ $0["browser_download_url"] as? String })
+                  .first(where: { $0.hasSuffix(".dmg") }),
+              let dmgURL = URL(string: s) else { return false }
+        NSLog("DockPet güncelleme: \(current) → \(tag)")
+
+        let tmp = fm.temporaryDirectory.appendingPathComponent("dockpet-update-\(UUID().uuidString)")
+        let dmg = tmp.appendingPathComponent("DockPet.dmg"), mnt = tmp.appendingPathComponent("mnt")
+        let new = dir.appendingPathComponent(".DockPet-update.app")
+        defer { try? fm.removeItem(at: tmp) }
+        guard (try? fm.createDirectory(at: mnt, withIntermediateDirectories: true)) != nil,
+              let (file, _) = try? await URLSession.shared.download(from: dmgURL),
+              (try? fm.moveItem(at: file, to: dmg)) != nil,
+              run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mnt.path, dmg.path])
+        else { NSLog("DockPet güncelleme: indirilemedi"); return false }
+        try? fm.removeItem(at: new)
+        let copied = run("/usr/bin/ditto", [mnt.appendingPathComponent("DockPet.app").path, new.path])
+        _ = run("/usr/bin/hdiutil", ["detach", "-force", mnt.path])
+        let v = NSDictionary(contentsOf: new.appendingPathComponent("Contents/Info.plist"))?["CFBundleShortVersionString"] as? String
+        guard copied, v == tag, fm.isExecutableFile(atPath: new.appendingPathComponent("Contents/MacOS/DockPet").path) else {
+            NSLog("DockPet güncelleme: paket geçersiz")
+            try? fm.removeItem(at: new)
+            return false
+        }
+        // biz kapanınca: eskiyi kenara al, yeniyi yerine koy (olmazsa eskiyi geri koy), aç
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", #"while kill -0 $0 2>/dev/null; do sleep 0.2; done; rm -rf "$2.old"; mv "$1" "$2.old" && { mv "$2" "$1" || mv "$2.old" "$1"; }; rm -rf "$2.old" "$2"; open "$1""#,
+                       String(getpid()), app.path, new.path]
+        return (try? p.run()) != nil
+    }
+
+    private static func run(_ exe: String, _ args: [String]) -> Bool {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: exe)
+        p.arguments = args
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return false }
+        p.waitUntilExit()
+        return p.terminationStatus == 0
+    }
+}
+
 // MARK: - Uygulama
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var controller: PetController?
+    var updateTimer: Timer?
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller = PetController()
         if CommandLine.arguments.contains("--open-settings") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.controller?.openSettings() }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.checkUpdate() }
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.checkUpdate() }
+    }
+
+    /// Yeni release varsa kurup yeniden başlar; zombi ziyaretteyse bir sonraki denetimi bekler.
+    func checkUpdate() {
+        guard controller?.outgoing == nil else { return }
+        Task { @MainActor in
+            if await Updater.install() { controller?.quit() }
         }
     }
 }

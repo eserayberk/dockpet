@@ -24,6 +24,8 @@ Hazır paket: [`dist/DockPet.dmg`](dist/DockPet.dmg) (Apple Silicon + Intel). DM
 
 İlk açılışta "Apple doğrulayamadı" uyarısı çıkarsa: **Sistem Ayarları → Gizlilik ve Güvenlik → "Yine de Aç"**. Yerel ağ izni sorulursa "İzin Ver" de (arkadaş ziyaretleri için gerekli).
 
+Kurulduktan sonra DockPet kendini günceller: açılıştan 30 sn sonra ve 6 saatte bir GitHub'daki son release'e bakar, daha yeni bir sürüm varsa indirip kurar ve yeniden başlar.
+
 ## Derleme
 
 ```bash
@@ -32,12 +34,22 @@ Hazır paket: [`dist/DockPet.dmg`](dist/DockPet.dmg) (Apple Silicon + Intel). DM
 ./package.sh          # Apple Silicon + Intel evrensel dist/DockPet.dmg üretir
 ```
 
+Sürüm numarası son `v*` etiketinden gelir (etiket yoksa `1.0`); elle vermek için `VERSION=1.2 ./build.sh`.
+
 `package.sh`, Mac'te "Developer ID Application" sertifikası varsa onunla imzalar. Apple onayı (notarization) için:
 
 ```bash
 xcrun notarytool store-credentials dockpet --apple-id <e-posta> --team-id <TAKIM> --password <uygulamaya özel şifre>
 NOTARY_PROFILE=dockpet ./package.sh
 ```
+
+## Yeni sürüm yayınlama
+
+```bash
+git tag v1.1 && git push origin v1.1
+```
+
+GitHub Actions DMG'yi derleyip release'i açar, kurulu kopyalar kendini günceller. Ayrıntılar, kurallar ve sorun giderme: [`RELEASING.md`](RELEASING.md).
 
 ## Proje yapısı
 
@@ -48,6 +60,8 @@ NOTARY_PROFILE=dockpet ./package.sh
 | `art/` | Blender modeli (`monster.blend`), üretim scripti (`build_monster.py`) ve render edilen kareler |
 | `previews/` | Karakter tasarım önizlemeleri |
 | `DockPet.app`, `dist/` | Derlenmiş uygulama ve DMG |
+| `.github/workflows/release.yml` | `v*` etiketiyle release derleyip yayınlayan iş akışı |
+| `RELEASING.md` | Yeni sürüm yayınlama rehberi |
 
 Önizleme render'ı: `DockPet.app/Contents/MacOS/DockPet --render <klasör>`
 

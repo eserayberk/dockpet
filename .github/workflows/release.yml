@@ -1,0 +1,17 @@
+# v* etiketi push'lanınca DMG'yi derleyip GitHub release'i oluşturur; kurulu DockPet'ler bunu görüp kendini günceller.
+#   git tag v1.1 && git push origin v1.1
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-26   # Xcode 26: FoundationModels (cihaz üstü AI) derlemeye girsin
+    steps:
+      - uses: actions/checkout@v5
+      - run: VERSION=${GITHUB_REF_NAME#v} ./package.sh
+      - run: gh release create "$GITHUB_REF_NAME" dist/DockPet.dmg --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
