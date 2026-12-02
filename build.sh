@@ -8,6 +8,8 @@ set -e
 cd "$(dirname "$0")"
 
 APP=DockPet.app
+VERSION=${VERSION:-$(git describe --tags --abbrev=0 2>/dev/null | sed "s/^v//")}   # son v* etiketi; uygulama release'lerle bunu kıyaslar
+VERSION=${VERSION:-1.0}
 ARCHS=(${=ARCHS:-arm64})
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
@@ -31,7 +33,7 @@ else
   rm -rf "$TMP"
 fi
 
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -41,7 +43,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key><string>local.dockpet</string>
   <key>CFBundleExecutable</key><string>DockPet</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
