@@ -1,1 +1,23 @@
+# macOS
 .DS_Store
+.AppleDouble
+.Spotlight-V100
+.Trashes
+
+# Blender yedekleri
+*.blend1
+*.blend2
+
+# Python
+__pycache__/
+*.pyc
+
+# Xcode / Swift
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+
+# Araç önbellekleri
+.cache/
+.claude/

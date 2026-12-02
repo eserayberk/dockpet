@@ -1,1 +1,56 @@
-# dockpet
+# DockPet 🧟
+
+Dock'un üstünde yaşayan, sürükleyip istediğin yere koyabildiğin bir zombi. macOS menü çubuğu/Dock'u kalabalık yapmaz (`LSUIElement`), sadece ekranda dolaşır.
+
+## Özellikler
+
+- **Etkileşim:** Zombiyi sürükle, fırlat, tıkla. Çok dürtersen sinirlenir ve fantastik "öfke patlaması" hareketleri yapar.
+- **Canlı davranış:** Boşta kendi kendine tuhaflıklar yapar; parçaları (eller, gözler, vb.) ayrı ayrı canlanır.
+- **Ziyaret:** Aynı yerel ağdaki bir arkadaşının DockPet'ine (Bonjour, `_dockpet._tcp`) bir hareket gönder; zombin gidip hareketi yapar ve geri döner.
+- **Zombiyi besle:** Dosya bırak, çiğneyip işler.
+- **Pano geçmişi, hatırlatıcılar, sohbet paneli.**
+- **Claude Code ve YouTube özetleri:** Claude Code (headless) bağlantısı ve hook'ları; YouTube özetleri için Antigravity CLI (`agy`, Gemini).
+- **Klavye kısayolları** (sistem çapında, izin gerektirmez): `⌃⌥R` rastgele patlama, `⌃⌥1…8` hareketler, `⌃⌥N` nah, `⌃⌥S` sakinleştir. Ayarlar → Kısayollar'dan değiştirilebilir.
+- **Ayarlar:** Boyut (0.1x–2x), "ayıp hareketler", "ziyaretçi kabul et", bilgisayar açılınca başlatma.
+
+## Gereksinimler
+
+- macOS 14 (Sonoma) veya üstü
+- Derlemek için Xcode komut satırı araçları (`swiftc`)
+
+## Kurulum
+
+Hazır paket: [`dist/DockPet.dmg`](dist/DockPet.dmg) (Apple Silicon + Intel). DMG'yi aç, DockPet'i Uygulamalar'a sürükle.
+
+İlk açılışta "Apple doğrulayamadı" uyarısı çıkarsa: **Sistem Ayarları → Gizlilik ve Güvenlik → "Yine de Aç"**. Yerel ağ izni sorulursa "İzin Ver" de (arkadaş ziyaretleri için gerekli).
+
+## Derleme
+
+```bash
+./build.sh            # sadece derler → DockPet.app
+./build.sh install    # derler, ~/Applications'a kurar ve başlatır
+./package.sh          # Apple Silicon + Intel evrensel dist/DockPet.dmg üretir
+```
+
+`package.sh`, Mac'te "Developer ID Application" sertifikası varsa onunla imzalar. Apple onayı (notarization) için:
+
+```bash
+xcrun notarytool store-credentials dockpet --apple-id <e-posta> --team-id <TAKIM> --password <uygulamaya özel şifre>
+NOTARY_PROFILE=dockpet ./package.sh
+```
+
+## Proje yapısı
+
+| Yol | Açıklama |
+| --- | --- |
+| `main.swift` | Tüm uygulama (AppKit + SwiftUI): çizim, fizik, ayarlar, ziyaret, sohbet vb. |
+| `build.sh`, `package.sh` | Derleme ve DMG paketleme scriptleri |
+| `art/` | Blender modeli (`monster.blend`), üretim scripti (`build_monster.py`) ve render edilen kareler |
+| `previews/` | Karakter tasarım önizlemeleri |
+| `DockPet.app`, `dist/` | Derlenmiş uygulama ve DMG |
+
+Önizleme render'ı: `DockPet.app/Contents/MacOS/DockPet --render <klasör>`
+
+## Lisans
+
+[MIT](LICENSE)
