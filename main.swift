@@ -9008,13 +9008,6 @@ final class PetController: NSObject {
         if !walkMode { saveX() }
     }
 
-    @objc func toggleEffects() { effects.toggle() }
-
-    @objc func quit() {
-        saveX()
-        NSApp.terminate(nil)
-    }
-
     // MARK: Menü çubuğu simgesi: göster/gizle, ayarlar, çıkış
 
     func setupStatusItem() {
@@ -9043,6 +9036,13 @@ final class PetController: NSObject {
     @objc func settingsFromMenu() {
         if petHidden { toggleHidden() }
         openSettings()
+    }
+
+    @objc func toggleEffects() { effects.toggle() }
+
+    @objc func quit() {
+        saveX()
+        NSApp.terminate(nil)
     }
 }
 
