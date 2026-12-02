@@ -1452,9 +1452,16 @@ func sparkle(_ c: CGPoint, _ r: CGFloat, rot: CGFloat) -> Path {
     return p
 }
 
-func drawParticles(_ g: inout GraphicsContext, size: CGSize, s: PetState, front: Bool, wide: Bool = false) {
-    let o = wide ? s.wideOrigin : s.origin
-    for q in s.particles where q.wide == wide && (wide || q.front == front) {
+/// Parçacık pet penceresine tamamen sığıyor mu (sığmayanın dışarıdaki kısmını tam ekran katmanı çizer)
+func fitsPetWindow(_ q: Particle, _ s: PetState) -> Bool {
+    let e = q.size * 3 + 6                       // en geniş çizim: zerre ışıltısı (3 × boyut) + sallanma
+    return CGRect(origin: s.origin, size: winSize()).insetBy(dx: e, dy: e).contains(q.p)
+}
+
+/// spill: tam ekran katmanında, pet penceresinden taşan (geniş olmayan) parçacıklar
+func drawParticles(_ g: inout GraphicsContext, size: CGSize, s: PetState, front: Bool, wide: Bool = false, spill: Bool = false) {
+    let o = wide || spill ? s.wideOrigin : s.origin
+    for q in s.particles where spill ? !q.wide && !fitsPetWindow(q, s) : q.wide == wide && (wide || q.front == front) {
         let lx = q.p.x - o.x
         let ly = size.height - (q.p.y - o.y)
         let fadeIn = min(q.age / 0.2, 1)
@@ -1979,6 +1986,12 @@ func drawScreenFx(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetSta
     }
     drawMoveVisuals(&g, size: size, t: t, s: s, o: o)
     if let gd = s.guest { drawGuest(&g, size: size, t: t, gd: gd, o: o) }
+    // pencereden taşan parçacıkların yalnız dışarıdaki kısmı: içini pet penceresi çiziyor (önde/arkada sırası korunur)
+    var sg = g
+    let pw = winSize()
+    sg.clip(to: Path(CGRect(x: s.origin.x - o.x, y: size.height - (s.origin.y - o.y) - pw.height, width: pw.width, height: pw.height)),
+            options: .inverse)
+    drawParticles(&sg, size: size, s: s, front: true, spill: true)
     drawParticles(&g, size: size, s: s, front: true, wide: true)
 }
 
@@ -5410,6 +5423,7 @@ final class PetController: NSObject {
     var lastDragT: CFTimeInterval = 0
     var dragVX: CGFloat = 0
     var dragSamples: [(t: CFTimeInterval, p: CGPoint)] = []
+    var exactOrigin: NSPoint?                  // AppKit pencere konumunu tam sayıya aşağı yuvarlar: yavaş adımlar (yürüme) kaybolmasın
     var vx: CGFloat = 0                        // fırlatma: yatay hız
     var thrown = false                         // fırlatıldı, henüz durmadı
     var wallHits = 0
@@ -5817,6 +5831,21 @@ final class PetController: NSObject {
         screen.visibleFrame.minY - kFootPad
     }
 
+    /// Ekranın sol (-1) / sağ (1) kenarında, ayak hizasını kapsayan bitişik bir monitör var mı (varsa kenar duvar değil, geçilir)
+    func edgeOpen(_ s: NSScreen, _ side: CGFloat, _ f: NSRect) -> Bool {
+        let footY = f.minY + kFootPad + 2
+        return NSScreen.screens.contains { o in
+            o != s && abs(side < 0 ? o.frame.maxX - s.frame.minX : o.frame.minX - s.frame.maxX) < 1
+                && o.frame.minY <= footY && footY < o.frame.maxY
+        }
+    }
+
+    /// Pencerenin sol kenarı için yatay sınırlar: bitişik monitör olan tarafta sınır yok
+    func xLimits(_ s: NSScreen, _ f: NSRect) -> (lo: CGFloat, hi: CGFloat) {
+        (edgeOpen(s, -1, f) ? -.greatestFiniteMagnitude : s.frame.minX - 60,
+         edgeOpen(s, 1, f) ? .greatestFiniteMagnitude : s.frame.maxX - f.width + 60)
+    }
+
     func currentScreen(for f: NSRect) -> NSScreen {
         let foot = NSPoint(x: f.midX, y: f.minY + kFootPad + 2)
         if let s = NSScreen.screens.first(where: { $0.frame.contains(foot) }) { return s }
@@ -5838,6 +5867,7 @@ final class PetController: NSObject {
         last = now
 
         var f = panel.frame
+        if !state.dragging, let e = exactOrigin, abs(e.x - f.minX) < 1, abs(e.y - f.minY) < 1 { f.origin = e }   // başka yerden taşınmadıysa küsurat korunur
         let screen = currentScreen(for: f)
         let ground = PetController.ground(of: screen)
 
@@ -5848,7 +5878,7 @@ final class PetController: NSObject {
             state.airborne = true
             brainTiltV += (-dragVX * 0.02 - state.brainTilt) * 40 * dt
         } else {
-            if vx == 0 && outgoing == nil { f.origin.x = max(screen.frame.minX - 60, min(screen.frame.maxX - f.width + 60, f.origin.x)) }
+            if vx == 0 && outgoing == nil { let l = xLimits(screen, f); f.origin.x = max(l.lo, min(l.hi, f.origin.x)) }
 
             if let j = pendingJumpAt, now >= j {
                 pendingJumpAt = nil
@@ -5868,11 +5898,11 @@ final class PetController: NSObject {
                 if abs(vx) < 8 && !air { vx = 0 }
                 let half = 54 * gSize
                 let sf = screen.frame
-                if f.midX - half < sf.minX && vx < 0 {
+                if f.midX - half < sf.minX && vx < 0 && !edgeOpen(screen, -1, f) {
                     f.origin.x += sf.minX - (f.midX - half)
                     bonk(side: -1, speed: -vx, at: pt(sf.minX + 2, f.minY + kFootPad + svgHeight(400)))
                     vx = -vx * 0.55
-                } else if f.midX + half > sf.maxX && vx > 0 {
+                } else if f.midX + half > sf.maxX && vx > 0 && !edgeOpen(screen, 1, f) {
                     f.origin.x -= (f.midX + half) - sf.maxX
                     bonk(side: 1, speed: vx, at: pt(sf.maxX - 2, f.minY + kFootPad + svgHeight(400)))
                     vx = -vx * 0.55
@@ -5900,7 +5930,7 @@ final class PetController: NSObject {
                 vy -= 1800 * max(0.35, gSize) * dt
                 f.origin.y += vy * dt
                 state.airborne = true
-                if f.origin.y <= ground {
+                if f.origin.y <= ground && vy <= 0 {                      // zemin altından başlayan zıplama hemen inmesin
                     f.origin.y = ground
                     let impact = -vy
                     if thrown && impact > 900 || wallHits >= 2 {
@@ -5926,6 +5956,9 @@ final class PetController: NSObject {
                         add(q)
                     }
                 }
+            } else if walkingNow && ground - f.origin.y > 2 {
+                // yürürken daha yüksek zeminli (Dock'lu) monitöre geçti: zıplayarak çıkar
+                vy = sqrt(2 * 1800 * max(0.35, gSize) * (ground - f.origin.y + 14 * max(0.4, gSize)))
             } else {
                 f.origin.y = ground
                 state.airborne = false
@@ -6005,6 +6038,7 @@ final class PetController: NSObject {
         }
 
         if f.origin != panel.frame.origin { panel.setFrameOrigin(f.origin) }
+        exactOrigin = f.origin
         state.origin = panel.frame.origin
         if settingsIsOpen { positionSettings() }
         if clipIsOpen { positionClipboard() }
@@ -6213,8 +6247,11 @@ final class PetController: NSObject {
             for i in state.fx.indices { state.fx[i].age += dt }
             state.fx.removeAll { $0.age >= $0.life }
         }
+        // pencereden taşan parçacık varsa tam ekran katmanı açılır ki pencere kenarında kesilmesin
+        let spilling = state.particles.contains { !$0.wide && !fitsPetWindow($0, state) }
+        if spilling { showFxLayer() }
         if fxShown {
-            if state.fx.isEmpty && state.guest == nil && !state.particles.contains(where: \.wide) {
+            if state.fx.isEmpty && state.guest == nil && !spilling && !state.particles.contains(where: \.wide) {
                 if let i = fxIdleSince { if now - i > 0.5 { hideFxLayer() } } else { fxIdleSince = now }
             } else {
                 fxIdleSince = nil
@@ -6313,10 +6350,9 @@ final class PetController: NSObject {
             q.drag = 4
             add(q)
         }
-        let minX = screen.frame.minX - 60
-        let maxX = screen.frame.maxX - f.width + 60
-        if f.origin.x < minX { f.origin.x = minX; state.facing = 1 }
-        if f.origin.x > maxX { f.origin.x = maxX; state.facing = -1 }
+        let l = xLimits(screen, f)
+        if f.origin.x < l.lo { f.origin.x = l.lo; state.facing = 1 }
+        if f.origin.x > l.hi { f.origin.x = l.hi; state.facing = -1 }
     }
 
     // MARK: Sürükle-bırak
@@ -6413,8 +6449,8 @@ final class PetController: NSObject {
         thrown = vx != 0 || vy != 0
         wallHits = 0
         var f = panel.frame
-        let s = currentScreen(for: f)
-        f.origin.x = max(s.frame.minX - 60, min(s.frame.maxX - f.width + 60, f.origin.x))
+        let l = xLimits(currentScreen(for: f), f)
+        f.origin.x = max(l.lo, min(l.hi, f.origin.x))
         panel.setFrameOrigin(f.origin)
         if !thrown { saveX() }
         nextSwitch = CACurrentMediaTime() + 3
