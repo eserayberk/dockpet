@@ -6212,9 +6212,9 @@ final class PetController: NSObject {
         settings.onJump = { [weak self] in self?.jump() }
         settings.onChomp = { [weak self] in self?.chomp(CACurrentMediaTime()) }
         settings.onQuit = { [weak self] in self?.quit() }
-        settings.onUpdate = { [weak self] in self?.manualUpdate() }
         settings.onClose = { [weak self] in self?.closeSettings() }
         settings.onSize = { [weak self] in self?.setPetSize($0) }
+        settings.onUpdate = { [weak self] in self?.manualUpdate() }
         claude.onStatus = { [weak self] in
             guard let self else { return }
             self.chatModel.status = self.claude.status
