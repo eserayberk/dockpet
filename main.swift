@@ -3420,6 +3420,7 @@ func drawEduardo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         bands.fill(E.ridge, with: .color(hex(0xABAE82, 0.66)))
         bands.translateBy(x: -45, y: 65)
         bands.fill(E.ridge, with: .color(hex(0xABAE82, 0.55)))
+        horn.stroke(E.horn, with: .color(hex(0xA3A06C)), lineWidth: 8)        // açık boynuz açık zeminde kaybolmasın: kendi renginin koyusu
     }
     fill(g, E.body, E.fur, E.shadow)
     var belt = g
@@ -3473,20 +3474,23 @@ func drawEduardo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         let salute = s.waving && side > 0
         var reach: CGFloat = 1                                          // kolun boyu (el ayrı çizilir, ezilmez)
         if panic { angle = s.grab == nil ? 66 + CGFloat(sin(t * 12)) * 20 : side * s.hangLimb }
-        else if s.rage > 0.05 { angle = 111 + CGFloat(sin(t * 10 + Double(side))) * 9 }              // iki yumruk havada titrer
-        else if s.stomping && side > 0 { angle = 92 + CGFloat(sin(t * 15)) * 10 }
+        // kollar uzun, omuzlar geniş: kalkık kol kısalır ki güvenli alanda (x 80–830) kalsın
+        else if s.rage > 0.05 { angle = 140 + CGFloat(sin(t * 10 + Double(side))) * 9; reach = 0.68 }   // iki yumruk havada titrer
+        else if s.stomping && side > 0 { angle = 92 + CGFloat(sin(t * 15)) * 10; reach = 0.6 }        // uçta yumruk: daha kısa
         else if salute { angle = 168; reach = 0.55 }                     // kısa ve içe kıvrık: avuç kafanın önünde, yüz hizasında
-        else if s.posing { angle = 96 + CGFloat(sin(t * 3)) * 3 }      // sabit V pozu
-        else if s.stretching { angle = 100 + CGFloat(sin(t * 2.2)) * 14 }  // yavaşça kalkıp iner
+        else if s.posing { angle = 96 + CGFloat(sin(t * 3)) * 3; reach = 0.68 }      // sabit V pozu
+        else if s.stretching { angle = 100 + CGFloat(sin(t * 2.2)) * 14; reach = 0.68 }  // yavaşça kalkıp iner
         else {
             angle += s.yawn * 83 + (side > 0 ? polish * 142 : 0)
+            reach *= 1 - 0.32 * s.yawn
             angle += s.typing * (26 + 26 * max(0, CGFloat(sin(t * 17 + (side > 0 ? .pi : 0)))))      // klavyeye vurur gibi, sırayla
         }
         let ge = s.gesture != nil && side == s.gestureSide ? gestureEnv(s.gestureP) : 0
         let hug = hugArm(s, side: side, panic: panic)
         angle += (87 - angle) * ge
-        // omuzları geniş, kolu uzun: kHugDeg ve uzama eli yandakinin gözüne götürüyordu; daha düşük açı, uzamadan omza iner
-        angle += (56 - angle) * hug
+        // omuz göz hizasında: kHugDeg (100°) ve ×1,35 eli yandakinin gözüne götürür; 30° ve ×1,1 ile el, yandakinin omzuna iner
+        angle += (30 - angle) * hug
+        reach *= 1 + 0.1 * hug
         let wrap = side == s.hugSide ? 0 : s.embrace
         angle += (-68 - angle) * wrap
         reach *= 1 + 0.38 * max(ge, wrap)
@@ -8474,7 +8478,9 @@ func renderPreviews(to dir: String) {
         ("visit_tantrum_komiser", .haydo, .komiser, { h, g in g.tantrumTime = 1.72; g.anger = 1; h.walking = true; h.walkPhase = 3.8; h.mouth = 1.3; return (245, nil) }),
         ("visit_highfive_eduardo", .eduardo, .fox, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(.eduardo, .fox), nil) }),
         ("visit_poke_eduardo", .eduardo, .aira, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 9; return (punchReach(.eduardo), nil) }),
-        ("visit_hug_eduardo", .pati, .eduardo, { h, g in h.hug = 1; h.hugSide = -1; g.hug = 1; g.hugSide = 1; return (kHugReach, nil) }),
+        ("visit_hug_eduardo", .pati, .eduardo, { h, g in h.hug = 1; h.hugSide = -1; g.hug = 1; g.hugSide = 1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_eduardo_komiser", .eduardo, .komiser, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_blob_eduardo", .blob, .eduardo, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
         ("visit_bearhug_mochi", .eduardo, .blob, { h, g in h.tilt = -4; g.embrace = 1; g.hug = 1; g.hugSide = 1; g.squint = 0.65; g.tilt = 10; return (59, nil) }),
         ("visit_bearhug_komiser", .eduardo, .komiser, { h, g in h.tilt = -4; g.embrace = 1; g.hug = 1; g.hugSide = 1; g.squint = 0.65; g.tilt = 10; return (59, nil) }),
         ("visit_hornbump_mochi", .eduardo, .blob, { h, g in g.tilt = 50; g.squint = 0.7; h.mouth = 1.3; h.headDY = -16; return (58, nil) }),
