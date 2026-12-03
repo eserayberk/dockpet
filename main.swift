@@ -2539,12 +2539,12 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
     for (side, off) in [(-1.0, lf), (1.0, rf)] as [(CGFloat, CGFloat)] {
         var lg = g
         lg.translateBy(x: 0, y: off)
-        let cx = 455 + side * 52
-        let leg = Path(roundedRect: CGRect(x: cx - 26, y: 716, width: 52, height: 74), cornerRadius: 24)
+        let cx = 455 + side * 84                                              // taban ≥ 250 birim
+        let leg = Path(roundedRect: CGRect(x: cx - 32, y: 716, width: 64, height: 76), cornerRadius: 27)
         lg.fill(leg, with: grad(leg, [(0, FK.sockHi), (1, FK.sock)]))
         lg.fill(ellipse(cx - side * 10, 774, 12, 6), with: .color(.white.opacity(0.35)))
-        for dx in [-12.0, 0.0, 12.0] as [CGFloat] {                      // pati çizgileri
-            lg.stroke(line(cx + dx, 780, cx + dx, 790), with: .color(hex(0x2A140C, 0.7)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        for dx in [-14.0, 0.0, 14.0] as [CGFloat] {                      // pati çizgileri: çorabın koyusu
+            lg.stroke(line(cx + dx, 778, cx + dx, 790), with: .color(hex(mixHex(FK.sock, 0x000000, 0.35))), style: StrokeStyle(lineWidth: 8, lineCap: .round))
         }
     }
 
@@ -2662,10 +2662,11 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
         var ag = head
         ag.clip(to: FS.head)
         let a = s.anger, top = 600 - 360 * min(1, a * 1.1)
+        let full = Double(angerTintAlpha(.greatestFiniteMagnitude, anger: a, rage: s.rage))     // ortak kızarma: çamur değil kırmızı
         ag.fill(Path(CGRect(x: 180, y: top - 60, width: 560, height: 680 - top)), with: .linearGradient(
             Gradient(stops: [.init(color: hex(0xFF3B2F, 0), location: 0),
-                             .init(color: hex(0xF02E27, 0.4 * Double(a) + 0.12 * Double(s.rage)), location: 0.22),
-                             .init(color: hex(0xF02E27, 0.55 * Double(a) + 0.12 * Double(s.rage)), location: 1)]),
+                             .init(color: hex(0xF02E27, full * 0.72), location: 0.22),
+                             .init(color: hex(0xF02E27, full), location: 1)]),
             startPoint: pt(0, top - 60), endPoint: pt(0, 600)))
     }
     drawFoxEyes(head, t: t, s: s, panic: panic, shut: howl > 0.3)
@@ -2820,10 +2821,10 @@ func drawFoxMouth(_ g: GraphicsContext, s: PetState, howl: CGFloat) {
 
 /// Pati paleti: krem tüy, turuncu tekir lekeler, pembe kulak içi ve tasma, altın zil, lila yün yumağı
 enum CK {
-    static let fur: UInt32 = 0xFFF4E4, furShade: UInt32 = 0xF6D9BC, ginger: UInt32 = 0xFFB066, gingerDeep: UInt32 = 0xF0863A
+    static let fur: UInt32 = 0xFFE2C2, furShade: UInt32 = 0xF2BB8C, ginger: UInt32 = 0xFFA24E, gingerDeep: UInt32 = 0xF0863A, edge: UInt32 = 0xDC9560
     static let pink: UInt32 = 0xFFAFC4, nose: UInt32 = 0xFF7FA0, line: UInt32 = 0x6B3E2E, blush: UInt32 = 0xFF8FB0
     static let eyeTop: UInt32 = 0x2C1E4A, eyeLow: UInt32 = 0x6A5BD8, collar: UInt32 = 0xFF6FA8, bell: UInt32 = 0xFFD54A
-    static let yarn: UInt32 = 0xC9A8FF, yarnDeep: UInt32 = 0x9A72F0, glow: UInt32 = 0xFFC49A
+    static let yarn: UInt32 = 0xC9A8FF, yarnDeep: UInt32 = 0x9A72F0, glow: UInt32 = 0xFF9452
 }
 
 /// Pati şekilleri (SVG koordinatı: ayak ortası 455,792)
@@ -2835,26 +2836,26 @@ enum CS {
     static let earInR = svgPath("M618 318 Q614 238 596 200 Q554 222 524 262 Z")
     static let body = ellipse(455, 690, 135, 108)
     static let belly = ellipse(455, 706, 78, 70)
-    static let yarn = ellipse(455, 206, 54, 54)
+    static let yarn = ellipse(455, 196, 64, 64)
 }
 
-/// Kafadaki yün yumağı (beyin yerine: pano açar, öfkede fırlar). Merkez 455,206; ucundan sarkan iplik sallanır.
+/// Kafadaki yün yumağı (beyin yerine: pano açar). Merkez 455,196; ucundan sarkan iplik sallanır.
 func paintPatiYarn(_ g: GraphicsContext, t: Double) {
     g.fill(CS.yarn, with: grad(CS.yarn, [(0, 0xE4D2FF), (0.5, CK.yarn), (1, CK.yarnDeep)], from: pt(0.2, 0), to: pt(0.8, 1)))
     var yg = g
     yg.clip(to: CS.yarn)
     for (i, a) in [-50.0, -20.0, 15.0, 50.0].enumerated() {                 // sarım çizgileri
         var c = Path()
-        c.move(to: pt(405, 170 + CGFloat(i) * 22))
-        c.addQuadCurve(to: pt(505, 180 + CGFloat(i) * 20), control: pt(455, 140 + CGFloat(i) * 22 + CGFloat(a) * 0.3))
-        yg.stroke(c, with: .color(hex(CK.yarnDeep, 0.6)), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+        c.move(to: pt(395, 156 + CGFloat(i) * 26))
+        c.addQuadCurve(to: pt(515, 166 + CGFloat(i) * 24), control: pt(455, 124 + CGFloat(i) * 26 + CGFloat(a) * 0.3))
+        yg.stroke(c, with: .color(hex(CK.yarnDeep, 0.6)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
     }
     let sw = CGFloat(sin(t * 2.2)) * 12
     var tail = Path()
-    tail.move(to: pt(500, 230))
-    tail.addCurve(to: pt(548 + sw, 268), control1: pt(530, 238), control2: pt(520 + sw, 266))
-    g.stroke(tail, with: .color(hex(CK.yarnDeep)), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-    g.fill(ellipse(434, 186, 14, 9, rot: -30), with: .color(.white.opacity(0.7)))
+    tail.move(to: pt(508, 232))
+    tail.addCurve(to: pt(556 + sw, 272), control1: pt(538, 240), control2: pt(528 + sw, 270))
+    g.stroke(tail, with: .color(hex(CK.yarnDeep)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+    g.fill(ellipse(430, 172, 16, 10, rot: -30), with: .color(.white.opacity(0.7)))
 }
 
 /// Kafanın dönüşü: yaylanır, uykuda sarkar, merakla yana yatar
@@ -2937,11 +2938,12 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     for (side, off) in [(-1.0, lf), (1.0, rf)] as [(CGFloat, CGFloat)] {
         var lg = g
         lg.translateBy(x: 0, y: off)
-        let cx = 455 + side * 62
-        let paw = ellipse(cx, 768, 46, 26)
+        let cx = 455 + side * 74                                              // taban ≥ 250 birim
+        let paw = ellipse(cx, 768, 52, 26)
         lg.fill(paw, with: grad(paw, [(0, CK.fur), (1, CK.furShade)]))
-        for dx in [-16.0, 0.0, 16.0] as [CGFloat] {
-            lg.stroke(line(cx + dx, 752, cx + dx, 764), with: .color(hex(CK.line, 0.35)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        lg.stroke(paw, with: .color(hex(CK.edge)), lineWidth: 8)
+        for dx in [-17.0, 0.0, 17.0] as [CGFloat] {
+            lg.stroke(line(cx + dx, 752, cx + dx, 764), with: .color(hex(CK.edge)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
         }
     }
 
@@ -2957,6 +2959,7 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         }
     }
     g.fill(CS.belly, with: .color(.white.opacity(0.75)))
+    g.stroke(CS.body, with: .color(hex(CK.edge)), lineWidth: 8)                      // açık tüy koyu kenarla zeminden ayrılır
 
     // ---------------- KOLLAR: kısa, tombul; ucunda pembe yastıklı pati
     var hands: [(GraphicsContext, PetGesture)] = []
@@ -2977,13 +2980,13 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         } else if s.anger > 0.25 {
             deg = -12 + CGFloat(sin(t * 34 + Double(side))) * 1.6 * s.anger
         } else if s.posing {
-            deg = 150 + CGFloat(sin(t * 3)) * 4                                 // iki pati kulak hizasında: "miyav!"
+            deg = 96 + CGFloat(sin(t * 3)) * 3                                  // V pozu
         } else if s.stretching {
             deg = 62 + CGFloat(sin(t * 2.2)) * 20
         } else if s.yawn > 0.01 {
             deg = deg * (1 - s.yawn) + s.yawn * (66 + CGFloat(sin(t * 3)) * 4)
         } else if s.waving && side > 0 {
-            deg = 120 + CGFloat(sin(t * 9)) * 20                              // pati sallar
+            deg = 115 + CGFloat(sin(t * 9)) * 20                              // kısa kol: açık avuç yüz hizasında
         } else if s.typing > 0.05 {
             deg = s.typing * (8 + 26 * max(0, CGFloat(sin(t * 17 + (side > 0 ? .pi : 0)))))
         } else if s.walking {
@@ -2997,9 +3000,11 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         ag.rotate(deg * -side, around: sh)
         if hg > 0 { ag.scale(1 + 0.35 * hg, 1 + 0.35 * hg, around: sh) }
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
-        if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
+        let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp      // el sallarken açık avuç kafanın önünde
+        if waveHand { ag.scale(1.5, 1.5, around: sh) }
+        else if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         let hand = pt(sh.x + side * 24, sh.y + 92)
-        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : nil)
+        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil))
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -3016,9 +3021,9 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         if let kind = fingers {
             var hgc = ag
             hgc.translateBy(x: hand.x, y: hand.y)
-            hgc.rotate(by: .degrees(Double(deg * side)))
+            hgc.rotate(by: .degrees(Double(deg * side + (waveHand ? CGFloat(sin(t * 9)) * 14 : 0))))   // bilekten sallanır
             let pop = ge > 0 ? easeOutBack(seg(ge, 0.3, 0.75)) * (1 + 0.16 * gPump) : 1
-            let hk: CGFloat = (ge > 0 ? 0.75 : 0.6) * pop
+            let hk: CGFloat = (ge > 0 ? 0.75 : (waveHand ? 0.78 : 0.6)) * pop
             hgc.scaleBy(x: side * hk, y: hk)
             hands.append((hgc, kind))
         }
@@ -3028,7 +3033,7 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     g.fill(Path(roundedRect: CGRect(x: 370, y: 574, width: 170, height: 26), cornerRadius: 13), with: .color(hex(CK.collar)))
     let bell = ellipse(455, 612, 18, 18)
     g.fill(bell, with: grad(bell, [(0, 0xFFF0A0), (1, CK.bell)]))
-    g.stroke(line(441, 614, 469, 614), with: .color(hex(0xC99A1A)), lineWidth: 3)
+    g.stroke(line(441, 614, 469, 614), with: .color(hex(0xC99A1A)), lineWidth: 8)
     g.fill(ellipse(455, 622, 4, 4), with: .color(hex(0x8A6410)))
 
     // ---------------- KAFA: kulaklar (seğirir), yüz, tekir çizgileri, gözler, burun, ω ağız, bıyıklar
@@ -3041,6 +3046,7 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         eg.fill(inner, with: .color(hex(CK.pink)))
     }
     head.fill(CS.head, with: grad(CS.head, [(0, CK.fur), (0.82, CK.fur), (1, CK.furShade)]))
+    head.stroke(CS.head, with: .color(hex(CK.edge)), lineWidth: 8)
     for (x, y, r) in [(420.0, 258.0, 8.0), (455.0, 252.0, 0.0), (490.0, 258.0, -8.0)] as [(CGFloat, CGFloat, CGFloat)] {
         head.fill(ellipse(x, y + 20, 10, 26, rot: r), with: .color(hex(CK.ginger, 0.9)))     // alındaki tekir çizgileri
     }
@@ -3053,10 +3059,11 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         var ag = head
         ag.clip(to: CS.head)
         let a = s.anger, top = 598 - 360 * min(1, a * 1.1)
+        let full = Double(angerTintAlpha(.greatestFiniteMagnitude, anger: a, rage: s.rage))     // ortak kızarma: çamur değil kırmızı
         ag.fill(Path(CGRect(x: 230, y: top - 60, width: 450, height: 660 - top)), with: .linearGradient(
             Gradient(stops: [.init(color: hex(0xFF3B2F, 0), location: 0),
-                             .init(color: hex(0xF02E27, 0.4 * Double(a) + 0.12 * Double(s.rage)), location: 0.22),
-                             .init(color: hex(0xF02E27, 0.55 * Double(a) + 0.12 * Double(s.rage)), location: 1)]),
+                             .init(color: hex(0xF02E27, full * 0.72), location: 0.22),
+                             .init(color: hex(0xF02E27, full), location: 1)]),
             startPoint: pt(0, top - 60), endPoint: pt(0, 598)))
     }
     for x in [330.0, 580.0] as [CGFloat] {
@@ -3070,7 +3077,7 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         for (dy, ang) in [(-10.0, -8.0), (6.0, 0.0), (22.0, 9.0)] as [(CGFloat, CGFloat)] {
             let x0 = 455 + side * 118, y0 = 500 + dy
             let x1 = x0 + side * 110, y1 = y0 + ang + CGFloat(sin(t * 1.7)) * 2
-            head.stroke(line(x0, y0, x1, y1), with: .color(hex(CK.line, 0.55)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            head.stroke(line(x0, y0, x1, y1), with: .color(hex(CK.line, 0.55)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
         }
     }
     drawAngerVein(head, at: pt(600, 300), t: t, anger: s.anger)
@@ -3080,7 +3087,7 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         let c = pt(478 + br * 0.7, 486 + br * 0.3)
         let rect = CGRect(x: c.x - br, y: c.y - br, width: br * 2, height: br * 2)
         head.fill(Path(ellipseIn: rect), with: .color(hex(0xBFEAFF, 0.35)))
-        head.stroke(Path(ellipseIn: rect), with: .color(hex(0xE6F7FF, 0.85)), lineWidth: 4)
+        head.stroke(Path(ellipseIn: rect), with: .color(hex(0xE6F7FF, 0.85)), lineWidth: 8)
     }
 
     raised.forEach { $0() }
@@ -3159,10 +3166,10 @@ func drawPatiEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
 /// ω ağız: kapalıyken kedi ağzı, açıldıkça altında pembe dilli küçük ağız
 func drawPatiMouth(_ g: GraphicsContext, s: PetState) {
     let m = s.mouth, cy: CGFloat = 508
-    let h = max(0, (m - 0.5) * 32)
+    let h = max(0, (m - 0.5) * 32 + max(0, m - 1) * 70)                   // 1,3'te çığlık gibi büyür
     let ink = GraphicsContext.Shading.color(hex(CK.line))
     if h >= 4 {
-        let w = min(26, max(16, 20 + 10 * (m - 1)))
+        let w = min(40, max(16, 20 + 10 * (m - 1) + max(0, m - 1) * 50))
         var p = Path()
         p.move(to: pt(455 - w, cy))
         p.addQuadCurve(to: pt(455 + w, cy), control: pt(455, cy - 4))
@@ -3178,7 +3185,7 @@ func drawPatiMouth(_ g: GraphicsContext, s: PetState) {
     w.move(to: pt(423, cy - 6))
     w.addQuadCurve(to: pt(455, cy - 4), control: pt(437, cy + 12))
     w.addQuadCurve(to: pt(487, cy - 6), control: pt(473, cy + 12))
-    g.stroke(w, with: ink, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+    g.stroke(w, with: ink, style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
 }
 
 // MARK: - Parçacık çizimi
@@ -3505,7 +3512,7 @@ func renderScene(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     if !s.bodyInFx { drawPetBody(g, size: size, t: t, s: s, front: true) }
     if s.dizzy > 0.01 {
         // başının üstünde dönen yıldızlar
-        let c = pt(size.width / 2, size.height - kFootPad - svgHeight(gChar == .blob ? 175 : (gChar == .komiser ? kpt(0, 236).y : 110)) * max(0.5, 1 - 0.1 * s.dizzy))
+        let c = pt(size.width / 2, size.height - kFootPad - svgHeight(charFX(s.charOverride ?? gChar).top + 12) * max(0.5, 1 - 0.1 * s.dizzy))
         let rx = 34 * gSize, ry = 9 * gSize
         for i in 0..<3 {
             let a = t * 5 + Double(i) * 2.094
@@ -4872,15 +4879,15 @@ func brainHit(_ p: CGPoint, size: CGSize, s: PetState) -> Bool {
     }
     if gChar == .pati {                                     // kafadaki yün yumağı
         let sy = kSvgFootY + (p.y - (size.height - kFootPad)) / k - s.headDY - s.brainDY
-        return CGRect(x: 395, y: 146, width: 120, height: 120).contains(pt(sx, sy))
+        return CGRect(x: 305, y: 120, width: 300, height: 150).contains(pt(sx, sy))      // yumak + üstü
     }
     if gChar == .komiser {                                  // tepe lambası
         let sy = kSvgFootY + (p.y - (size.height - kFootPad)) / k - (s.headDY + s.brainDY) * KK.k
-        return CGRect(x: 390, y: 140, width: 130, height: 110).contains(pt(455 + (sx - 455) / KK.k, 792 + (sy - 792) / KK.k))
+        return CGRect(x: 340, y: 130, width: 231, height: 120).contains(pt(455 + (sx - 455) / KK.k, 792 + (sy - 792) / KK.k))   // ×1,3 = 300 × 156
     }
     if gChar == .fox {                                      // kafadaki fındık toka
         let sy = kSvgFootY + (p.y - (size.height - kFootPad)) / k - s.headDY - s.brainDY
-        return CGRect(x: 395, y: 136, width: 120, height: 132).contains(pt(sx, sy))
+        return CGRect(x: 305, y: 128, width: 300, height: 144).contains(pt(sx, sy))      // fındık + üstü
     }
     if gChar == .aira {                                     // kafadaki şeker toka
         let sy = kSvgFootY + (p.y - (size.height - kFootPad)) / k - s.headDY - s.brainDY
@@ -9709,7 +9716,8 @@ final class PetController: NSObject {
         guard !blockedVisitors.contains(from) else { return VisitMsg(t: "no", reason: "Seni engellemiş 🚫") }
         guard guest == nil else { return VisitMsg(t: "no", reason: "Şu an başka bir misafiri var, birazdan dene") }
         if let last = lastVisitFrom[from], now - last < 8 { return VisitMsg(t: "no", reason: "Biraz bekle, daha yeni geldin 😅") }
-        if act.rude && !rudeOn { act = .fist }                      // ev sahibinin kuralı
+        let shakeOnly = act.rude && !rudeOn                             // ev sahibinin kuralı: nah/orta parmak yerine yumruk sallanır
+        if shakeOnly { act = .fist }
         lastVisitFrom[from] = now
         var recent = visitModel.recent.filter { $0 != from }
         recent.insert(from, at: 0)
@@ -9720,7 +9728,7 @@ final class PetController: NSObject {
         let scr = outgoing?.screen ?? currentScreen(for: petFrame).frame
         let ground = PetController.ground(of: NSScreen.screens.first { $0.frame == scr } ?? PetController.dockScreen())
         let g = Guest(act: act, from: from, text: VisitNames.clean(m.text ?? "", max: 60), hostX: homeMidX,
-                      ground: ground, screen: scr, delay: m.delay ?? 0, char: CharKind(rawValue: m.char ?? "") ?? .zombie)
+                      ground: ground, screen: scr, delay: m.delay ?? 0, char: CharKind(rawValue: m.char ?? "") ?? .zombie, shakeOnly: shakeOnly)
         guest = g
         return VisitMsg(t: "ack", dur: g.total + 0.3)
     }
@@ -10080,7 +10088,7 @@ final class PetController: NSObject {
             if outgoing == nil { beginReaction(look: CGPoint(x: gu.dir * 0.9, y: 0.1), mouth: gu.act.cute ? 1.15 : 0.7, for: gu.actT) }
         }
         switch gu.act {
-        case .fist: guestPunch(gu, at: at, dt: dt, hostHead: hostHead); return
+        case .fist where !gu.shakeOnly: guestPunch(gu, at: at, dt: dt, hostHead: hostHead); return
         case .highFive: guestHighFive(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
         case .gift: guestGift(gu, at: at, dt: dt, now: now); return
         case .hug: guestHug(gu, at: at, dt: dt, now: now); return
@@ -11031,10 +11039,12 @@ final class Guest {
     var prop: VisitProp?
     var total: Double { enterT + actT + exitT }
     var face: CGFloat { -dir }        // ev sahibine bakar
+    let shakeOnly: Bool               // yumruk yalnız sallanır (ev sahibi ayıp hareketleri kapatmış)
 
     init(act: VisitAction, from: String, text: String, hostX: CGFloat, ground: CGFloat, screen: CGRect, delay: Double,
-         char: CharKind = .zombie) {
+         char: CharKind = .zombie, shakeOnly: Bool = false) {
         s.charOverride = char
+        self.shakeOnly = shakeOnly
         self.act = act
         self.from = from
         self.text = text
