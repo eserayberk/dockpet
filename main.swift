@@ -6883,11 +6883,37 @@ func renderPreviews(to dir: String) {
         vm.status = ("Yola çıktı: Ali'nin MacBook Pro'su 🏃", false)
         vm.recent = ["Ali", "Zeynep"]
         vm.blocked = ["Zeynep"]
-        let r = ImageRenderer(content: VisitView(m: vm).frame(height: 680).background(Color(white: 0.82)))
+        let r = ImageRenderer(content: VisitView(m: vm).frame(height: 760).background(Color(white: 0.82)))
         r.scale = 2
         if let img = r.nsImage, let tiff = img.tiffRepresentation,
            let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
             try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("visit_panel.png"))
+        }
+    }
+    do {
+        // ekli resimli ziyaret paneli + misafirin bıraktığı polaroid
+        let pic = NSImage(size: NSSize(width: 320, height: 220), flipped: false) { r in
+            NSGradient(colors: [NSColor(hex(0xFFB25C)), NSColor(hex(0x6B5CE7))])?.draw(in: r, angle: 35)
+            NSColor.white.withAlphaComponent(0.85).setFill()
+            NSBezierPath(ovalIn: NSRect(x: 110, y: 60, width: 100, height: 100)).fill()
+            return true
+        }
+        guard let tiff = pic.tiffRepresentation, let im = try? VisitImage.prepare(tiff, name: "kedi-fotografi.png") else { return }
+        let vm = VisitModel()
+        vm.shown = true
+        let port = NWEndpoint.Port(rawValue: kVisitPort)!
+        vm.peers = [VisitPeer(id: "a", name: "Ali'nin MacBook Pro'su", endpoint: .hostPort(host: "10.0.0.2", port: port), isSelf: false, manual: false)]
+        vm.selected = "a"
+        vm.image = im
+        for (name, v) in [("visit_image", AnyView(VisitView(m: vm).frame(height: 760))),
+                          ("visit_image_empty", AnyView(VisitView(m: { let e = VisitModel(); e.shown = true; e.dropTarget = true; return e }()).frame(height: 760))),
+                          ("visit_gift", AnyView(GiftView(image: im, from: "Ali", onOpen: {}, onSave: {}, onClose: {})))] {
+            let r = ImageRenderer(content: v.background(Color(white: 0.82)))
+            r.scale = 2
+            if let img = r.nsImage, let tiff = img.tiffRepresentation,
+               let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+            }
         }
     }
     do {
@@ -7282,6 +7308,8 @@ final class PetController: NSObject {
     let visitModel = VisitModel()
     var visitPanel: KeyPanel?
     var visitMonitor: Any?
+    var visitKeyMonitor: Any?
+    var giftPanel: NSPanel?
     var visitIsOpen = false
     var outgoing: Outgoing?
     var guest: Guest?
@@ -7386,6 +7414,7 @@ final class PetController: NSObject {
         visitModel.recent = UserDefaults.standard.stringArray(forKey: "visitRecent") ?? []
         visitModel.onSend = { [weak self] in self?.sendVisit($0) }
         visitModel.onClose = { [weak self] in self?.closeVisit() }
+        visitModel.onPickImage = { [weak self] in self?.pickVisitImage() }
         visitModel.onAddIP = { [weak self] in
             guard let self else { return }
             let ip = self.visitModel.ip.trimmingCharacters(in: .whitespaces)
@@ -9527,7 +9556,10 @@ final class PetController: NSObject {
         p.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         p.hidesOnDeactivate = false
         p.isMovable = false
-        p.contentView = NSHostingView(rootView: VisitView(m: visitModel))
+        let host = VisitHostView(rootView: VisitView(m: visitModel))
+        host.model = visitModel
+        host.onImage = { [weak self] d, n in self?.attachImage(d, name: n) }
+        p.contentView = host
         p.onCancel = { [weak self] in self?.closeVisit() }
         visitPanel = p
         positionVisit()
@@ -9536,6 +9568,14 @@ final class PetController: NSObject {
         DispatchQueue.main.async { [weak self] in self?.visitModel.shown = true }
         brainV -= 200
         sqV += 0.8
+        // ⌘V: panoda resim varsa eklenir; yalnız yazı varsa metin kutusuna normal yapıştırılır
+        visitKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            guard let self, self.visitIsOpen, e.window === self.visitPanel,
+                  e.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, e.charactersIgnoringModifiers == "v",
+                  let (d, n) = VisitImage.read(.general, textWins: true) else { return e }
+            self.attachImage(d, name: n)
+            return nil
+        }
         visitMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
             self?.closeVisit()
         }
@@ -9547,6 +9587,8 @@ final class PetController: NSObject {
         visitModel.shown = false
         visitModel.showIP = false
         if let m = visitMonitor { NSEvent.removeMonitor(m); visitMonitor = nil }
+        if let m = visitKeyMonitor { NSEvent.removeMonitor(m); visitKeyMonitor = nil }
+        visitModel.dropTarget = false
         nextSwitch = CACurrentMediaTime() + 2
         let p = visitPanel
         visitPanel = nil
@@ -9571,6 +9613,85 @@ final class PetController: NSObject {
         if p.frame.origin != o { p.setFrameOrigin(o) }
     }
 
+    /// Sürüklenen/yapıştırılan/seçilen resmi ziyarete ekler (gönderilebilir boyuta getirir)
+    func attachImage(_ data: Data, name: String) {
+        guard visitIsOpen else { return }
+        do {
+            visitModel.image = try VisitImage.prepare(data, name: name)
+            visitModel.status = nil
+            brainV -= 140
+        } catch {
+            visitModel.status = ((error as? ChefError)?.msg ?? "Resim eklenemedi", true)
+        }
+    }
+
+    func pickVisitImage() {
+        let op = NSOpenPanel()
+        op.allowedContentTypes = [.image]
+        op.allowsMultipleSelection = false
+        op.message = "Götürülecek resmi ya da GIF'i seç"
+        op.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)   // ziyaret panelinin üstünde
+        NSApp.activate(ignoringOtherApps: true)
+        op.begin { [weak self] r in
+            guard r == .OK, let u = op.url, let self else { return }
+            guard FileChef.fileSize(u) <= 64 * 1024 * 1024, let d = try? Data(contentsOf: u) else {
+                self.visitModel.status = ("Dosya okunamadı ya da çok büyük", true); return
+            }
+            self.attachImage(d, name: u.lastPathComponent)
+            self.visitPanel?.makeKey()
+        }
+    }
+
+    /// Misafirin bıraktığı resim: polaroid gibi başının üstünde durur; tıklayınca açılır, ⬇︎ İndirilenler'e kaydeder
+    func showGift(_ im: VisitImage, from: String, at p: CGPoint, screen: CGRect) {
+        giftPanel?.orderOut(nil)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("DockPet-Gelen", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let tmp = dir.appendingPathComponent(UUID().uuidString + "." + im.ext)
+        try? im.data.write(to: tmp)
+        let view = GiftView(image: im, from: from,
+                            onOpen: { NSWorkspace.shared.open(tmp) },
+                            onSave: { [weak self] in self?.saveGift(im, from: from) },
+                            onClose: { [weak self] in self?.giftPanel?.orderOut(nil); self?.giftPanel = nil })
+        let host = NSHostingView(rootView: view)
+        let size = host.fittingSize
+        let gp = KeyPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
+                          backing: .buffered, defer: false)
+        gp.isOpaque = false
+        gp.backgroundColor = .clear
+        gp.hasShadow = false
+        gp.level = .statusBar
+        gp.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        gp.hidesOnDeactivate = false
+        gp.isMovableByWindowBackground = true
+        gp.contentView = host
+        gp.onCancel = { [weak self] in self?.giftPanel?.orderOut(nil); self?.giftPanel = nil }
+        let x = max(screen.minX + 4, min(screen.maxX - size.width - 4, p.x - size.width / 2))
+        let y = max(screen.minY + 4, min(screen.maxY - size.height - 4, p.y))
+        gp.setFrameOrigin(NSPoint(x: round(x), y: round(y)))
+        gp.orderFrontRegardless()
+        giftPanel = gp
+        flash = ("\(from) bir resim getirdi 🎁", 0xB49CFF, CACurrentMediaTime() + 2.6)
+    }
+
+    func saveGift(_ im: VisitImage, from: String) {
+        let fm = FileManager.default
+        guard let dl = fm.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return }
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let safe = from.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+        var u = dl.appendingPathComponent("DockPet \(safe) \(f.string(from: Date())).\(im.ext)")
+        var i = 2
+        while fm.fileExists(atPath: u.path) { u = dl.appendingPathComponent("DockPet \(safe) \(f.string(from: Date())) \(i).\(im.ext)"); i += 1 }
+        do {
+            try im.data.write(to: u)
+            NSWorkspace.shared.activateFileViewerSelecting([u])
+            flash = ("İndirilenler'e kaydettim 💾", 0x9BE04A, CACurrentMediaTime() + 2.2)
+        } catch {
+            flash = ("Kaydedemedim 😕", 0xFFB547, CACurrentMediaTime() + 2.2)
+        }
+    }
+
     /// Seçili Mac'e ziyaret: önce karşıdan "tamam" gelir, sonra zombi en yakın kenardan koşarak çıkar
     func sendVisit(_ act: VisitAction) {
         let now = CACurrentMediaTime()
@@ -9590,17 +9711,19 @@ final class PetController: NSObject {
         let speed = max(360 * max(0.6, gSize), dist / 2.2)
         let exitT = Double(dist / speed)
         let text = VisitNames.clean(visitModel.text, max: 60)
+        let image = visitModel.image
         let msg = VisitMsg(t: "visit", from: VisitNames.me, id: UUID().uuidString, act: act.rawValue,
-                           text: text.isEmpty ? nil : text, delay: exitT, char: gChar.rawValue)
+                           text: text.isEmpty ? nil : text, delay: exitT, char: gChar.rawValue, img: image?.data)
         let who = peer.isSelf ? "Bu Mac" : peer.name
         visitModel.sending = true
-        visitModel.status = ("\(who) bağlanıyor…", false)
-        visitNet.send(msg, to: peer.endpoint) { [weak self] r in
+        visitModel.status = (image == nil ? "\(who) bağlanıyor…" : "\(who) resim götürülüyor… 🎁", false)
+        visitNet.send(msg, to: peer.endpoint, timeout: image == nil ? 2.5 : 20) { [weak self] r in
             guard let self else { return }
             self.visitModel.sending = false
             let now = CACurrentMediaTime()
             guard let r, r.t == "ack", let dur = r.dur, dur > 0, dur < 60 else {
-                let why = r?.reason ?? "Ulaşamadım 😕 (ağ izni ya da aynı Wi-Fi?)"
+                let why = r?.reason ?? (image == nil ? "Ulaşamadım 😕 (ağ izni ya da aynı Wi-Fi?)"
+                                                     : "Ulaşamadım 😕 (aynı Wi-Fi? karşıdaki DockPet resim alabilecek kadar güncel mi?)")
                 self.visitModel.status = (why, true)
                 self.flash = (why, 0xFFB547, now + 2.6)
                 self.brainV -= 120
@@ -9608,6 +9731,7 @@ final class PetController: NSObject {
             }
             guard self.outgoing == nil, !self.state.dragging else { return }
             self.visitModel.status = ("Yola çıktı: \(who) 🏃", false)
+            self.visitModel.image = nil
             self.closeVisit()
             self.endGesture()
             self.outgoing = Outgoing(phase: 0, dir: dir, homeX: self.petFrame.minX, speed: speed,
@@ -9668,6 +9792,11 @@ final class PetController: NSObject {
         guard !blockedVisitors.contains(from) else { return VisitMsg(t: "no", reason: "Seni engellemiş 🚫") }
         guard guest == nil else { return VisitMsg(t: "no", reason: "Şu an başka bir misafiri var, birazdan dene") }
         if let last = lastVisitFrom[from], now - last < 8 { return VisitMsg(t: "no", reason: "Biraz bekle, daha yeni geldin 😅") }
+        var image: VisitImage?
+        if let d = m.img {
+            image = VisitImage.validate(d, name: from)
+            guard image != nil else { return VisitMsg(t: "no", reason: "Resmi kabul edemedim (PNG/JPEG/GIF, en fazla 3 MB)") }
+        }
         if act.rude && !rudeOn { act = .fist }                      // ev sahibinin kuralı
         lastVisitFrom[from] = now
         var recent = visitModel.recent.filter { $0 != from }
@@ -9679,7 +9808,8 @@ final class PetController: NSObject {
         let scr = outgoing?.screen ?? currentScreen(for: petFrame).frame
         let ground = PetController.ground(of: NSScreen.screens.first { $0.frame == scr } ?? PetController.dockScreen())
         let g = Guest(act: act, from: from, text: VisitNames.clean(m.text ?? "", max: 60), hostX: homeMidX,
-                      ground: ground, screen: scr, delay: m.delay ?? 0, char: CharKind(rawValue: m.char ?? "") ?? .zombie)
+                      ground: ground, screen: scr, delay: m.delay ?? 0, char: CharKind(rawValue: m.char ?? "") ?? .zombie,
+                      image: image)
         g.fx = RageFX(
             add: { [weak self] q in self?.add(q) },
             fx: { [weak self] f in self?.addFx(f) },
@@ -9745,7 +9875,13 @@ final class PetController: NSObject {
             }
         } else if t < gu.enterT + gu.actT {
             gs.walking = false
-            if gu.once(1) { gu.exitFromX = gu.x }
+            if gu.once(1) {
+                gu.exitFromX = gu.x
+                if let im = gu.image {
+                    showGift(im, from: gu.from, at: pt(gu.x, gu.ground + kFootPad + svgHeight(charFX(gu.s.charOverride ?? .zombie).top) + 8),
+                             screen: gu.screen)
+                }
+            }
             runGuestAct(gu, at: t - gu.enterT, dt: dt, now: now, hostHead: hostHead)
             gu.exitFromX = gu.x
         } else {
@@ -10518,6 +10654,71 @@ struct VisitMsg: Codable {
     var dur: Double? = nil        // ack: misafir ne kadar kalacak
     var reason: String? = nil     // no: neden
     var char: String? = nil       // visit: gelen karakter (CharKind); yoksa zombi
+    var img: Data? = nil          // visit: götürülen resim/GIF (JSON'da base64); karşı taraf VisitImage.validate ile doğrular
+}
+
+/// Ziyaretle giden resim/GIF. Gönderirken hazırlanır, alırken yeniden doğrulanır (ağdan gelen veri güvenilmez).
+let kVisitImageMax = 3 * 1024 * 1024
+let kVisitLineMax = kVisitImageMax / 3 * 4 + 16_384           // base64 resim + JSON alanları
+
+struct VisitImage: Equatable {
+    let data: Data
+    let ext: String               // gif | png | jpeg
+    let name: String
+    let px: CGSize
+    var isGIF: Bool { ext == "gif" }
+
+    /// Yalnızca PNG/JPEG/GIF, en fazla 3 MB, 4096 px ve 600 kare; ilk kare gerçekten açılabilmeli
+    static func validate(_ data: Data, name: String) -> VisitImage? {
+        guard !data.isEmpty, data.count <= kVisitImageMax,
+              let src = CGImageSourceCreateWithData(data as CFData, nil), let type = CGImageSourceGetType(src) as String?,
+              let ext = [UTType.gif.identifier: "gif", UTType.png.identifier: "png", UTType.jpeg.identifier: "jpeg"][type] else { return nil }
+        let n = CGImageSourceGetCount(src)
+        guard n >= 1, n <= 600, let pr = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = pr[kCGImagePropertyPixelWidth] as? Int, let h = pr[kCGImagePropertyPixelHeight] as? Int,
+              w > 0, h > 0, w <= 4096, h <= 4096, CGImageSourceCreateImageAtIndex(src, 0, nil) != nil else { return nil }
+        return VisitImage(data: data, ext: ext, name: name, px: CGSize(width: w, height: h))
+    }
+
+    /// Gönderilecek hale getirir: GIF olduğu gibi gider (animasyon kalsın), diğerleri en fazla 1280 px'e küçültülür
+    static func prepare(_ data: Data, name: String) throws -> VisitImage {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(src) > 0 else {
+            throw ChefError(msg: "Bu bir resim değil 🤔")
+        }
+        if CGImageSourceGetType(src) as String? == UTType.gif.identifier {
+            if let v = validate(data, name: name) { return v }
+            throw ChefError(msg: data.count > kVisitImageMax ? "GIF çok büyük (en fazla 3 MB)" : "GIF açılamadı")
+        }
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 1280,
+                                     kCGImageSourceCreateThumbnailWithTransform: true]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { throw ChefError(msg: "Resim açılamadı") }
+        func encode(_ t: UTType) -> Data? {
+            let out = NSMutableData()
+            guard let dst = CGImageDestinationCreateWithData(out, t.identifier as CFString, 1, nil) else { return nil }
+            CGImageDestinationAddImage(dst, cg, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+            return CGImageDestinationFinalize(dst) ? out as Data : nil
+        }
+        let alpha = ![CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains(cg.alphaInfo)
+        for t in (alpha ? [UTType.png, .jpeg] : [.jpeg]) {               // saydamsa önce PNG; sığmazsa JPEG
+            if let d = encode(t), let v = validate(d, name: name) { return v }
+        }
+        throw ChefError(msg: "Resim çok büyük")
+    }
+
+    /// Panodaki (ya da sürüklenen) resim: önce resim dosyası, sonra GIF/PNG/JPEG/TIFF verisi.
+    /// `textWins`: panoda yazı da varsa yazı yapıştırılsın (⌘V metin kutusunu bozmasın)
+    static func read(_ pb: NSPasteboard, textWins: Bool = false) -> (data: Data, name: String)? {
+        let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        if let u = urls.first(where: { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) == true }) {
+            guard FileChef.fileSize(u) <= 64 * 1024 * 1024, let d = try? Data(contentsOf: u) else { return nil }
+            return (d, u.lastPathComponent)
+        }
+        if textWins && pb.availableType(from: [.string]) != nil { return nil }
+        for t in [NSPasteboard.PasteboardType(UTType.gif.identifier), .png, NSPasteboard.PasteboardType(UTType.jpeg.identifier), .tiff] {
+            if let d = pb.data(forType: t) { return (d, "Yapıştırılan resim") }
+        }
+        return nil
+    }
 }
 
 struct VisitPeer: Identifiable, Equatable {
@@ -10627,15 +10828,18 @@ final class VisitNet {
             guard let self, let data, let msg = try? JSONDecoder().decode(VisitMsg.self, from: data) else { c.cancel(); return }
             self.write(c, self.onVisit(msg)) { c.cancel() }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { c.cancel() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { c.cancel() }     // resimli ziyaret yavaş ağda birkaç sn sürebilir
     }
 
     private func readLine(_ c: NWConnection, buf: Data = Data(), done: @escaping (Data?) -> Void) {
-        c.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] d, _, complete, err in
+        c.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] d, _, complete, err in
             var b = buf
-            if let d { b.append(d) }
-            if let i = b.firstIndex(of: 10) { done(Data(b[b.startIndex..<i])); return }
-            if err != nil || complete || b.count > 8192 { done(nil); return }
+            if let d {
+                let start = b.count
+                b.append(d)
+                if let i = b[(b.startIndex + start)...].firstIndex(of: 10) { done(Data(b[b.startIndex..<i])); return }   // yalnız yeni parçada ara
+            }
+            if err != nil || complete || b.count > kVisitLineMax { done(nil); return }
             self?.readLine(c, buf: b, done: done)
         }
     }
@@ -10683,6 +10887,7 @@ final class Guest {
     let act: VisitAction
     let from: String
     let text: String
+    let image: VisitImage?            // götürdüğü resim: hareket başlarken bırakır
     let dir: CGFloat                  // geldiği kenar: -1 sol, +1 sağ (ev sahibinin o tarafında durur)
     let edgeX: CGFloat
     let targetX: CGFloat
@@ -10702,8 +10907,9 @@ final class Guest {
     var face: CGFloat { -dir }        // ev sahibine bakar
 
     init(act: VisitAction, from: String, text: String, hostX: CGFloat, ground: CGFloat, screen: CGRect, delay: Double,
-         char: CharKind = .zombie) {
+         char: CharKind = .zombie, image: VisitImage? = nil) {
         s.charOverride = char
+        self.image = image
         self.act = act
         self.from = from
         self.text = text
@@ -10745,7 +10951,10 @@ final class VisitModel: ObservableObject {
     @Published var ip = ""
     @Published var recent: [String] = []
     @Published var blocked: Set<String> = []
+    @Published var image: VisitImage?              // götürülecek resim/GIF
+    @Published var dropTarget = false
     var onSend: (VisitAction) -> Void = { _ in }
+    var onPickImage: () -> Void = {}
     var onAddIP: () -> Void = {}
     var onRemoveIP: (String) -> Void = { _ in }
     var onBlock: (String) -> Void = { _ in }
@@ -10755,7 +10964,107 @@ final class VisitModel: ObservableObject {
 let kVisitCardWidth: CGFloat = 310
 /// Ekranın kullanılabilir yüksekliğini aşmaz (küçük ekranda kart kaydırılır)
 func visitWindowSize(_ screen: NSScreen? = nil) -> CGSize {
-    CGSize(width: kVisitCardWidth + kCardPad * 2, height: min(680, (screen ?? NSScreen.main)?.visibleFrame.height ?? 680))
+    CGSize(width: kVisitCardWidth + kCardPad * 2, height: min(760, (screen ?? NSScreen.main)?.visibleFrame.height ?? 760))
+}
+
+/// Ziyaret paneli: kartın tamamına resim/GIF bırakılabilir (pano senkron okunur, ⌘V ile aynı okuyucu)
+final class VisitHostView: NSHostingView<VisitView> {
+    weak var model: VisitModel?
+    var onImage: (Data, String) -> Void = { _, _ in }
+    required init(rootView: VisitView) {
+        super.init(rootView: rootView)
+        registerForDraggedTypes([.fileURL, .png, .tiff, NSPasteboard.PasteboardType(UTType.gif.identifier),
+                                 NSPasteboard.PasteboardType(UTType.jpeg.identifier)])
+    }
+    @MainActor required dynamic init?(coder: NSCoder) { fatalError() }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard VisitImage.read(sender.draggingPasteboard) != nil else { return [] }
+        model?.dropTarget = true
+        return .copy
+    }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { model?.dropTarget == true ? .copy : [] }
+    override func draggingExited(_ sender: NSDraggingInfo?) { model?.dropTarget = false }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        model?.dropTarget = false
+        guard let (d, n) = VisitImage.read(sender.draggingPasteboard) else { return false }
+        onImage(d, n)
+        return true
+    }
+}
+
+/// Resim ya da oynayan GIF (GIF için NSImageView: SwiftUI Image animasyonu oynatmaz)
+struct VisitImageView: View {
+    let image: VisitImage
+    var fill = false
+    var body: some View {
+        if image.isGIF {
+            GIFView(data: image.data, fill: fill)
+        } else if let ns = NSImage(data: image.data) {
+            Image(nsImage: ns).resizable().aspectRatio(contentMode: fill ? .fill : .fit)
+        }
+    }
+}
+
+struct GIFView: NSViewRepresentable {
+    let data: Data
+    var fill = false
+    func makeNSView(context: Context) -> NSImageView {
+        let v = NSImageView()
+        v.image = NSImage(data: data)
+        v.animates = true
+        v.imageScaling = fill ? .scaleAxesIndependently : .scaleProportionallyUpOrDown
+        v.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        v.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        return v
+    }
+    func updateNSView(_ v: NSImageView, context: Context) {}
+}
+
+/// Misafirin bıraktığı resim: hafif eğik polaroid
+struct GiftView: View {
+    let image: VisitImage
+    let from: String
+    let onOpen: () -> Void
+    let onSave: () -> Void
+    let onClose: () -> Void
+    @State private var shown = false
+    var body: some View {
+        let k = min(1, 200 / max(image.px.width, image.px.height))
+        let w = max(60, image.px.width * k), h = max(60, image.px.height * k)
+        VStack(spacing: 7) {
+            VisitImageView(image: image)
+                .frame(width: w, height: h)
+                .background(Color(white: 0.94))
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onOpen)
+                .help("Aç")
+            HStack(spacing: 6) {
+                Text("\(from) getirdi 🎁")
+                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(hex(0x2E2A40))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button(action: onSave) {
+                    Image(systemName: "arrow.down.circle.fill").font(.system(size: 15)).foregroundStyle(hex(0x6B5CE7))
+                }
+                .buttonStyle(PressStyle()).help("İndirilenler'e kaydet")
+                Button(action: onClose) {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 15)).foregroundStyle(hex(0x2E2A40, 0.35))
+                }
+                .buttonStyle(PressStyle()).help("Kapat")
+            }
+            .frame(width: max(w, 150))
+        }
+        .padding(9)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white))
+        .shadow(color: .black.opacity(0.35), radius: 10, x: 0, y: 4)
+        .rotationEffect(.degrees(-3))
+        .padding(18)
+        .scaleEffect(shown ? 1 : 0.3, anchor: .bottom)
+        .opacity(shown ? 1 : 0)
+        .onAppear { withAnimation(.spring(response: 0.42, dampingFraction: 0.62)) { shown = true } }
+    }
 }
 
 struct VisitView: View {
@@ -10829,6 +11138,8 @@ struct VisitView: View {
                 .frame(height: 30)
                 .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.07)))
                 .onChange(of: m.text) { _, v in if v.count > 60 { m.text = String(v.prefix(60)) } }
+            section("Resim / GIF (isteğe bağlı)")
+            imageRow
             ForEach(VisitAction.groups, id: \.self) { g in
                 section(g)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
@@ -10847,6 +11158,66 @@ struct VisitView: View {
                 }
             }
             if !m.recent.isEmpty { recentRow }
+        }
+    }
+
+    /// Ekli resim: küçük önizleme + kaldır; yoksa seç/sürükle/yapıştır alanı (kartın tamamı bırakma hedefi)
+    @ViewBuilder var imageRow: some View {
+        if let im = m.image {
+            VStack(spacing: 6) {
+                HStack(spacing: 9) {
+                    VisitImageView(image: im, fill: true)
+                        .frame(width: 40, height: 40)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(im.name)
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.95))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Text("\(im.ext.uppercased()) · \(FileChef.sizeText(Int64(im.data.count)))")
+                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.45))
+                    }
+                    Spacer(minLength: 4)
+                    Button { m.image = nil } label: {
+                        Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                            .frame(width: 22, height: 22).contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressStyle())
+                }
+                .padding(.horizontal, 8)
+                .frame(height: 52)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(zGreen.opacity(0.1)))
+                let off = m.sending || m.selected == nil
+                Button { m.onSend(.wave) } label: {
+                    Label("Resmi götür", systemImage: "gift.fill")
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(hex(0x1E1A2E))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 30)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(zGreen))
+                        .opacity(off ? 0.4 : 1)
+                }
+                .buttonStyle(PressStyle())
+                .disabled(off)
+            }
+        } else {
+            Button(action: m.onPickImage) {
+                HStack(spacing: 6) {
+                    Image(systemName: "photo.on.rectangle.angled").font(.system(size: 12, weight: .semibold))
+                    Text("Seç, sürükle ya da ⌘V ile yapıştır")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                }
+                .foregroundStyle(m.dropTarget ? zGreen : .white.opacity(0.55))
+                .frame(maxWidth: .infinity)
+                .frame(height: 34)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(m.dropTarget ? zGreen.opacity(0.14) : .white.opacity(0.04)))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(m.dropTarget ? zGreen.opacity(0.8) : .white.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
         }
     }
 
