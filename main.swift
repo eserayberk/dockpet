@@ -16,6 +16,7 @@ import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 import Vision
+import WebKit
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -7783,7 +7784,14 @@ func renderPreviews(to dir: String) {
         vm.image = im
         for (name, v) in [("visit_image", AnyView(VisitView(m: vm).frame(height: visitWindowSize().height))),
                           ("visit_image_empty", AnyView(VisitView(m: { let e = VisitModel(); e.shown = true; e.dropTarget = true; return e }()).frame(height: visitWindowSize().height))),
-                          ("visit_gift", AnyView(GiftView(image: im, from: "Ali", onOpen: {}, onSave: {}, onClose: {})))] {
+                          ("visit_gift", AnyView(GiftView(gift: .image(im), from: "Ali", dl: GiftDownload(), onOpen: {}, onSave: {}, onClose: {}))),
+                          ("visit_file", AnyView(VisitView(m: { let e = VisitModel(); e.shown = true; e.peers = vm.peers; e.selected = "a"
+                              e.file = VisitFile(name: "rapor.pdf", size: 48_000); return e }()).frame(height: visitWindowSize().height))),
+                          ("visit_gift_file", AnyView(GiftView(gift: .file(VisitFile(name: "rapor.pdf", size: 48_000)), from: "Ali", dl: GiftDownload(),
+                                                               onOpen: {}, onSave: {}, onClose: {}))),
+                          ("visit_gift_txt", AnyView(GiftView(gift: .file(VisitFile(name: "notlar.txt", size: 1_200,
+                              peek: "Toplantı notları\n- Yeni sürüm cuma çıkıyor\n- Ziyaret paneline dosya ve YouTube eklendi\n- Testler: 50 MB, 100 MB, txt önizleme")),
+                              from: "Ali", dl: { let d = GiftDownload(); d.progress = 0.42; return d }(), onOpen: {}, onSave: {}, onClose: {})))] {
             let r = ImageRenderer(content: v.background(Color(white: 0.82)))
             r.scale = 2
             if let img = r.nsImage, let tiff = img.tiffRepresentation,
@@ -8200,6 +8208,7 @@ final class PetController: NSObject {
     var visitMonitor: Any?
     var visitKeyMonitor: Any?
     var giftPanel: NSPanel?
+    var giftPlayer: AVAudioPlayer?
     var giftDrag: (mouse: NSPoint, origin: NSPoint)?
     var visitIsOpen = false
     var outgoing: Outgoing?
@@ -8320,7 +8329,7 @@ final class PetController: NSObject {
             let others = peers.filter { !$0.isSelf }
             if self.visitModel.selected == nil && others.count == 1 { self.visitModel.selected = others[0].id }
         }
-        visitNet.onVisit = { [weak self] m in self?.receiveVisit(m) ?? VisitMsg(t: "no", reason: "Kapalı") }
+        visitNet.onVisit = { [weak self] m, host in self?.receiveVisit(m, host: host) ?? VisitMsg(t: "no", reason: "Kapalı") }
         visitNet.start(name: VisitNames.computer)
         HotkeyCenter.shared.start()
         startScreenshotWatch()
@@ -10503,6 +10512,7 @@ final class PetController: NSObject {
         let host = VisitHostView(rootView: VisitView(m: visitModel))
         host.model = visitModel
         host.onImage = { [weak self] d, n in self?.attachImage(d, name: n) }
+        host.onFile = { [weak self] u in self?.attachFile(u) }
         p.contentView = host
         p.onCancel = { [weak self] in
             guard let self else { return }
@@ -10563,7 +10573,9 @@ final class PetController: NSObject {
     func attachImage(_ data: Data, name: String) {
         guard visitIsOpen else { return }
         do {
-            visitModel.image = try VisitImage.prepare(data, name: name)
+            let im = try VisitImage.prepare(data, name: name)
+            visitModel.clearAttachment()
+            visitModel.image = im
             visitModel.status = nil
             brainV -= 140
         } catch {
@@ -10571,10 +10583,54 @@ final class PetController: NSObject {
         }
     }
 
+    /// Resim olmayan dosya (en fazla 100 MB). Okunmaz: karşı taraf ⬇︎'ye basınca diskten akıtılır.
+    /// Metin dosyalarında ilk 250 karakter önizleme olarak gider.
+    func attachFile(_ u: URL) {
+        guard visitIsOpen else { return }
+        var isDir: ObjCBool = false
+        let size = FileChef.fileSize(u)
+        guard FileManager.default.fileExists(atPath: u.path, isDirectory: &isDir), !isDir.boolValue,
+              FileManager.default.isReadableFile(atPath: u.path), size > 0, size <= kVisitFileMax else {
+            visitModel.status = ("Dosya okunamadı ya da çok büyük (en fazla 100 MB)", true); return
+        }
+        if UTType(filenameExtension: u.pathExtension)?.conforms(to: .audio) == true, size <= Int64(kVisitImageMax),
+           let d = try? Data(contentsOf: u), let a = VisitAudio.validate(d, name: u.lastPathComponent) {
+            visitModel.clearAttachment()                               // küçük ses: ziyaretle gider, karşıda kendiliğinden çalar
+            visitModel.audio = a
+            visitModel.status = nil
+            brainV -= 140
+            return
+        }
+        var peek: String?
+        if UTType(filenameExtension: u.pathExtension)?.conforms(to: .plainText) == true,
+           let fh = try? FileHandle(forReadingFrom: u), let d = try? fh.read(upToCount: 2048) {
+            try? fh.close()
+            let t = String(decoding: d, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            peek = t.isEmpty ? nil : String(t.prefix(250))
+        }
+        visitModel.clearAttachment()
+        visitModel.file = VisitFile(name: VisitFile.clean(u.lastPathComponent), size: size, peek: peek, url: u)
+        visitModel.status = nil
+        brainV -= 140
+    }
+
+    /// Panodaki YouTube bağlantısının video kimliği
+    func youtubeID(_ pb: NSPasteboard) -> String? {
+        pb.string(forType: .string).flatMap(YouTube.url(in:)).flatMap { VisitGift.youtubeID(SummaryCache.key($0)) }
+    }
+
     /// Panodan resim ekler. GIF bağlantısı önce indirilir (tarayıcı panoya yalnız ilk kareyi koyar, animasyon kaybolur).
     /// `strict` (⌘V): yalnızca resim olduğu belli şeyler; aksi halde false döner, yazı normal yapıştırılır
     func pasteVisitImage(strict: Bool) -> Bool {
         let pb = NSPasteboard.general
+        if let id = youtubeID(pb), visitIsOpen {
+            visitModel.clearAttachment()
+            visitModel.youtube = id
+            visitModel.status = nil
+            brainV -= 140
+            return true
+        }
+        if let u = VisitHostView.otherFile(pb) { attachFile(u); return true }
         let web = VisitImage.webURL(pb, imageOnly: strict)
         if let (d, n) = VisitImage.read(pb, webGIF: web?.pathExtension.lowercased() == "gif" ? web : nil) {
             attachImage(d, name: n); return true
@@ -10617,6 +10673,7 @@ final class PetController: NSObject {
             im.remote = g.full
             im.slug = g.slug
             im.query = m.gifs.query.trimmingCharacters(in: .whitespaces)
+            m.clearAttachment()
             m.image = im
             m.status = nil
             m.showGIFs = false
@@ -10626,36 +10683,66 @@ final class PetController: NSObject {
 
     func pickVisitImage() {
         let op = NSOpenPanel()
-        op.allowedContentTypes = [.image]
         op.allowsMultipleSelection = false
-        op.message = "Götürülecek resmi ya da GIF'i seç"
+        op.message = "Götürülecek resmi, GIF'i ya da dosyayı seç"
         op.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)   // ziyaret panelinin üstünde
         NSApp.activate(ignoringOtherApps: true)
         op.begin { [weak self] r in
             guard r == .OK, let u = op.url, let self else { return }
+            defer { self.visitPanel?.makeKey() }
+            if UTType(filenameExtension: u.pathExtension)?.conforms(to: .image) != true { self.attachFile(u); return }
             guard FileChef.fileSize(u) <= 64 * 1024 * 1024, let d = try? Data(contentsOf: u) else {
                 self.visitModel.status = ("Dosya okunamadı ya da çok büyük", true); return
             }
             self.attachImage(d, name: u.lastPathComponent)
-            self.visitPanel?.makeKey()
         }
     }
 
-    /// Misafirin bıraktığı resim: polaroid gibi başının üstünde durur; tıklayınca açılır, ⬇︎ İndirilenler'e kaydeder
-    func showGift(_ im: VisitImage, from: String, at p: CGPoint, screen: CGRect) {
+    func closeGift() {
+        giftPlayer?.stop()
+        giftPlayer = nil
         giftPanel?.orderOut(nil)
-        var open = im.remote                                           // KLIPY GIF'i: kopyası tutulmaz, adresi açılır
-        if open == nil {
-            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("DockPet-Gelen", isDirectory: true)
-            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let tmp = dir.appendingPathComponent(UUID().uuidString + "." + im.ext)
-            try? im.data.write(to: tmp)
-            open = tmp
+        giftPanel?.contentView = nil          // video oynuyorsa sussun
+        giftPanel = nil
+    }
+
+    /// Misafirin bıraktığı hediye: polaroid gibi başının üstünde durur.
+    /// Resim: tıklayınca açılır. Dosya: asla açılmaz, yalnızca İndirilenler'e kaydedilir. Video: kartta oynar.
+    func showGift(_ gift: VisitGift, from: String, at p: CGPoint, screen: CGRect) {
+        closeGift()
+        var onOpen: () -> Void = {}
+        var onSave: (() -> Void)?
+        let dl = GiftDownload()
+        switch gift {
+        case .image(let im):
+            var open = im.remote                                       // KLIPY GIF'i: kopyası tutulmaz, adresi açılır
+            if open == nil {
+                let dir = FileManager.default.temporaryDirectory.appendingPathComponent("DockPet-Gelen", isDirectory: true)
+                try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                let tmp = dir.appendingPathComponent(UUID().uuidString + "." + im.ext)
+                try? im.data.write(to: tmp)
+                open = tmp
+            }
+            onOpen = { if let open { NSWorkspace.shared.open(open) } }
+            if im.remote == nil { onSave = { [weak self] in self?.saveGift(im.data, name: "DockPet \(from).\(im.ext)") } }
+        case .file(let f):
+            onSave = { [weak self] in self?.downloadGift(f, dl: dl) }
+            onOpen = onSave!
+        case .audio(let a):
+            let play = { [weak self] in
+                guard let self else { return }
+                if self.giftPlayer?.isPlaying == true { self.giftPlayer?.stop(); return }      // tıklayınca durdur / yeniden çal
+                self.giftPlayer = try? AVAudioPlayer(data: a.data)
+                self.giftPlayer?.play()
+            }
+            onOpen = play
+            onSave = { [weak self] in self?.saveGift(a.data, name: a.name) }
+            DispatchQueue.main.async(execute: play)                    // bir kez kendiliğinden çalar
+        case .youtube(let id):
+            onSave = { NSWorkspace.shared.open(URL(string: "https://www.youtube.com/watch?v=\(id)")!) }   // ⬇︎ yerine: YouTube'da aç
         }
-        let view = GiftView(image: im, from: from,
-                            onOpen: { if let open { NSWorkspace.shared.open(open) } },
-                            onSave: im.remote == nil ? { [weak self] in self?.saveGift(im, from: from) } : nil,
-                            onClose: { [weak self] in self?.giftPanel?.orderOut(nil); self?.giftPanel = nil },
+        let view = GiftView(gift: gift, from: from, dl: dl, onOpen: onOpen, onSave: onSave,
+                            onClose: { [weak self] in self?.closeGift() },
                             onDrag: { [weak self] active in self?.dragGift(active) })
         let host = NSHostingView(rootView: view)
         let size = host.fittingSize
@@ -10668,13 +10755,14 @@ final class PetController: NSObject {
         gp.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         gp.hidesOnDeactivate = false
         gp.contentView = host
-        gp.onCancel = { [weak self] in self?.giftPanel?.orderOut(nil); self?.giftPanel = nil }
+        gp.onCancel = { [weak self] in self?.closeGift() }
         let x = max(screen.minX + 4, min(screen.maxX - size.width - 4, p.x - size.width / 2))
         let y = max(screen.minY + 4, min(screen.maxY - size.height - 4, p.y))
         gp.setFrameOrigin(NSPoint(x: round(x), y: round(y)))
         gp.orderFrontRegardless()
         giftPanel = gp
-        flash = ("\(from) bir resim getirdi 🎁", 0xB49CFF, CACurrentMediaTime() + 2.6)
+        let what = { if case .file = gift { return "bir dosya" } else if case .youtube = gift { return "bir video" } else if case .audio = gift { return "bir ses" } else { return "bir resim" } }()
+        flash = ("\(from) \(what) getirdi 🎁", 0xB49CFF, CACurrentMediaTime() + 2.6)
     }
 
     /// Polaroidi fareyle taşır (ekran koordinatında: pencere kaydıkça görünüm koordinatı titremesin)
@@ -10685,17 +10773,52 @@ final class PetController: NSObject {
         if let d = giftDrag { gp.setFrameOrigin(NSPoint(x: d.origin.x + m.x - d.mouse.x, y: d.origin.y + m.y - d.mouse.y)) }
     }
 
-    func saveGift(_ im: VisitImage, from: String) {
+    /// İndirilenler'de boş bir ad (ağdan gelir: temizlenir, aynı ad varsa " 2" eklenir)
+    func downloadsURL(_ name: String) -> URL? {
         let fm = FileManager.default
-        guard let dl = fm.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return }
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd HH.mm.ss"
-        let safe = from.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-        var u = dl.appendingPathComponent("DockPet \(safe) \(f.string(from: Date())).\(im.ext)")
+        guard let dl = fm.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return nil }
+        let clean = VisitFile.clean(name), ext = (clean as NSString).pathExtension, base = (clean as NSString).deletingPathExtension
+        var u = dl.appendingPathComponent(clean)
         var i = 2
-        while fm.fileExists(atPath: u.path) { u = dl.appendingPathComponent("DockPet \(safe) \(f.string(from: Date())) \(i).\(im.ext)"); i += 1 }
+        while fm.fileExists(atPath: u.path) { u = dl.appendingPathComponent(base + " \(i)" + (ext.isEmpty ? "" : "." + ext)); i += 1 }
+        return u
+    }
+
+    /// Gatekeeper indirilmiş dosya gibi denetlesin
+    func quarantine(_ url: URL) {
+        var u = url
+        var rv = URLResourceValues()
+        rv.quarantineProperties = [kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload as String,
+                                   kLSQuarantineAgentNameKey as String: "DockPet"]
+        try? u.setResourceValues(rv)
+    }
+
+    /// Gelen dosya ⬇︎: ancak şimdi gönderenden istenir, parça parça diske yazılır
+    func downloadGift(_ f: VisitFile, dl: GiftDownload) {
+        guard dl.progress == nil, !dl.saved, let u = downloadsURL(f.name) else { return }
+        dl.progress = 0
+        dl.error = nil
+        visitNet.fetch(f, to: u, progress: { dl.progress = $0 }) { [weak self] err in
+            dl.progress = nil
+            guard let self else { return }
+            if let err {
+                dl.error = err
+                self.flash = (err, 0xFFB547, CACurrentMediaTime() + 2.6)
+                return
+            }
+            dl.saved = true
+            self.quarantine(u)
+            NSWorkspace.shared.activateFileViewerSelecting([u])
+            self.flash = ("İndirilenler'e kaydettim 💾", 0x9BE04A, CACurrentMediaTime() + 2.2)
+        }
+    }
+
+    /// İndirilenler'e kaydeder; karantina işareti konur
+    func saveGift(_ data: Data, name: String) {
+        guard let u = downloadsURL(name) else { return }
         do {
-            try im.data.write(to: u)
+            try data.write(to: u, options: .withoutOverwriting)
+            quarantine(u)
             NSWorkspace.shared.activateFileViewerSelecting([u])
             flash = ("İndirilenler'e kaydettim 💾", 0x9BE04A, CACurrentMediaTime() + 2.2)
         } catch {
@@ -10722,21 +10845,25 @@ final class PetController: NSObject {
         let speed = max(360 * max(0.6, gSize), dist / 2.2)
         let exitT = Double(dist / speed)
         let text = VisitNames.clean(visitModel.text, max: 60)
-        let image = visitModel.image
+        let image = visitModel.image, file = visitModel.file, yt = visitModel.youtube
         let msg = VisitMsg(t: "visit", from: VisitNames.me, id: UUID().uuidString, act: act.fallback.rawValue,
                            text: text.isEmpty ? nil : text, delay: exitT, char: gChar.rawValue,
                            move: act.fallback == act ? nil : act.rawValue,
-                           gif: image?.remote?.absoluteString, img: image?.remote == nil ? image?.data : nil)
+                           gif: image?.remote?.absoluteString, img: image?.remote == nil ? image?.data : nil,
+                           fname: file?.name, fsize: file?.size, fid: file.flatMap { f in f.url.map { visitNet.offer($0, size: f.size) } },
+                           fport: visitNet.port, peek: file?.peek, yt: yt,
+                           snd: visitModel.audio?.data, sname: visitModel.audio?.name)
+        let carrying = visitModel.hasAttachment
         let who = peer.isSelf ? "Bu Mac" : peer.name
         visitModel.sending = true
-        visitModel.status = (image == nil ? "\(who) bağlanıyor…" : "\(who) resim götürülüyor… 🎁", false)
-        visitNet.send(msg, to: peer.endpoint, timeout: msg.img == nil ? 2.5 : 20) { [weak self] r in
+        visitModel.status = (carrying ? "\(who) hediye götürülüyor… 🎁" : "\(who) bağlanıyor…", false)
+        visitNet.send(msg, to: peer.endpoint, timeout: msg.img != nil || msg.snd != nil ? 20 : 2.5) { [weak self] r in
             guard let self else { return }
             self.visitModel.sending = false
             let now = CACurrentMediaTime()
             guard let r, r.t == "ack", let dur = r.dur, dur > 0, dur < 60 else {
-                let why = r?.reason ?? (image == nil ? "Ulaşamadım 😕 (ağ izni ya da aynı Wi-Fi?)"
-                                                     : "Ulaşamadım 😕 (aynı Wi-Fi? karşıdaki DockPet resim alabilecek kadar güncel mi?)")
+                let why = r?.reason ?? (carrying ? "Ulaşamadım 😕 (aynı Wi-Fi? karşıdaki DockPet bunu alabilecek kadar güncel mi?)"
+                                                 : "Ulaşamadım 😕 (ağ izni ya da aynı Wi-Fi?)")
                 self.visitModel.status = (why, true)
                 self.flash = (why, 0xFFB547, now + 2.6)
                 self.brainV -= 120
@@ -10745,7 +10872,7 @@ final class PetController: NSObject {
             guard self.outgoing == nil, !self.state.dragging else { return }
             self.visitModel.status = ("Yola çıktı: \(who) 🏃", false)
             if let slug = image?.slug { Klipy.share(slug, q: image?.query ?? "") }
-            self.visitModel.image = nil
+            self.visitModel.clearAttachment()
             self.closeVisit()
             self.endGesture()
             self.outgoing = Outgoing(phase: 0, dir: dir, homeX: self.petFrame.minX, speed: speed,
@@ -10795,7 +10922,7 @@ final class PetController: NSObject {
     // MARK: Ziyaret: gelen taraf
 
     /// Gelen ziyaret mesajı: kabul edilirse misafir zombi yola çıkar
-    func receiveVisit(_ m: VisitMsg) -> VisitMsg {
+    func receiveVisit(_ m: VisitMsg, host: NWEndpoint.Host? = nil) -> VisitMsg {
         let now = CACurrentMediaTime()
         guard m.v == 1, m.t == "visit",
               var act = m.move.flatMap(VisitAction.init(rawValue:))
@@ -10818,6 +10945,23 @@ final class PetController: NSObject {
             image = VisitImage.validate(d, name: from)
             guard image != nil else { return VisitMsg(t: "no", reason: "Resmi kabul edemedim (PNG/JPEG/GIF, en fazla 3 MB)") }
         }
+        var gift = image.map(VisitGift.image)
+        if let name = m.fname {
+            guard let size = m.fsize, size > 0, size <= kVisitFileMax, let id = m.fid, (1...64).contains(id.count),
+                  let port = m.fport.flatMap(NWEndpoint.Port.init(rawValue:)), let host else {
+                return VisitMsg(t: "no", reason: "Dosyayı kabul edemedim (en fazla 100 MB)")
+            }
+            gift = .file(VisitFile(name: VisitFile.clean(name), size: size, peek: m.peek.map { String($0.prefix(250)) },
+                                   src: .hostPort(host: host, port: port), token: id))
+        }
+        if let d = m.snd {
+            guard let a = VisitAudio.validate(d, name: m.sname ?? "ses") else { return VisitMsg(t: "no", reason: "Sesi kabul edemedim (çalınamıyor ya da 3 MB'tan büyük)") }
+            gift = .audio(a)
+        }
+        if let s = m.yt {
+            guard let id = VisitGift.youtubeID(s) else { return VisitMsg(t: "no", reason: "YouTube bağlantısı kabul edilmedi") }
+            gift = .youtube(id)
+        }
         let shakeOnly = act.rude && !rudeOn                             // ev sahibinin kuralı: nah/orta parmak yerine yumruk sallanır
         if shakeOnly { act = .fist }
         lastVisitFrom[from] = now
@@ -10830,16 +10974,16 @@ final class PetController: NSObject {
         let scr = outgoing?.screen ?? currentScreen(for: petFrame).frame
         let ground = PetController.ground(of: NSScreen.screens.first { $0.frame == scr } ?? PetController.dockScreen())
         let g = Guest(act: act, from: from, text: VisitNames.clean(m.text ?? "", max: 60), hostX: homeMidX,
-                      ground: ground, screen: scr, delay: m.delay ?? 0, char: CharKind(rawValue: m.char ?? "") ?? .zombie, shakeOnly: shakeOnly, image: image)
+                      ground: ground, screen: scr, delay: m.delay ?? 0, char: CharKind(rawValue: m.char ?? "") ?? .zombie, shakeOnly: shakeOnly, gift: gift)
         guest = g
         if let u = gifURL {
             // KLIPY GIF'i doğrudan KLIPY'den yüklenir; misafir hareketine başlamadan gelirse o bırakır, sonra gelirse hemen gösterilir
             Klipy.load(u) { [weak self, weak g] d in
                 guard let self, let d, var im = VisitImage.validate(d, name: from, max: kKlipyGIFMax) else { return }
                 im.remote = u
-                if let g, self.guest === g, !g.fired.contains(1) { g.image = im; return }
+                if let g, self.guest === g, !g.fired.contains(1) { g.gift = .image(im); return }
                 let f = self.petFrame
-                self.showGift(im, from: from, at: pt(f.midX, f.minY + kFootPad + svgHeight(charFX().top) + 8),
+                self.showGift(.image(im), from: from, at: pt(f.midX, f.minY + kFootPad + svgHeight(charFX().top) + 8),
                               screen: self.currentScreen(for: f).frame)
             }
         }
@@ -10906,8 +11050,8 @@ final class PetController: NSObject {
             gs.walking = false
             if gu.once(1) {
                 gu.exitFromX = gu.x
-                if let im = gu.image {
-                    showGift(im, from: gu.from, at: pt(gu.x, gu.ground + kFootPad + svgHeight(charFX(gu.s.charOverride ?? .zombie).top) + 8),
+                if let gift = gu.gift {
+                    showGift(gift, from: gu.from, at: pt(gu.x, gu.ground + kFootPad + svgHeight(charFX(gu.s.charOverride ?? .zombie).top) + 8),
                              screen: gu.screen)
                 }
             }
@@ -12493,10 +12637,52 @@ struct VisitMsg: Codable {
     var move: String? = nil       // visit: eski sürümlerin bilmediği yeni hareket; onlar act'teki yedeği oynar
     var gif: String? = nil        // visit: KLIPY GIF adresi (alıcı doğrudan KLIPY'den yükler; yalnız static*.klipy.com)
     var img: Data? = nil          // visit: götürülen resim/GIF (JSON'da base64); karşı taraf VisitImage.validate ile doğrular
+    var fname: String? = nil      // visit: götürülen dosyanın adı. Dosyanın kendisi gelmez: alan ⬇︎'ye basınca "get" ile ister
+    var fsize: Int64? = nil       // visit: dosya boyutu (en fazla 100 MB) · file: akıtılacak bayt sayısı
+    var fid: String? = nil        // visit/get: tek dosyalık rastgele anahtar
+    var fport: UInt16? = nil      // visit: gönderenin dinlediği port (adres bağlantının geldiği yerden alınır)
+    var peek: String? = nil       // visit: metin dosyasının ilk 250 karakteri
+    var yt: String? = nil         // visit: YouTube video kimliği (11 karakter); alan gömülü oynatıcıda açar
+    var snd: Data? = nil          // visit: ses (en fazla 3 MB, JSON'da base64); alanda bir kez kendiliğinden çalar
+    var sname: String? = nil      // visit: sesin dosya adı
+}
+
+/// Ziyaretle giden ses. Alırken yeniden doğrulanır: AVAudioPlayer açabilmeli.
+struct VisitAudio: Equatable {
+    let data: Data
+    let name: String
+    let duration: TimeInterval
+    static func validate(_ data: Data, name: String) -> VisitAudio? {
+        guard !data.isEmpty, data.count <= kVisitImageMax, let p = try? AVAudioPlayer(data: data), p.duration > 0 else { return nil }
+        return VisitAudio(data: data, name: VisitFile.clean(name), duration: p.duration)
+    }
+    var durationText: String { String(format: "%d:%02d", Int(duration) / 60, Int(duration) % 60) }
+}
+
+/// Ziyaretle giden dosya (resim değil). Ağdan gelen ad temizlenir, içerik hiç çalıştırılmaz/açılmaz.
+struct VisitFile: Equatable {
+    let name: String
+    let size: Int64
+    var peek: String? = nil
+    var url: URL? = nil               // gönderen: diskteki dosya (karşı istemeden okunmaz)
+    var src: NWEndpoint? = nil        // alan: dosyanın isteneceği adres
+    var token: String? = nil          // alan: istekte gönderilecek anahtar
+    static func clean(_ name: String) -> String {
+        let n = String(name.map { "/:\\\0\n\r".contains($0) ? "-" : $0 }).trimmingCharacters(in: CharacterSet(charactersIn: ". ").union(.whitespaces))
+        return n.isEmpty ? "dosya" : String(n.suffix(120))
+    }
+}
+
+/// Karşıya bırakılan hediye: resim/GIF, dosya ya da YouTube videosu
+enum VisitGift {
+    case image(VisitImage), file(VisitFile), youtube(String), audio(VisitAudio)
+    /// Yalnızca YouTube'un 11 karakterlik video kimliği (ağdan gelen değer bununla denetlenir)
+    static func youtubeID(_ s: String) -> String? { s.range(of: #"^[A-Za-z0-9_-]{11}$"#, options: .regularExpression) != nil ? s : nil }
 }
 
 /// Ziyaretle giden resim/GIF. Gönderirken hazırlanır, alırken yeniden doğrulanır (ağdan gelen veri güvenilmez).
 let kVisitImageMax = 3 * 1024 * 1024
+let kVisitFileMax: Int64 = 100 * 1024 * 1024                 // dosyalar satırda gitmez, ayrı bağlantıyla akıtılır
 let kVisitLineMax = kVisitImageMax / 3 * 4 + 16_384           // base64 resim + JSON alanları
 
 struct VisitImage: Equatable {
@@ -12605,7 +12791,9 @@ enum VisitNames {
 /// Bonjour ile duyurur, ağdaki DockPet'leri bulur, ziyaret mesajı alır/gönderir
 final class VisitNet {
     var onPeers: ([VisitPeer]) -> Void = { _ in }
-    var onVisit: (VisitMsg) -> VisitMsg = { _ in VisitMsg(t: "no", reason: "Kapalı") }
+    var onVisit: (VisitMsg, NWEndpoint.Host?) -> VisitMsg = { _, _ in VisitMsg(t: "no", reason: "Kapalı") }
+    /// Karşıya teklif edilen dosyalar: anahtar → dosya. Yalnız bu anahtarla, 30 dk içinde istenebilir.
+    private var offers: [String: (url: URL, size: Int64, until: Date)] = [:]
     private var listener: NWListener?
     private var browser: NWBrowser?
     private var found: Set<NWBrowser.Result> = []
@@ -12681,24 +12869,116 @@ final class VisitNet {
 
     // gelen bağlantı: tek satır oku, cevapla, kapat
     private func serve(_ c: NWConnection) {
+        final class Flag { var streaming = false }
+        let flag = Flag()
         c.start(queue: .main)
         readLine(c) { [weak self] data in
             guard let self, let data, let msg = try? JSONDecoder().decode(VisitMsg.self, from: data) else { c.cancel(); return }
-            self.write(c, self.onVisit(msg)) { c.cancel() }
+            if msg.t == "get" { flag.streaming = true; self.stream(c, id: msg.fid ?? ""); return }
+            var host: NWEndpoint.Host?
+            if case .hostPort(let h, _)? = c.currentPath?.remoteEndpoint { host = h }
+            self.write(c, self.onVisit(msg, host)) { c.cancel() }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { c.cancel() }     // resimli ziyaret yavaş ağda birkaç sn sürebilir
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { if !flag.streaming { c.cancel() } }   // resimli ziyaret yavaş ağda birkaç sn sürebilir
     }
 
-    private func readLine(_ c: NWConnection, buf: Data = Data(), done: @escaping (Data?) -> Void) {
-        c.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] d, _, complete, err in
-            var b = buf
-            if let d {
-                let start = b.count
-                b.append(d)
-                if let i = b[(b.startIndex + start)...].firstIndex(of: 10) { done(Data(b[b.startIndex..<i])); return }   // yalnız yeni parçada ara
+    /// Dosyayı teklif eder; karşıya gidecek anahtarı döner
+    func offer(_ url: URL, size: Int64) -> String {
+        offers = offers.filter { $0.value.until > Date() }
+        let id = UUID().uuidString
+        offers[id] = (url, size, Date().addingTimeInterval(30 * 60))
+        return id
+    }
+
+    /// "get": önce başlık satırı (file + boyut ya da no), sonra dosyanın ham baytları 1 MB'lık parçalarla (belleğe alınmaz)
+    private func stream(_ c: NWConnection, id: String) {
+        guard let o = offers[id], o.until > Date() else { write(c, VisitMsg(t: "no", reason: "Dosyanın süresi doldu ⏳")) { c.cancel() }; return }
+        guard FileChef.fileSize(o.url) == o.size, let fh = try? FileHandle(forReadingFrom: o.url) else {
+            write(c, VisitMsg(t: "no", reason: "Dosya gönderenin Mac'inde değişmiş ya da silinmiş")) { c.cancel() }; return
+        }
+        var left = o.size
+        func next() {
+            let chunk = (try? fh.read(upToCount: Int(min(left, 1 << 20)))) ?? nil
+            guard left > 0, let chunk, !chunk.isEmpty else { try? fh.close(); c.cancel(); return }
+            left -= Int64(chunk.count)
+            c.send(content: chunk, completion: .contentProcessed { e in if e == nil { next() } else { try? fh.close(); c.cancel() } })
+        }
+        write(c, VisitMsg(t: "file", fsize: o.size)) { next() }
+    }
+
+    /// Teklif edilen dosyayı ister ve parça parça `dest`e yazar (önce geçici dosyaya; bitince taşınır).
+    /// 20 sn hiç veri gelmezse vazgeçer. `done(nil)` başarı, aksi halde hata metni.
+    func fetch(_ f: VisitFile, to dest: URL, progress: @escaping (Double) -> Void, done: @escaping (String?) -> Void) {
+        guard let src = f.src, let token = f.token else { done("Dosya adresi yok"); return }
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("dockpet-\(UUID().uuidString).part")
+        guard FileManager.default.createFile(atPath: tmp.path, contents: nil), let fh = try? FileHandle(forWritingTo: tmp) else {
+            done("Dosya yazılamadı"); return
+        }
+        let c = NWConnection(to: src, using: .tcp)
+        var header: Data? = Data(), got: Int64 = 0, finished = false, last = Date()
+        func finish(_ err: String?) {
+            guard !finished else { return }
+            finished = true
+            try? fh.close()
+            c.cancel()
+            if err == nil {
+                do { try FileManager.default.moveItem(at: tmp, to: dest) } catch { try? FileManager.default.removeItem(at: tmp); done("Dosya kaydedilemedi"); return }
+            } else {
+                try? FileManager.default.removeItem(at: tmp)
             }
-            if err != nil || complete || b.count > kVisitLineMax { done(nil); return }
-            self?.readLine(c, buf: b, done: done)
+            done(err)
+        }
+        func watchdog() {
+            guard !finished else { return }
+            if Date().timeIntervalSince(last) > 20 { finish("Bağlantı koptu 😕"); return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: watchdog)
+        }
+        func step() {
+            c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { d, _, complete, err in
+                guard !finished else { return }
+                if var d, !d.isEmpty {
+                    last = Date()
+                    if header != nil {
+                        header!.append(d)
+                        guard let i = header!.firstIndex(of: 10) else {
+                            if header!.count > 16_384 { finish("Anlaşılmayan cevap") } else { step() }
+                            return
+                        }
+                        let m = try? JSONDecoder().decode(VisitMsg.self, from: header![header!.startIndex..<i])
+                        guard let m, m.t == "file", m.fsize == f.size else { finish(m?.reason ?? "Gönderen dosyayı vermedi"); return }
+                        d = Data(header![(i + 1)...])
+                        header = nil
+                    }
+                    let take = d.prefix(Int(min(Int64(d.count), f.size - got)))      // fazlası yazılmaz
+                    do { try fh.write(contentsOf: take) } catch { finish("Diske yazılamadı (yer var mı?)"); return }
+                    got += Int64(take.count)
+                    progress(Double(got) / Double(max(1, f.size)))
+                    if got == f.size { finish(nil); return }
+                }
+                if err != nil || complete { finish("Bağlantı koptu 😕"); return }
+                step()
+            }
+        }
+        c.stateUpdateHandler = { st in
+            if case .failed = st { finish("Gönderene ulaşamadım (DockPet'i açık mı?)") }
+            if case .waiting = st { finish("Gönderene ulaşamadım (DockPet'i açık mı?)") }
+        }
+        c.start(queue: .main)
+        write(c, VisitMsg(t: "get", fid: token)) { step() }
+        watchdog()
+    }
+
+    /// Tampon sınıfta tutulur: her parçada tüm veri kopyalanmasın (50 MB'ta kare zamanlı olurdu)
+    private final class Buf { var d = Data() }
+    private func readLine(_ c: NWConnection, buf: Buf = Buf(), done: @escaping (Data?) -> Void) {
+        c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] d, _, complete, err in
+            if let d {
+                let start = buf.d.count
+                buf.d.append(d)
+                if let i = buf.d[(buf.d.startIndex + start)...].firstIndex(of: 10) { done(Data(buf.d[buf.d.startIndex..<i])); return }   // yalnız yeni parçada ara
+            }
+            if err != nil || complete || buf.d.count > kVisitLineMax { done(nil); return }
+            self?.readLine(c, buf: buf, done: done)
         }
     }
 
@@ -12747,7 +13027,7 @@ final class Guest {
     let act: VisitAction
     let from: String
     let text: String
-    var image: VisitImage?            // götürdüğü resim: hareket başlarken bırakır
+    var gift: VisitGift?              // götürdüğü resim/dosya/video: hareket başlarken bırakır
     let dir: CGFloat                  // geldiği kenar: -1 sol, +1 sağ (ev sahibinin o tarafında durur)
     let edgeX: CGFloat
     let targetX: CGFloat
@@ -12775,10 +13055,10 @@ final class Guest {
     let shakeOnly: Bool               // yumruk yalnız sallanır (ev sahibi ayıp hareketleri kapatmış)
 
     init(act: VisitAction, from: String, text: String, hostX: CGFloat, ground: CGFloat, screen: CGRect, delay: Double,
-         char: CharKind = .zombie, shakeOnly: Bool = false, image: VisitImage? = nil) {
+         char: CharKind = .zombie, shakeOnly: Bool = false, gift: VisitGift? = nil) {
         s.charOverride = char
         self.shakeOnly = shakeOnly
-        self.image = image
+        self.gift = gift
         self.act = act
         self.from = from
         self.text = text
@@ -12825,6 +13105,11 @@ final class VisitModel: ObservableObject {
     @Published var recent: [String] = []
     @Published var blocked: Set<String> = []
     @Published var image: VisitImage?              // götürülecek resim/GIF
+    @Published var file: VisitFile?                // ya da dosya
+    @Published var youtube: String?                // ya da YouTube video kimliği
+    @Published var audio: VisitAudio?              // ya da ses
+    var hasAttachment: Bool { image != nil || file != nil || youtube != nil || audio != nil }
+    func clearAttachment() { image = nil; file = nil; youtube = nil; audio = nil }
     @Published var dropTarget = false
     @Published var showGIFs = false               // GIF seçici açık
     let gifs = GifPicker()
@@ -13165,6 +13450,12 @@ struct GifPickerView: View {
 final class VisitHostView: NSHostingView<VisitView> {
     weak var model: VisitModel?
     var onImage: (Data, String) -> Void = { _, _ in }
+    var onFile: (URL) -> Void = { _ in }
+    /// Resim olmayan dosya (Finder panoya/sürüklemeye simgesini de koyar: o resim sanılmasın diye önce bakılır)
+    static func otherFile(_ pb: NSPasteboard) -> URL? {
+        (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?
+            .first { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) != true }
+    }
     required init(rootView: VisitView) {
         super.init(rootView: rootView)
         registerForDraggedTypes([.fileURL, .png, .tiff, NSPasteboard.PasteboardType(UTType.gif.identifier),
@@ -13172,7 +13463,7 @@ final class VisitHostView: NSHostingView<VisitView> {
     }
     @MainActor required dynamic init?(coder: NSCoder) { fatalError() }
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        guard VisitImage.read(sender.draggingPasteboard) != nil else { return [] }
+        guard Self.otherFile(sender.draggingPasteboard) != nil || VisitImage.read(sender.draggingPasteboard) != nil else { return [] }
         model?.dropTarget = true
         return .copy
     }
@@ -13180,6 +13471,7 @@ final class VisitHostView: NSHostingView<VisitView> {
     override func draggingExited(_ sender: NSDraggingInfo?) { model?.dropTarget = false }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         model?.dropTarget = false
+        if let u = Self.otherFile(sender.draggingPasteboard) { onFile(u); return true }
         guard let (d, n) = VisitImage.read(sender.draggingPasteboard) else { return false }
         onImage(d, n)
         return true
@@ -13214,26 +13506,96 @@ struct GIFView: NSViewRepresentable {
     func updateNSView(_ v: NSImageView, context: Context) {}
 }
 
-/// Misafirin bıraktığı resim: hafif eğik polaroid
+/// Gömülü YouTube oynatıcısı (youtube-nocookie). YouTube gömmede yönlendiren (Referer) ister: sayfa bir https kökünden yüklenir.
+struct YouTubeEmbed: NSViewRepresentable {
+    let id: String
+    func makeNSView(context: Context) -> WKWebView {
+        let v = WKWebView()
+        v.setValue(false, forKey: "drawsBackground")
+        let html = """
+        <html><body style="margin:0;background:#000"><iframe style="position:fixed;inset:0;width:100%;height:100%;border:0" \
+        src="https://www.youtube-nocookie.com/embed/\(id)?playsinline=1&rel=0" referrerpolicy="strict-origin-when-cross-origin" \
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>
+        """
+        v.loadHTMLString(html, baseURL: URL(string: "https://dockpet.app/"))
+        return v
+    }
+    func updateNSView(_ v: WKWebView, context: Context) {}
+}
+
+/// Misafirin bıraktığı hediye (resim/GIF, dosya ya da YouTube videosu): hafif eğik polaroid
+/// Gelen dosyanın indirme durumu (kartta gösterilir)
+final class GiftDownload: ObservableObject {
+    @Published var progress: Double?
+    @Published var saved = false
+    @Published var error: String?
+}
+
 struct GiftView: View {
-    let image: VisitImage
+    let gift: VisitGift
     let from: String
+    @ObservedObject var dl: GiftDownload
     let onOpen: () -> Void
     let onSave: (() -> Void)?            // KLIPY GIF'lerinde yok (kopyası saklanamaz)
     let onClose: () -> Void
     var onDrag: (Bool) -> Void = { _ in }     // true: sürükleniyor, false: bırakıldı
     @State private var shown = false
+    var size: CGSize {
+        switch gift {
+        case .image(let im):
+            let k = min(1, 200 / max(im.px.width, im.px.height))
+            return CGSize(width: max(60, im.px.width * k), height: max(60, im.px.height * k))
+        case .file(let f): return f.peek == nil ? CGSize(width: 170, height: 110) : CGSize(width: 230, height: 170)
+        case .youtube: return CGSize(width: 320, height: 180)
+        case .audio: return CGSize(width: 170, height: 110)
+        }
+    }
+    @ViewBuilder var content: some View {
+        switch gift {
+        case .image(let im):
+            VisitImageView(image: im).contentShape(Rectangle()).onTapGesture(perform: onOpen).help("Aç")
+        case .file(let f):
+            VStack(spacing: 5) {
+                if let peek = f.peek {
+                    Text(peek)
+                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(hex(0x2E2A40, 0.85))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(7)
+                        .background(RoundedRectangle(cornerRadius: 4).fill(.white))
+                        .clipped()
+                } else {
+                    Image(nsImage: NSWorkspace.shared.icon(for: UTType(filenameExtension: (f.name as NSString).pathExtension) ?? .data))
+                        .resizable().frame(width: 52, height: 52)
+                }
+                Text(f.name).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(hex(0x2E2A40))
+                    .lineLimit(1).truncationMode(.middle)
+                Text(dl.progress.map { "İndiriliyor… %\(Int($0 * 100))" } ?? (dl.saved ? "Kaydedildi ✓" : dl.error ?? FileChef.sizeText(f.size)))
+                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(dl.error != nil && dl.progress == nil ? zRed : hex(0x2E2A40, 0.5))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 8).padding(.vertical, f.peek == nil ? 0 : 6)
+            .contentShape(Rectangle()).onTapGesture(perform: onOpen).help("İndirilenler'e kaydet")
+        case .youtube(let id):
+            YouTubeEmbed(id: id)
+        case .audio(let a):
+            VStack(spacing: 5) {
+                Image(systemName: "play.circle.fill").font(.system(size: 40)).foregroundStyle(hex(0x6B5CE7))
+                Text(a.name).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(hex(0x2E2A40))
+                    .lineLimit(1).truncationMode(.middle)
+                Text("Ses · \(a.durationText)").font(.system(size: 9.5, weight: .semibold, design: .rounded)).foregroundStyle(hex(0x2E2A40, 0.5))
+            }
+            .padding(.horizontal, 8)
+            .contentShape(Rectangle()).onTapGesture(perform: onOpen).help("Çal / durdur")
+        }
+    }
     var body: some View {
-        let k = min(1, 200 / max(image.px.width, image.px.height))
-        let w = max(60, image.px.width * k), h = max(60, image.px.height * k)
+        let w = size.width, h = size.height
         VStack(spacing: 7) {
-            VisitImageView(image: image)
+            content
                 .frame(width: w, height: h)
                 .background(Color(white: 0.94))
                 .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onOpen)
-                .help("Aç")
             HStack(spacing: 6) {
                 Text("\(from) getirdi 🎁")
                     .font(.system(size: 11.5, weight: .bold, design: .rounded))
@@ -13241,11 +13603,12 @@ struct GiftView: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 if let onSave {
+                    let yt = { if case .youtube = gift { return true } else { return false } }()
                     Button(action: onSave) {
-                        Image(systemName: "arrow.down.circle.fill").font(.system(size: 15)).foregroundStyle(hex(0x6B5CE7))
+                        Image(systemName: yt ? "arrow.up.forward.circle.fill" : "arrow.down.circle.fill").font(.system(size: 15)).foregroundStyle(hex(0x6B5CE7))
                     }
-                    .buttonStyle(PressStyle()).help("İndirilenler'e kaydet")
-                } else {
+                    .buttonStyle(PressStyle()).help(yt ? "YouTube'da aç" : "İndirilenler'e kaydet")
+                } else if case .image = gift {
                     Text("KLIPY").font(.system(size: 8.5, weight: .heavy, design: .rounded)).foregroundStyle(hex(0x2E2A40, 0.4))
                 }
                 Button(action: onClose) {
@@ -13258,7 +13621,7 @@ struct GiftView: View {
         .padding(9)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white))
         .shadow(color: .black.opacity(0.35), radius: 10, x: 0, y: 4)
-        .rotationEffect(.degrees(-3))
+        .rotationEffect(.degrees({ if case .youtube = gift { return 0 } else { return -3 } }()))     // döndürülmüş web görünümü tıklamaları kaçırır
         // pencereyi her yerinden sürükle (tıklama ve butonlar çalışmaya devam eder)
         .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in onDrag(true) }.onEnded { _ in onDrag(false) })
         .padding(18)
@@ -13343,7 +13706,7 @@ struct VisitView: View {
                 .frame(height: 30)
                 .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.07)))
                 .onChange(of: m.text) { _, v in if v.count > 60 { m.text = String(v.prefix(60)) } }
-            section("Resim / GIF (isteğe bağlı)")
+            section("Resim, GIF, dosya ya da YouTube (isteğe bağlı)")
             imageRow
             ForEach(VisitAction.groups, id: \.self) { g in
                 section(g == "Özel" ? "\(gChar.genitive) özel hareketleri" : g)
@@ -13366,26 +13729,48 @@ struct VisitView: View {
         }
     }
 
-    /// Ekli resim: küçük önizleme + kaldır; yoksa seç/sürükle/yapıştır alanı (kartın tamamı bırakma hedefi)
-    @ViewBuilder var imageRow: some View {
+    /// Ekin küçük önizlemesi, adı ve alt satırı
+    @ViewBuilder var attachThumb: some View {
         if let im = m.image {
+            VisitImageView(image: im, fill: true)
+        } else if let f = m.file {
+            Image(nsImage: NSWorkspace.shared.icon(for: UTType(filenameExtension: (f.name as NSString).pathExtension) ?? .data)).resizable()
+        } else if m.audio != nil {
+            Image(systemName: "waveform").font(.system(size: 18, weight: .bold)).foregroundStyle(zGreen)
+                .frame(maxWidth: .infinity, maxHeight: .infinity).background(zGreen.opacity(0.15))
+        } else if let id = m.youtube {
+            AsyncImage(url: URL(string: "https://i.ytimg.com/vi/\(id)/mqdefault.jpg")) { $0.resizable().aspectRatio(contentMode: .fill) }
+                placeholder: { Image(systemName: "play.rectangle.fill").font(.system(size: 18)).foregroundStyle(zRed) }
+        }
+    }
+    var attachText: (title: String, sub: String, send: String, icon: String) {
+        if let im = m.image { return (im.name, "\(im.ext.uppercased()) · \(FileChef.sizeText(Int64(im.data.count)))", "Resmi götür", "gift.fill") }
+        if let f = m.file { return (f.name, FileChef.sizeText(f.size), "Dosyayı götür", "doc.fill") }
+        if let a = m.audio { return (a.name, "Ses · \(a.durationText) · \(FileChef.sizeText(Int64(a.data.count)))", "Sesi götür", "waveform") }
+        return ("YouTube videosu", m.youtube ?? "", "Videoyu götür", "play.rectangle.fill")
+    }
+
+    /// Ek (resim/dosya/video): küçük önizleme + kaldır; yoksa seç/sürükle/yapıştır alanı (kartın tamamı bırakma hedefi)
+    @ViewBuilder var imageRow: some View {
+        if m.hasAttachment {
+            let at = attachText
             VStack(spacing: 6) {
                 HStack(spacing: 9) {
-                    VisitImageView(image: im, fill: true)
+                    attachThumb
                         .frame(width: 40, height: 40)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(im.name)
+                        Text(at.title)
                             .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                             .foregroundStyle(.white.opacity(0.95))
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        Text("\(im.ext.uppercased()) · \(FileChef.sizeText(Int64(im.data.count)))")
+                        Text(at.sub)
                             .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                             .foregroundStyle(.white.opacity(0.45))
                     }
                     Spacer(minLength: 4)
-                    Button { m.image = nil } label: {
+                    Button { m.clearAttachment() } label: {
                         Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.5))
                             .frame(width: 22, height: 22).contentShape(Rectangle())
                     }
@@ -13396,7 +13781,7 @@ struct VisitView: View {
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(zGreen.opacity(0.1)))
                 let off = m.sending || m.selected == nil
                 Button { m.onSend(.wave) } label: {
-                    Label("Resmi götür", systemImage: "gift.fill")
+                    Label(at.send, systemImage: at.icon)
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(hex(0x1E1A2E))
                         .frame(maxWidth: .infinity)
@@ -13445,7 +13830,7 @@ struct VisitView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
-            .help("Panodan yapıştır (kopyalanan resim, GIF ya da bağlantısı)")
+            .help("Panodan yapıştır (kopyalanan resim, GIF, dosya ya da YouTube bağlantısı)")
             }
         }
     }
@@ -14306,6 +14691,36 @@ enum DockPetApp {
         if args.contains("--autostart-status") {
             print(AutoStart.statusText)
             return
+        }
+        if args.contains("--test-file-transfer") {      // ziyaret dosyası: teklif → get → akıt → diske; 100 MB'lık rastgele dosya
+            let net = VisitNet(), fm = FileManager.default, dir = fm.temporaryDirectory
+            let src = dir.appendingPathComponent("dockpet-test-src.bin"), dst = dir.appendingPathComponent("dockpet-test-dst.bin")
+            try? fm.removeItem(at: dst)
+            let size = Int(kVisitFileMax)
+            fm.createFile(atPath: src.path, contents: nil)
+            if let h = try? FileHandle(forWritingTo: src) {
+                for k in 0..<(size >> 20) { h.write(Data((0..<(1 << 20)).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ k) })) }
+                try? h.close()
+            }
+            net.start(name: "DockPet-test-\(getpid())")
+            func check() {
+                guard let port = net.port.flatMap(NWEndpoint.Port.init(rawValue:)) else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: check); return }
+                let id = net.offer(src, size: Int64(size)), t0 = Date()
+                let f = VisitFile(name: "x", size: Int64(size), src: .hostPort(host: "127.0.0.1", port: port), token: id)
+                net.fetch(f, to: dst, progress: { _ in }) { err in
+                    let ok = err == nil && fm.contentsEqual(atPath: src.path, andPath: dst.path)
+                    var bad = VisitFile(name: "x", size: 10, src: f.src, token: "yanlis")       // bilinmeyen anahtar reddedilmeli
+                    bad.peek = nil
+                    net.fetch(bad, to: dir.appendingPathComponent("dockpet-test-bad.bin"), progress: { _ in }) { err2 in
+                        print(ok ? "OK 100 MB \(String(format: "%.2f", Date().timeIntervalSince(t0))) sn" : "HATA: \(err ?? "içerik farklı")",
+                              "| yanlış anahtar:", err2 ?? "KABUL EDİLDİ (HATA)")
+                        try? fm.removeItem(at: src); try? fm.removeItem(at: dst)
+                        exit(ok && err2 != nil ? 0 : 1)
+                    }
+                }
+            }
+            check()
+            RunLoop.main.run()
         }
         if let i = args.firstIndex(of: "--render"), i + 1 < args.count {
             renderPreviews(to: args[i + 1])
