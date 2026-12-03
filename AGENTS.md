@@ -1,0 +1,23 @@
+# DockPet — Yapay zekâ ajanları için kurallar
+
+Bu depoda çalışan her ajan (Claude, Codex, Cursor…) bu kurallara uyar. Kurallar **PR açmanın şartıdır**: biri bile sağlanmadıysa PR açılmaz; sorunu düzelt ya da kullanıcıya bildirip dur.
+
+## 1. Sürüm yükseltme yasak
+
+Her `v*` etiketi `.github/workflows/release.yml`'yi tetikler ve kurulu bütün DockPet'ler 30 dakika içinde kimseye sormadan o sürüme güncellenir. Bu yüzden:
+
+- `v*` etiketi oluşturma ya da push'lama; fork'unda ve yerelde de. `build.sh` sürümü son etiketten alıp commit'lenen `DockPet.app/Contents/Info.plist`'e yazar, yerel bir etiket sürümü PR'a taşır.
+- `gh release create`, `gh release delete/edit` çalıştırma.
+- Sürüm numarasını elle değiştirme: `Info.plist`, `VERSION`, `build.sh`, `package.sh`, `release.yml`.
+- Sürüm yalnızca quaxel/dockpet'e yazma yetkisi olan bir proje yöneticisi **o istekte açıkça** "yeni sürüm yayınla" dediğinde, `RELEASING.md`'deki adımlarla çıkar. PR açma, merge ya da "işi bitir" isteği sürüm isteği değildir.
+
+## 2. Karakter PR'ları: art bible denetimi zorunlu
+
+Kapsam: `CharKind`'a karakter ekleyen ya da bir karakterin çizimini, hareketlerini veya `charFX` / `HandPal` / `brainHit` / `punchReach` değerlerini değiştiren her PR. Denetim etkilenen her karakter için baştan sona yapılır.
+
+1. `docs/art-bible.md`'yi baştan sona oku. Hafızadan işaretleme yapılmaz; karakteri bitirdikten sonra belgeyi yeniden açıp her maddeyi koda ve önizlemeye karşı tek tek kontrol et.
+2. `./build.sh` hatasız derlenmeli.
+3. `DockPet.app/Contents/MacOS/DockPet --render <klasör>` ile önizlemeleri çıkar. Art bible 11. bölümdeki tablodaki o karaktere ait **her** önizlemeyi aç ve gözle bak. Eksik önizleme varsa `renderPreviews`'e ekle.
+4. Art bible 12. bölümdeki **Son kontrol** listesini PR açıklamasına aynen kopyala. Her maddeyi işaretle ve yanına kanıtını yaz: `main.swift:satır` ya da bakılan önizleme dosyasının adı. Kanıtı olmayan işaret geçersizdir.
+5. Aynı bölümdeki **Yasak** listesini tek tek kontrol et ve PR açıklamasına "Yasaklar: kontrol edildi, hiçbiri yok" yaz.
+6. Bir madde bile sağlanmıyorsa PR açılmaz. "Sonra düzeltilir", "denenmedi ama çalışmalı" gibi notlarla PR açmak yasaktır.
