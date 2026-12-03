@@ -92,6 +92,7 @@ Duvar kâğıdını bilemeyiz: açık, koyu ya da desenli olabilir. Aşağıdaki
 Kurallar:
 - **Örtülen yerleri eksiksiz çiz.** Kol hareket edince omzun altında boşluk görünmemeli. Eklemlerde bindirme bırak: kol gövdeye ~60, kafa gövdeye ~40 birim girer.
 - **Parmaklı eller en son çizilir.** Kolun ucundaki parmaklı el, `hands` listesine eklenip fonksiyonun sonunda `drawHand(hgc, kind:, pal: .x)` ile çizilir. Böylece saçın ya da kafanın arkasında kalmaz. Sarılma ve el hareketleri buna dayanır (8. bölüm).
+- **Parmaklı eli yalnız `drawHand` ile çiz.** Misafir, ev sahibinin arkasındaki katmanda çizilir. Sarılırken ya da el hareketi yaparken ortak kod misafirin ellerini ev sahibinin üstüne yeniden çizer ve bunu `drawHand` çağrılarından bulur. Eli kendi şekillerinle çizersen ev sahibinin arkasında kalır.
 - SVG'den path alıyorsan `svgPath()` yalnız mutlak `M L Q C Z` komutlarını okur. Daire, elips ve yuvarlak köşeli dikdörtgen için `ellipse()` ve `Path(roundedRect:)` kullan.
 
 ## 6. Yüz ve iskelet dönüşümü
@@ -181,7 +182,9 @@ Ziyarette misafir, karşı Mac'te **kendi karakteriyle** çizilir ve ev sahibine
 3. **El hareketi açısı:** `gestureSide` tarafındaki kol `gestureEnv(s.gestureP)` oranında el hareketi açısına gider. Uzun kolda ~55°, kısa kolda ~92°. Kol ~1,4× uzar, uçtaki parmaklı el yüz hizasında olmalı.
 4. **Sarılma kolu:**
    - Kol döngüsünde `let hg = hugArm(s, side: side, panic: panic)` al.
-   - `hg > 0` iken açıyı `kHugDeg`'e karıştır ve kolu ~1,35× uzat.
+   - `hg > 0` iken açıyı hedef açıya karıştır ve kolu uzat. Varsayılan: `kHugDeg` ve ~1,35×.
+   - Kabul ölçütü sayılar değil, sonuçtur: el yandakinin omzuna inmeli. `visit_hug_…` önizlemelerinde en kısa, en uzun (Komiser) ve en geniş (Mochi) karakterle bak.
+   - Varsayılan değerler eli omza indirmiyorsa (ör. omuz göz hizasında ya da kol çok uzun), açıyı ve uzamayı karaktere göre ayarla. Gerekçeyi kodda o satıra yorum olarak yaz.
    - Parmaklı eli `hg > 0.3` iken `.open` yap ki el, yandakinin omzunda en üstte görünsün.
 5. **Kol boyu** (`punchReach`): yumruk anında iki karakterin merkezleri arası, 1× pt. Uzanan yumruk yandakinin yüzüne değmeli. Varsayılan 100; kısa kollu karakterde 80–90 ver. Çak bir beşlik ve dürt de bu değeri kullanır.
 

@@ -32,6 +32,8 @@ let kSvgFootY: CGFloat = 792       // SVG'de şortun alt kenarı (zemin)
 
 /// Karakter boyutu çarpanı (ayarlardan; 1 = varsayılan, 0.1…2)
 var gSize: CGFloat = 1
+var gHandsOnly = false              // renderScene: misafir çizilmeden geçilir, drawHand yalnız ellerin yerini kaydeder
+var gHandMarks: [(CGAffineTransform, PetGesture, HandPal)] = []
 let kSizeRange: ClosedRange<CGFloat> = 0.1...2.0
 
 /// Pencere boyutu: küçülünce menüye yer kalsın diye taban boyutun altına inmez
@@ -249,6 +251,7 @@ struct HandPal {
 
 /// Parmaklı el (SVG birimi, orijin avuç ortası, parmaklar yukarı). Sağ el çizilir; sol el için x aynalanır.
 func drawHand(_ g: GraphicsContext, kind: PetGesture, pal: HandPal = .zombie) {
+    if gHandsOnly { gHandMarks.append((g.transform, kind, pal)); return }   // renderScene: misafirin eli kaydedilir, ev sahibinin üstüne sonra çizilir
     let skin = Gradient(colors: [hex(pal.skin.0), hex(pal.skin.1)])
     let lightG = Gradient(colors: [hex(pal.light.0), hex(pal.light.1)])
     let outline = GraphicsContext.Shading.color(hex(pal.outline))
@@ -1171,8 +1174,7 @@ func drawCharacter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetSt
 func moveTransform(_ g: inout GraphicsContext, t: Double, s: PetState) {
     let quake = CGFloat(sin(t * 53)) * max(0, s.anger - 0.5) * 2.2 + CGFloat(sin(t * 71)) * s.rage * 2.6
     g.translateBy(x: quake, y: 0)
-    let grow = 1 + 0.12 * s.rage
-    g.scaleBy(x: grow, y: grow)
+    g.scaleBy(x: 1 + 0.12 * s.rage, y: 1 + 0.015 * s.rage)   // nöbette yana şişer; boyu neredeyse uzamaz ki tepe güvenli alanda (y ≥ 60) kalsın
 }
 
 /// 💢 öfke damarı: alnın köşesinde zonklar (sinirliyken)
@@ -3420,7 +3422,7 @@ func drawEduardo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         bands.fill(E.ridge, with: .color(hex(0xABAE82, 0.66)))
         bands.translateBy(x: -45, y: 65)
         bands.fill(E.ridge, with: .color(hex(0xABAE82, 0.55)))
-        horn.stroke(E.horn, with: .color(hex(0xA3A06C)), lineWidth: 8)        // açık boynuz açık zeminde kaybolmasın: kendi renginin koyusu
+        horn.stroke(E.horn, with: .color(hex(0xA3A06C)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))   // açık boynuz açık zeminde kaybolmasın; yuvarlak birleşim: sivri uçta taşmasın
     }
     fill(g, E.body, E.fur, E.shadow)
     var belt = g
@@ -4822,6 +4824,16 @@ func renderScene(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     var fr = world
     drawParticles(&fr, size: size, s: s, front: true)
     if !s.bodyInFx { drawPetBody(g, size: size, t: t, s: s, front: true) }
+    // misafir alttaki efekt katmanında: sarılan, dokunan ya da vuran eli ev sahibinin arkasında kalmasın diye burada yalnız elleri yeniden çizilir
+    if let gd = s.guest, !s.bodyInFx, gd.s.hug > 0.3 || gd.s.embrace > 0.3 || gd.s.gesture != nil {
+        var hg = world
+        hg.translateBy(x: gd.s.origin.x - s.origin.x, y: s.origin.y - gd.s.origin.y)
+        hg.clip(to: Path())                                    // gövde (ışıltı dahil) hiç görünmez
+        gHandsOnly = true; gHandMarks = []
+        drawCharacter(&hg, size: size, t: t, s: gd.s)
+        gHandsOnly = false
+        for (m, kind, pal) in gHandMarks { var c = world; c.transform = m; drawHand(c, kind: kind, pal: pal) }
+    }
     if s.dizzy > 0.01 {
         // başının üstünde dönen yıldızlar
         let c = pt(size.width / 2, size.height - kFootPad - svgHeight(charFX(s.charOverride ?? gChar).top + 12) * max(0.5, 1 - 0.1 * s.dizzy))
