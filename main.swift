@@ -7816,6 +7816,7 @@ final class PetController: NSObject {
     var visitMonitor: Any?
     var visitKeyMonitor: Any?
     var giftPanel: NSPanel?
+    var giftDrag: (mouse: NSPoint, origin: NSPoint)?
     var visitIsOpen = false
     var outgoing: Outgoing?
     var guest: Guest?
@@ -7921,6 +7922,7 @@ final class PetController: NSObject {
         visitModel.onSend = { [weak self] in self?.sendVisit($0) }
         visitModel.onClose = { [weak self] in self?.closeVisit() }
         visitModel.onPickImage = { [weak self] in self?.pickVisitImage() }
+        visitModel.onPasteImage = { [weak self] in _ = self?.pasteVisitImage(strict: false) }
         visitModel.onAddIP = { [weak self] in
             guard let self else { return }
             let ip = self.visitModel.ip.trimmingCharacters(in: .whitespaces)
@@ -10079,12 +10081,11 @@ final class PetController: NSObject {
         DispatchQueue.main.async { [weak self] in self?.visitModel.shown = true }
         brainV -= 200
         sqV += 0.8
-        // ⌘V: panoda resim varsa eklenir; yalnız yazı varsa metin kutusuna normal yapıştırılır
+        // ⌘V: panoda resim (dosya, veri ya da resim bağlantısı) varsa eklenir; yoksa yazı metin kutusuna normal yapıştırılır
         visitKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             guard let self, self.visitIsOpen, e.window === self.visitPanel,
                   e.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, e.charactersIgnoringModifiers == "v",
-                  let (d, n) = VisitImage.read(.general, textWins: true) else { return e }
-            self.attachImage(d, name: n)
+                  self.pasteVisitImage(strict: true) else { return e }
             return nil
         }
         visitMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
@@ -10136,6 +10137,38 @@ final class PetController: NSObject {
         }
     }
 
+    /// Panodan resim ekler. GIF bağlantısı önce indirilir (tarayıcı panoya yalnız ilk kareyi koyar, animasyon kaybolur).
+    /// `strict` (⌘V): yalnızca resim olduğu belli şeyler; aksi halde false döner, yazı normal yapıştırılır
+    func pasteVisitImage(strict: Bool) -> Bool {
+        let pb = NSPasteboard.general
+        let web = VisitImage.webURL(pb, imageOnly: strict)
+        if let (d, n) = VisitImage.read(pb, webGIF: web?.pathExtension.lowercased() == "gif" ? web : nil) {
+            attachImage(d, name: n); return true
+        }
+        guard let web else {
+            if !strict { visitModel.status = ("Panoda resim ya da GIF yok 🤔", true) }
+            return false
+        }
+        visitModel.status = ("İndiriliyor… ⬇︎", false)
+        var req = URLRequest(url: web, timeoutInterval: 15)
+        req.setValue("DockPet", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: req) { [weak self] d, resp, _ in
+            let ok = (resp as? HTTPURLResponse).map { (200..<300).contains($0.statusCode) } ?? false
+            let name = web.lastPathComponent.isEmpty ? "Web resmi" : web.lastPathComponent.removingPercentEncoding ?? web.lastPathComponent
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if ok, let d, d.count <= 64 * 1024 * 1024 {
+                    self.attachImage(d, name: name)
+                } else if let (d, n) = VisitImage.read(pb) {                  // indirilemedi: panodaki ilk kare yeter
+                    self.attachImage(d, name: n)
+                } else {
+                    self.visitModel.status = ("Resmi indiremedim 😕", true)
+                }
+            }
+        }.resume()
+        return true
+    }
+
     func pickVisitImage() {
         let op = NSOpenPanel()
         op.allowedContentTypes = [.image]
@@ -10163,7 +10196,8 @@ final class PetController: NSObject {
         let view = GiftView(image: im, from: from,
                             onOpen: { NSWorkspace.shared.open(tmp) },
                             onSave: { [weak self] in self?.saveGift(im, from: from) },
-                            onClose: { [weak self] in self?.giftPanel?.orderOut(nil); self?.giftPanel = nil })
+                            onClose: { [weak self] in self?.giftPanel?.orderOut(nil); self?.giftPanel = nil },
+                            onDrag: { [weak self] active in self?.dragGift(active) })
         let host = NSHostingView(rootView: view)
         let size = host.fittingSize
         let gp = KeyPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
@@ -10174,7 +10208,6 @@ final class PetController: NSObject {
         gp.level = .statusBar
         gp.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         gp.hidesOnDeactivate = false
-        gp.isMovableByWindowBackground = true
         gp.contentView = host
         gp.onCancel = { [weak self] in self?.giftPanel?.orderOut(nil); self?.giftPanel = nil }
         let x = max(screen.minX + 4, min(screen.maxX - size.width - 4, p.x - size.width / 2))
@@ -10183,6 +10216,14 @@ final class PetController: NSObject {
         gp.orderFrontRegardless()
         giftPanel = gp
         flash = ("\(from) bir resim getirdi 🎁", 0xB49CFF, CACurrentMediaTime() + 2.6)
+    }
+
+    /// Polaroidi fareyle taşır (ekran koordinatında: pencere kaydıkça görünüm koordinatı titremesin)
+    func dragGift(_ active: Bool) {
+        guard let gp = giftPanel, active else { giftDrag = nil; return }
+        let m = NSEvent.mouseLocation
+        if giftDrag == nil { giftDrag = (m, gp.frame.origin) }
+        if let d = giftDrag { gp.setFrameOrigin(NSPoint(x: d.origin.x + m.x - d.mouse.x, y: d.origin.y + m.y - d.mouse.y)) }
     }
 
     func saveGift(_ im: VisitImage, from: String) {
@@ -11264,18 +11305,35 @@ struct VisitImage: Equatable {
     }
 
     /// Panodaki (ya da sürüklenen) resim: önce resim dosyası, sonra GIF/PNG/JPEG/TIFF verisi.
-    /// `textWins`: panoda yazı da varsa yazı yapıştırılsın (⌘V metin kutusunu bozmasın)
-    static func read(_ pb: NSPasteboard, textWins: Bool = false) -> (data: Data, name: String)? {
+    /// `webGIF`: panoda .gif bağlantısı varsa veriyi almaz (tarayıcılar yalnız ilk kareyi koyar; bağlantı indirilecek)
+    static func read(_ pb: NSPasteboard, webGIF: URL? = nil) -> (data: Data, name: String)? {
         let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
         if let u = urls.first(where: { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) == true }) {
             guard FileChef.fileSize(u) <= 64 * 1024 * 1024, let d = try? Data(contentsOf: u) else { return nil }
             return (d, u.lastPathComponent)
         }
-        if textWins && pb.availableType(from: [.string]) != nil { return nil }
+        if webGIF != nil && pb.data(forType: NSPasteboard.PasteboardType(UTType.gif.identifier)) == nil { return nil }
         for t in [NSPasteboard.PasteboardType(UTType.gif.identifier), .png, NSPasteboard.PasteboardType(UTType.jpeg.identifier), .tiff] {
             if let d = pb.data(forType: t) { return (d, "Yapıştırılan resim") }
         }
         return nil
+    }
+
+    /// Panodaki web resmi bağlantısı: kopyalanan URL, düz yazı olarak URL ya da kopyalanan HTML'deki <img src>.
+    /// `imageOnly`: yalnız uzantısı resim olan bağlantılar (⌘V sıradan bir bağlantıyı metin kutusuna bıraksın)
+    static func webURL(_ pb: NSPasteboard, imageOnly: Bool) -> URL? {
+        var cands = (pb.readObjects(forClasses: [NSURL.self], options: nil) as? [URL] ?? []).filter { !$0.isFileURL }
+        if let str = pb.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !str.contains(" "),
+           let u = URL(string: str) { cands.append(u) }
+        if let html = pb.string(forType: .html),
+           let r = html.range(of: #"<img[^>]+src=["']([^"']+)["']"#, options: .regularExpression),
+           let q = html[r].range(of: #"https?://[^"']+"#, options: .regularExpression) {
+            cands.append(contentsOf: URL(string: String(html[r][q]).replacingOccurrences(of: "&amp;", with: "&")).map { [$0] } ?? [])
+        }
+        let web = cands.filter { ["http", "https"].contains($0.scheme?.lowercased() ?? "") }
+        func isImage(_ u: URL) -> Bool { ["gif", "png", "jpg", "jpeg", "webp", "heic"].contains(u.pathExtension.lowercased()) }
+        if let gif = web.first(where: { $0.pathExtension.lowercased() == "gif" }) { return gif }
+        return imageOnly ? web.first(where: isImage) : (web.first(where: isImage) ?? web.first)
     }
 }
 
@@ -11516,6 +11574,7 @@ final class VisitModel: ObservableObject {
     @Published var dropTarget = false
     var onSend: (VisitAction) -> Void = { _ in }
     var onPickImage: () -> Void = {}
+    var onPasteImage: () -> Void = {}
     var onAddIP: () -> Void = {}
     var onRemoveIP: (String) -> Void = { _ in }
     var onBlock: (String) -> Void = { _ in }
@@ -11588,6 +11647,7 @@ struct GiftView: View {
     let onOpen: () -> Void
     let onSave: () -> Void
     let onClose: () -> Void
+    var onDrag: (Bool) -> Void = { _ in }     // true: sürükleniyor, false: bırakıldı
     @State private var shown = false
     var body: some View {
         let k = min(1, 200 / max(image.px.width, image.px.height))
@@ -11621,6 +11681,8 @@ struct GiftView: View {
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white))
         .shadow(color: .black.opacity(0.35), radius: 10, x: 0, y: 4)
         .rotationEffect(.degrees(-3))
+        // pencereyi her yerinden sürükle (tıklama ve butonlar çalışmaya devam eder)
+        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in onDrag(true) }.onEnded { _ in onDrag(false) })
         .padding(18)
         .scaleEffect(shown ? 1 : 0.3, anchor: .bottom)
         .opacity(shown ? 1 : 0)
@@ -11764,6 +11826,7 @@ struct VisitView: View {
                 .disabled(off)
             }
         } else {
+            HStack(spacing: 6) {
             Button(action: m.onPickImage) {
                 HStack(spacing: 6) {
                     Image(systemName: "photo.on.rectangle.angled").font(.system(size: 12, weight: .semibold))
@@ -11779,6 +11842,17 @@ struct VisitView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
+            Button(action: m.onPasteImage) {
+                Image(systemName: "doc.on.clipboard")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(zGreen)
+                    .frame(width: 34, height: 34)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.07)))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .help("Panodan yapıştır (kopyalanan resim, GIF ya da bağlantısı)")
+            }
         }
     }
 
