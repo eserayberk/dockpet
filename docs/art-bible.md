@@ -15,6 +15,8 @@ Dört hazır örnek var. Ölçü almak için hepsine bak:
 - **Aira:** koddan çizilmiş chibi şeker kız (`drawAira`; palet `enum AK`, şekiller `enum AS`). Kafası ayrı bir bağlamda döner (`airaHead`), tıklanan "beyni" şeker tokasıdır. Kendi gözü ve ağzı olan bir karakter için örnek budur.
 - **Komiser:** koddan çizilmiş robot polis (`drawKomiser`; palet `enum KK`, şekiller `enum KS`). Küçük koordinatlarda çizilip ayak ortasından 1,3× büyütülür (`KK.k`); çapaları bu büyütmeyi `kpt()` ile hesaplar. Yüzü LED ekrandır (`drawKomiserFace`), tıklanan "beyni" tepedeki çakar lambasıdır (`paintKomiserSiren`). Yüzü çizgi değil ışık olan bir karakter için örnek budur.
 
+**Haydo** önden çizilen kısa bir kovboydur. Krem şapkası (`#EFEADC → #C0B89F`) pano aksesuarıdır. Şapkanın tepesi y ≈ 107, gövde çapası (455, 792), omuzlar (372, 565) ve (538, 565), başın dönme noktası (455, 590). Kızıl kaşları ve bıyığının iki kanadı yüzünden bağımsız hareket eder. İki eli yeşil oyuncak tabancaları taşır. El sallarken açık avuç görünür. Sarı fular ve toka, kahverengi gövdeden renk farkıyla ayrılır. Karakter ve elleri dış kontursuz çizilir.
+
 İki yol var: ya bu belgeye uyan bir SVG teslim edersin, ya da karakteri tarif edersin ve Claude Mochi gibi koddan çizer. Bu belge birinci yol içindir; ikinci yolda da 4, 6, 7, 9 ve 10. bölümler geçerlidir.
 
 ## Tuval, koordinat sistemi ve ölçek
