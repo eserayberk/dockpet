@@ -164,7 +164,7 @@ Parçaların uç noktalarda da düzgün görünmesi gerekir. Kollar aşağı sar
 | --- | --- | --- | --- |
 | Boşta / nefes | Her zaman | Gövde %2 şişip iner; kollar ±3° salınır; kafa ±1,6° yatar | Evet (ana poz) |
 | Yürüme | Gezinme açıkken | Bacaklar sırayla 22 birim kalkar; kollar ±14° sallanır; gövde ±4° paytak sallanır ve 2,5 pt zıplar; gözler gidiş yönüne bakar | Evet (iki uç an) |
-| Sürükleme / havada | Kullanıcı tutup taşıyınca, fırlatılınca | Panik: kollar 58° açılıp çırpınır, bacaklar tepinir, gözler büyür, ağız açılır; fırlatılınca takla atar | Evet |
+| Sürükleme / havada | Kullanıcı tutup taşıyınca, fırlatılınca | Tutulduğu noktadan sarkar ve sarkaç gibi sallanır (ayaktan tutulunca baş aşağı); kollar yere doğru sarkıp geriden gelir, kafa boyundan geride kalır, gözler büyür, ağız açılır. Bırakınca dönerek düşer, inince doğrulur; fırlatılınca takla atar | Evet |
 | İniş | Yere düşünce | Gövde basılır (0,18), kafa 16 birim yaylanır, beyin 32 birim fırlar | Evet |
 | Baş dönmesi | Takladan sonra | Başın üstünde üç yıldız döner | Hayır |
 | Uyku | Mac boşta kalınca | Kafa 16–20 birim düşer ve 7° yatar, kollar sarkar, gözler kapalı kavis, nefes yavaşlar, burundan balon şişer, Z'ler çıkar | Evet |
@@ -202,7 +202,7 @@ Parçaların uç noktalarda da düzgün görünmesi gerekir. Kollar aşağı sar
 - Fırlayan parça (`brainAway`, `headAway`) gövdede gizlenir, tam ekran katmanında `drawMoveVisuals` çizer; bunun için parçanın çizimi ayrı bir fonksiyonda durur (`paintBlobBrain`, `paintAiraCandy`).
 - Patlamada iki yumruk havaya kalkar, sinirliyken sağ yumruk sallanır ve sağ ayak yere vurur; bacağı olmayan karakter (Mochi) yerinde zıplar.
 - Dev zıplamasında havada olmak panik sayılmaz: `panic = dragging || (airborne && rageMove == nil)`.
-- Sinekler ve boşta tuhaflıklar karaktere özel kalır; bunlar ortak hareket değildir.
+- Sinekler ve boşta tuhaflıklar karaktere özel kalır; bunlar ortak hareket değildir. Tutulunca (`grab`) gövdeyi ortak kod döndürür; karakter yalnız kollarını `hangLimb × side` açısıyla yere doğru sarkıtır (Mochi gibi gövdeden çıkan kollarda taban −78°).
 
 ## Efekt çapaları ve parçacık renkleri
 

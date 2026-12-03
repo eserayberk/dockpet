@@ -116,6 +116,11 @@ final class PetState {
     var posing = false             // ekran görüntüsü: poz
     var camFlash: CGFloat = 0      // fotoğraf flaşı
     var spin: CGFloat = 0          // fırlatılınca takla (derece)
+    // ragdoll: tutulduğu yerden sarkar
+    var grab: CGPoint?             // tutulan nokta (pencere içi, ayak tabanlı çizimde, y aşağı); nil = tutulmuyor
+    var grabAt: CGPoint = .zero    // sürüklerken o noktanın penceredeki yeri (fare burada)
+    var hang: CGFloat = 0          // gövdenin tutulan nokta etrafında dönüşü (derece, saat yönü +)
+    var hangLimb: CGFloat = 0      // kolların izlediği, geriden gelen açı (sallanınca savrulur)
     var dizzy: CGFloat = 0         // başı dönüyor: yıldızlar
     var anger: CGFloat = 0         // 0 sakin … 0.25 gıcık … 0.55 sinirli … 1 patlama
     var stomping = false           // sinirli: ayağını yere vurur
@@ -617,7 +622,9 @@ func drawZombie(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         var ag = g
         let shoulder = side < 0 ? pt(322, 600) : pt(588, 598)
         var deg = CGFloat(sin(t * 2.4 + 0.6)) * 3
-        if panic {
+        if panic && s.grab != nil {
+            deg = s.hangLimb * side + CGFloat(sin(t * 14 + Double(side))) * 9    // tutulmuş: kollar yere doğru sarkar, hafif çırpınır
+        } else if panic {
             deg = 58 + CGFloat(sin(t * 14 + Double(side))) * 22     // yanlara açılıp çırpınır
         } else if s.rage > 0.05 {
             deg = 74 + CGFloat(sin(t * 17 + Double(side) * 1.3)) * 16           // patlama: iki yumruk havada
@@ -756,6 +763,7 @@ func drawZombieHead(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
     headTilt += s.bored * 3 + sl * (7 + CGFloat(sin(t * 0.35)) * 2)   // yana yatar, uykuda başı düşer
     headTilt += s.music * CGFloat(sin(t * .pi * 4)) * 6                 // müzikle sağa sola
     if s.gesture != nil { headTilt += s.gestureSide * 6 * gestureEnv(s.gestureP) }   // el hareketi çekerken yana eğilir
+    if s.grab != nil { headTilt += max(-25, min(25, (s.hangLimb - s.hang) * 0.5)) }      // sallanırken kafa boyundan geride kalır
     if s.act == .sneeze {
         let p = s.actP
         headTilt += -9 * smooth01(seg(p, 0, 0.48)) * (1 - seg(p, 0.48, 0.52)) + 10 * sin(seg(p, 0.5, 0.66) * .pi)
@@ -1220,7 +1228,9 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
             let shoulder = pt(455 + side * bb.width * (raised ? 0.44 : 0.4) + lean * 0.3, raised ? 600 : 640)
             var deg = CGFloat(sin(t * 2.4 + 0.6)) * 4 - 22
             var reach: CGFloat = 0.25
-            if panic {
+            if panic && s.grab != nil {
+                deg = -78 + s.hangLimb * side + CGFloat(sin(t * 14 + Double(side))) * 9; reach = 0.55   // tutulmuş: jöle kollar sarkar
+            } else if panic {
                 deg = 50 + CGFloat(sin(t * 14 + Double(side))) * 24; reach = 0.9
             } else if s.rage > 0.05 {
                 deg = 74 + CGFloat(sin(t * 17 + Double(side) * 1.3)) * 16; reach = 1.1          // patlama: iki yumruk havada
@@ -1619,6 +1629,7 @@ func airaHead(_ g: GraphicsContext, t: Double, s: PetState) -> GraphicsContext {
     var tilt = CGFloat(sin(t * 0.9)) * 1.6 * (1 - sl)
     if s.walking { tilt += sin(s.walkPhase + 0.8) * 3 }
     tilt += s.bored * 3 + sl * (7 + CGFloat(sin(t * 0.35)) * 2) + s.music * CGFloat(sin(t * .pi * 4)) * 6
+    if s.grab != nil { tilt += max(-25, min(25, (s.hangLimb - s.hang) * 0.5)) }      // sallanırken kafa boyundan geride kalır
     hg.rotate(tilt, around: pt(455, 590))
     return hg
 }
@@ -1731,7 +1742,9 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         var ag = g
         let sh = pt(455 + side * 59, 614)
         var deg = CGFloat(sin(t * 2.4 + 0.6)) * 3
-        if panic {
+        if panic && s.grab != nil {
+            deg = s.hangLimb * side + CGFloat(sin(t * 14 + Double(side))) * 9    // tutulmuş: kollar yere doğru sarkar
+        } else if panic {
             deg = 58 + CGFloat(sin(t * 14 + Double(side))) * 22
         } else if s.rage > 0.05 {
             deg = 112 + CGFloat(sin(t * 17 + Double(side) * 1.3)) * 16          // patlama: iki yumruk havada (kollar kısa: daha dik)
@@ -2689,14 +2702,20 @@ struct PetView: View {
 }
 
 func renderScene(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
-    var back = g
-    drawParticles(&back, size: size, s: s, front: false)
-    drawFlies(&back, size: size, t: t, s: s, front: false)
-    var body = g
+    var hung = g                                              // ragdoll: gövde (ve sinekleri) tutulan noktadan sarkar
+    if let gp = s.grab {
+        hung.translateBy(x: s.grabAt.x, y: s.grabAt.y)
+        hung.rotate(by: .degrees(Double(s.hang)))
+        hung.translateBy(x: -gp.x, y: -gp.y)
+    }
+    var back = g, flyBack = hung
+    drawParticles(&back, size: size, s: s, front: false)      // parçacıklar dünyada kalır
+    drawFlies(&flyBack, size: size, t: t, s: s, front: false)
+    var body = hung
     drawCharacter(&body, size: size, t: t, s: s)
-    var fr = g
+    var fr = g, flyFront = hung
     drawParticles(&fr, size: size, s: s, front: true)
-    drawFlies(&fr, size: size, t: t, s: s, front: true)
+    drawFlies(&flyFront, size: size, t: t, s: s, front: true)
     if s.dizzy > 0.01 {
         // başının üstünde dönen yıldızlar
         let c = pt(size.width / 2, size.height - kFootPad - svgHeight(gChar == .blob ? 175 : 110) * max(0.5, 1 - 0.1 * s.dizzy))
@@ -5614,7 +5633,18 @@ func renderPreviews(to dir: String) {
             s.particles.append(q)
         }
     }
-    let cases: [(String, (PetState) -> Void)] = [
+    /// ragdoll önizlemesi: karakter SVG noktasından (sx, sy) tutulmuş, `hang` derece dönmüş, kollar `limb`'de
+    func hanging(_ k: CharKind, _ sx: CGFloat, _ sy: CGFloat, _ hang: CGFloat, _ limb: CGFloat) -> (PetState) -> Void {
+        { s in
+            gChar = k
+            let w = winSize()
+            s.dragging = true; s.airborne = true; s.mouth = 1.12; s.brainDY = -18
+            s.grab = pt(w.width / 2 + (sx - kSvgFootX) * kScale, w.height - kFootPad - svgHeight(sy))
+            s.grabAt = pt(w.width / 2, w.height * 0.4)
+            s.hang = hang; s.hangLimb = limb
+        }
+    }
+    var cases: [(String, (PetState) -> Void)] = [
         ("idle", { demoParticles($0) }),
         ("look", { $0.look = CGPoint(x: 0.9, y: 0.4) }),
         ("drag", { $0.dragging = true; $0.airborne = true; $0.tilt = 12; $0.mouth = 1.12; $0.brainDY = -18; $0.brainTilt = -8 }),
@@ -5698,6 +5728,13 @@ func renderPreviews(to dir: String) {
             }
         }),
     ]
+    cases += [("hang_head", hanging(.zombie, 455, 130, 22, 40)), ("hang_foot", hanging(.zombie, 500, 780, -172, -160)),
+              ("hang_hand", hanging(.zombie, 652, 696, -139, -120))]
+    cases += [("blob_hang_head", hanging(.blob, 455, 130, 22, 40)), ("blob_hang_foot", hanging(.blob, 500, 780, -172, -160)),
+              ("blob_hang_hand", hanging(.blob, 652, 696, -139, -120))]
+    cases += [("aira_hang_head", hanging(.aira, 455, 130, 22, 40)), ("aira_hang_foot", hanging(.aira, 500, 780, -172, -160)),
+              ("aira_hang_hand", hanging(.aira, 652, 696, -139, -120))]
+
     for (name, setup) in cases {
         let s = PetState()
         gSize = 1
@@ -6044,6 +6081,11 @@ final class PetController: NSObject {
     var lastDragT: CFTimeInterval = 0
     var dragVX: CGFloat = 0
     var dragSamples: [(t: CFTimeInterval, p: CGPoint)] = []
+    var hangW: CGFloat = 0                     // ragdoll: açısal hız (rad/sn)
+    var limbV: CGFloat = 0
+    var hangM = CGPoint.zero                   // farenin son konumu, hızı, (yumuşatılmış) ivmesi
+    var hangMV = CGVector.zero
+    var hangA = CGVector.zero
     var exactOrigin: NSPoint?                  // AppKit pencere konumunu tam sayıya aşağı yuvarlar: yavaş adımlar (yürüme) kaybolmasın
     var vx: CGFloat = 0                        // fırlatma: yatay hız
     var thrown = false                         // fırlatıldı, henüz durmadı
@@ -6478,7 +6520,34 @@ final class PetController: NSObject {
     /// Karakterin bir SVG noktasının ekran koordinatı
     func world(_ svgX: CGFloat, _ svgY: CGFloat) -> CGPoint {
         let f = panel.frame
-        return pt(f.midX + (svgX - kSvgFootX) * kScale * gSize, f.minY + kFootPad + svgHeight(svgY))
+        var p = pt(f.width / 2 + (svgX - kSvgFootX) * kScale * gSize, f.height - kFootPad - svgHeight(svgY))   // pencere içi, y aşağı
+        if let gp = state.grab {                                   // ragdoll: tutulan noktadan sarkan gövde
+            let th = state.hang * .pi / 180, dx = p.x - gp.x, dy = p.y - gp.y
+            p = pt(state.grabAt.x + dx * cos(th) - dy * sin(th), state.grabAt.y + dx * sin(th) + dy * cos(th))
+        }
+        return pt(f.minX + p.x, f.minY + f.height - p.y)
+    }
+
+    /// Ragdoll: tutulan nokta etrafında sarkaç. Ağırlık merkezi yerçekimiyle aşağı sallanır, farenin ivmesi
+    /// onu ters yöne savurur, sürtünme söndürür; kollar biraz geriden gelir.
+    func swingRagdoll(_ gp: CGPoint, mouse m: CGPoint, dt: CGFloat, size: CGSize) {
+        let v = CGVector(dx: (m.x - hangM.x) / dt, dy: (m.y - hangM.y) / dt)
+        var a = CGVector(dx: (v.dx - hangMV.dx) / dt, dy: (v.dy - hangMV.dy) / dt)
+        let am = hypot(a.dx, a.dy), cap: CGFloat = 30000                  // fare olayları seyrek: sıçramaları kırp
+        if am > cap { a.dx *= cap / am; a.dy *= cap / am }
+        hangA = CGVector(dx: hangA.dx * 0.5 + a.dx * 0.5, dy: hangA.dy * 0.5 + a.dy * 0.5)
+        hangM = m; hangMV = v
+        let com = pt(size.width / 2, size.height - kFootPad - svgHeight(470))     // ağırlık merkezi (y aşağı)
+        let d = CGVector(dx: com.x - gp.x, dy: com.y - gp.y)
+        let L = max(24 * max(0.5, gSize), hypot(d.dx, d.dy))
+        let th = state.hang * .pi / 180
+        let rx = d.dx * cos(th) - d.dy * sin(th), ry = d.dx * sin(th) + d.dy * cos(th)
+        let ex = -hangA.dx, ey = 1800 * max(0.35, gSize) + hangA.dy      // y aşağı: yerçekimi − farenin ivmesi (fare y yukarı)
+        hangW += (rx * ey - ry * ex) / (L * L) * dt
+        hangW = max(-12, min(12, hangW * exp(-2.4 * dt)))                   // sertçe sallanınca takla atar ama okunur kalır
+        state.hang += hangW * dt * 180 / .pi
+        limbV += ((state.hang - state.hangLimb) * 170 - limbV * 11) * dt
+        state.hangLimb += limbV * dt
     }
 
     // MARK: Kare döngüsü
@@ -6495,8 +6564,8 @@ final class PetController: NSObject {
 
         if state.dragging {
             dragVX *= pow(0.02, dt)
-            let target = max(-28, min(28, dragVX * 0.03))
-            state.tilt += (target - state.tilt) * min(1, dt * 12)
+            state.tilt += (0 - state.tilt) * min(1, dt * 12)       // eğilme yerine tutulan noktadan sallanır
+            if let gp = state.grab { swingRagdoll(gp, mouse: NSEvent.mouseLocation, dt: dt, size: f.size) }
             state.airborne = true
             brainTiltV += (-dragVX * 0.02 - state.brainTilt) * 40 * dt
         } else {
@@ -7008,6 +7077,16 @@ final class PetController: NSObject {
             pendingJumpAt = nil
             chompStart = nil
             brainV -= 300
+            // ragdoll: tutulan nokta fareye yapışır; pencere onu üstten %40'a alır ki sarkan gövde sığsın (görüntü kaymaz).
+            // Altta 126, üstte 84 pt kalır (1x): baş aşağı sarkan gövde sığar, yalnız sert sallamadaki taklada üst kenar kesebilir.
+            let fr = panel.frame
+            let gp = pt(grab.x, fr.height - grab.y), at = pt(fr.width / 2, fr.height * 0.4)
+            state.grab = gp
+            state.grabAt = at
+            state.hang = 0; state.hangLimb = 0; limbV = 0
+            hangW = abs(gp.x - fr.width / 2) < 3 ? (Bool.random() ? 0.6 : -0.6) : 0   // tam ortadan tutulduysa dengede kalmasın
+            hangM = m; hangMV = .zero; hangA = .zero
+            grab = CGPoint(x: at.x, y: fr.height - at.y)
         }
         let now = CACurrentMediaTime()
         let dt = max(now - lastDragT, 1.0 / 240.0)
@@ -7070,6 +7149,19 @@ final class PetController: NSObject {
         dragSamples = []
         thrown = vx != 0 || vy != 0
         wallHits = 0
+        if let gp = state.grab {
+            // asılıyken çizim tutulan nokta etrafında dönüyordu; artık takla noktası etrafında dönecek.
+            // Aynı görüntü için pencere kaydırılır, açı taklaya geçer; havada döner, yere inince doğrulur.
+            let fr = panel.frame
+            let c = pt(fr.width / 2, fr.height - kFootPad - 50 * gSize)
+            let th = state.hang * .pi / 180, gx = gp.x - c.x, gy = gp.y - c.y
+            let dx = state.grabAt.x - c.x - (gx * cos(th) - gy * sin(th))
+            let dy = state.grabAt.y - c.y - (gx * sin(th) + gy * cos(th))            // y aşağı
+            panel.setFrameOrigin(NSPoint(x: fr.minX + dx, y: fr.minY - dy))
+            state.spin = state.hang
+            state.grab = nil
+            state.hang = 0; state.hangLimb = 0
+        }
         var f = panel.frame
         let l = xLimits(currentScreen(for: f), f)
         f.origin.x = max(l.lo, min(l.hi, f.origin.x))
