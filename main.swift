@@ -7328,7 +7328,8 @@ func renderPreviews(to dir: String) {
     for (name, act, kind) in [("visit_guest_nah", VisitAction.nah, CharKind.zombie), ("visit_guest_heart", .heart, .zombie),
                               ("visit_guest_aira_nah", .nah, .aira), ("visit_guest_blob_heart", .heart, .blob),
                               ("visit_punch_zombie", .fist, .zombie), ("visit_punch_blob", .fist, .blob),
-                              ("visit_punch_aira", .fist, .aira), ("visit_punch_komiser", .fist, .komiser)] {
+                              ("visit_punch_aira", .fist, .aira), ("visit_punch_komiser", .fist, .komiser),
+                              ("visit_punch_pati", .fist, .pati), ("visit_punch_fox", .fist, .fox)] {
         gSize = 1
         let w: CGFloat = 900, h: CGFloat = 380
         let host = PetState()
@@ -11006,8 +11007,15 @@ final class PetController: NSObject {
 
 let kVisitService = "_dockpet._tcp"
 let kVisitPort: UInt16 = 47474
-/// Yumruk anında misafirle ev sahibinin merkezleri arası (1x pt): uzanan yumruk yüze değer. Aira'nın kolları kısa.
-func punchReach(_ k: CharKind) -> CGFloat { k == .aira ? 82 : 100 }
+/// Yumruk anında misafirle ev sahibinin merkezleri arası (1x pt): uzanan yumruk yüze değer. Kısa kollular daha yakına girer.
+func punchReach(_ k: CharKind) -> CGFloat {
+    switch k {
+    case .aira: return 82
+    case .pati: return 84
+    case .fox: return 88
+    default: return 100
+    }
+}
 
 enum VisitAction: String, CaseIterable {
     case nah, finger, fist, volcano, headThrow, hulk, laser, tornado, clones, teleport, fire, wave, heart, dance
