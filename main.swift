@@ -121,6 +121,7 @@ final class PetState {
     var grabAt: CGPoint = .zero    // sürüklerken o noktanın penceredeki yeri (fare burada)
     var hang: CGFloat = 0          // gövdenin tutulan nokta etrafında dönüşü (derece, saat yönü +)
     var hangLimb: CGFloat = 0      // kolların izlediği, geriden gelen açı (sallanınca savrulur)
+    var slide: CGFloat = 0         // karakter pencerenin ortasından bu kadar sağda çizilir (ekranlar arası kenarda pencere sıkışınca)
     var dizzy: CGFloat = 0         // başı dönüyor: yıldızlar
     var anger: CGFloat = 0         // 0 sakin … 0.25 gıcık … 0.55 sinirli … 1 patlama
     var stomping = false           // sinirli: ayağını yere vurur
@@ -2515,7 +2516,7 @@ func resetRage(_ s: PetState) {
 
 /// Zombinin bir SVG noktasının ekran koordinatı (çizim tarafı; pencere konumu s.origin)
 func petWorld(_ s: PetState, _ x: CGFloat, _ y: CGFloat) -> CGPoint {
-    pt(s.origin.x + winSize().width / 2 + (x - kSvgFootX) * kScale * gSize, s.origin.y + kFootPad + svgHeight(y))
+    pt(s.origin.x + s.slide + winSize().width / 2 + (x - kSvgFootX) * kScale * gSize, s.origin.y + kFootPad + svgHeight(y))
 }
 
 // MARK: - Tam ekran efekt katmanı (tıklamaları geçirir)
@@ -2702,18 +2703,21 @@ struct PetView: View {
 }
 
 func renderScene(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
+    var g = g                                                 // parçacıklar dışında her şey (pencere sıkışınca) kayar
+    let world = g
+    g.translateBy(x: s.slide, y: 0)
     var hung = g                                              // ragdoll: gövde (ve sinekleri) tutulan noktadan sarkar
     if let gp = s.grab {
         hung.translateBy(x: s.grabAt.x, y: s.grabAt.y)
         hung.rotate(by: .degrees(Double(s.hang)))
         hung.translateBy(x: -gp.x, y: -gp.y)
     }
-    var back = g, flyBack = hung
+    var back = world, flyBack = hung
     drawParticles(&back, size: size, s: s, front: false)      // parçacıklar dünyada kalır
     drawFlies(&flyBack, size: size, t: t, s: s, front: false)
     var body = hung
     drawCharacter(&body, size: size, t: t, s: s)
-    var fr = g, flyFront = hung
+    var fr = world, flyFront = hung
     drawParticles(&fr, size: size, s: s, front: true)
     drawFlies(&flyFront, size: size, t: t, s: s, front: true)
     if s.dizzy > 0.01 {
@@ -6015,7 +6019,7 @@ final class PetContainerView: NSView {
     /// Olay konumu → canvas koordinatı (y aşağı)
     func canvasPoint(_ e: NSEvent) -> CGPoint {
         let p = convert(e.locationInWindow, from: nil)
-        return pt(p.x, bounds.height - p.y)
+        return pt(p.x - (controller?.state.slide ?? 0), bounds.height - p.y)   // karakterin (sanal) penceresine göre
     }
 
     override func mouseDown(with e: NSEvent) {
@@ -6313,9 +6317,9 @@ final class PetController: NSObject {
         let screen = PetController.dockScreen()
         let savedX = UserDefaults.standard.object(forKey: "petX") as? Double
         let x = savedX.map { CGFloat($0) } ?? (screen.frame.midX + 180)
-        panel.setFrameOrigin(NSPoint(x: x, y: PetController.ground(of: screen)))
+        placePanel(NSPoint(x: x, y: PetController.ground(of: screen)))
         panel.orderFrontRegardless()
-        lastOrigin = panel.frame.origin
+        lastOrigin = petFrame.origin
         AutoStart.enableOnFirstRun()
         state.autoOn = AutoStart.isOn
 
@@ -6510,6 +6514,24 @@ final class PetController: NSObject {
          edgeOpen(s, 1, f) ? .greatestFiniteMagnitude : s.frame.maxX - f.width + 60)
     }
 
+    /// Karakterin ortada durduğu (sanal) pencere: gerçek pencere, ekranlar arası kenarda sıkıştırılınca kayabilir
+    var petFrame: NSRect { panel.frame.offsetBy(dx: state.slide, dy: 0) }
+
+    /// Sanal pencere konumunu gerçek pencereye uygular. macOS ("Ekranların ayrı Alanları var" açıkken) yan yana
+    /// bir ekrana taşan pencereyi o ekranın içine fırlatıyor; bu yüzden pencere karakterin ekranında tutulur,
+    /// karakter içinde kaydırılarak çizilir (iki monitörün arasındaki çerçeveden geçer gibi). Boşluğa taşmak serbest.
+    func placePanel(_ v: NSPoint) {
+        let size = panel.frame.size
+        var r = NSRect(origin: v, size: size)
+        let s = currentScreen(for: r).frame
+        for o in NSScreen.screens.map(\.frame) where o != s && o.intersects(r) {
+            if o.minX >= s.maxX - 1 { r.origin.x = min(r.origin.x, s.maxX - size.width) }       // sağdaki ekran
+            else if o.maxX <= s.minX + 1 { r.origin.x = max(r.origin.x, s.minX) }               // soldaki ekran
+        }
+        state.slide = v.x - r.origin.x
+        if r.origin != panel.frame.origin { panel.setFrameOrigin(r.origin) }
+    }
+
     func currentScreen(for f: NSRect) -> NSScreen {
         let foot = NSPoint(x: f.midX, y: f.minY + kFootPad + 2)
         if let s = NSScreen.screens.first(where: { $0.frame.contains(foot) }) { return s }
@@ -6519,7 +6541,7 @@ final class PetController: NSObject {
 
     /// Karakterin bir SVG noktasının ekran koordinatı
     func world(_ svgX: CGFloat, _ svgY: CGFloat) -> CGPoint {
-        let f = panel.frame
+        let f = petFrame
         var p = pt(f.width / 2 + (svgX - kSvgFootX) * kScale * gSize, f.height - kFootPad - svgHeight(svgY))   // pencere içi, y aşağı
         if let gp = state.grab {                                   // ragdoll: tutulan noktadan sarkan gövde
             let th = state.hang * .pi / 180, dx = p.x - gp.x, dy = p.y - gp.y
@@ -6557,7 +6579,7 @@ final class PetController: NSObject {
         let dt = CGFloat(min(now - last, 1.0 / 20.0))
         last = now
 
-        var f = panel.frame
+        var f = petFrame
         if !state.dragging, let e = exactOrigin, abs(e.x - f.minX) < 1, abs(e.y - f.minY) < 1 { f.origin = e }   // başka yerden taşınmadıysa küsurat korunur
         let screen = currentScreen(for: f)
         let ground = PetController.ground(of: screen)
@@ -6728,7 +6750,7 @@ final class PetController: NSObject {
             }
         }
 
-        if f.origin != panel.frame.origin { panel.setFrameOrigin(f.origin) }
+        placePanel(f.origin)
         exactOrigin = f.origin
         state.origin = panel.frame.origin
         if settingsIsOpen { positionSettings() }
@@ -6746,7 +6768,7 @@ final class PetController: NSObject {
         var bh = false
         if !menuIsOpen && !settingsIsOpen && !clipIsOpen && !dropIsOpen && !chatIsOpen && !state.dragging {
             let m = NSEvent.mouseLocation
-            let fr = panel.frame
+            let fr = petFrame
             if fr.contains(m) {
                 bh = brainHit(pt(m.x - fr.minX, fr.height - (m.y - fr.minY)), size: fr.size, s: state)
             }
@@ -6883,7 +6905,7 @@ final class PetController: NSObject {
 
     /// Karakterin olduğu ekranı kaplayan, tıklamaları geçiren şeffaf katman; efekt bitince kapanır
     func showFxLayer() {
-        let scr = currentScreen(for: panel.frame)
+        let scr = currentScreen(for: petFrame)
         let p: FxPanel
         if let e = fxPanel { p = e } else {
             p = FxPanel(contentRect: scr.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -6932,7 +6954,7 @@ final class PetController: NSObject {
     }
 
     func updateEffects(now: CFTimeInterval, dt: CGFloat) {
-        let f = panel.frame
+        let f = petFrame
         // tam ekran efektleri yaşlanır; hiçbir şey kalmayınca katman yarım saniye sonra kapanır
         if !state.fx.isEmpty {
             for i in state.fx.indices { state.fx[i].age += dt }
@@ -7051,7 +7073,7 @@ final class PetController: NSObject {
     func beginDrag() {
         guard outgoing == nil else { return }                     // ziyaretten dönerken tutulamaz
         let m = NSEvent.mouseLocation
-        grab = CGPoint(x: m.x - panel.frame.minX, y: m.y - panel.frame.minY)
+        grab = CGPoint(x: m.x - petFrame.minX, y: m.y - petFrame.minY)
         dragStart = m
         dragMoved = false
         lastDragX = m.x
@@ -7079,7 +7101,7 @@ final class PetController: NSObject {
             brainV -= 300
             // ragdoll: tutulan nokta fareye yapışır; pencere onu üstten %40'a alır ki sarkan gövde sığsın (görüntü kaymaz).
             // Altta 126, üstte 84 pt kalır (1x): baş aşağı sarkan gövde sığar, yalnız sert sallamadaki taklada üst kenar kesebilir.
-            let fr = panel.frame
+            let fr = petFrame
             let gp = pt(grab.x, fr.height - grab.y), at = pt(fr.width / 2, fr.height * 0.4)
             state.grab = gp
             state.grabAt = at
@@ -7101,14 +7123,14 @@ final class PetController: NSObject {
         lastDragT = now
         dragSamples.append((now, m))
         if dragSamples.count > 10 { dragSamples.removeFirst(dragSamples.count - 10) }
-        panel.setFrameOrigin(NSPoint(x: m.x - grab.x, y: m.y - grab.y))
+        placePanel(NSPoint(x: m.x - grab.x, y: m.y - grab.y))
     }
 
     func endDrag() {
         guard dragArmed else { return }
         dragArmed = false
         if !dragMoved {
-            let fr = panel.frame
+            let fr = petFrame
             let local = pt(dragStart.x - fr.minX, fr.height - (dragStart.y - fr.minY))
             if brainHit(local, size: fr.size, s: state) {
                 toggleClipboard()
@@ -7152,20 +7174,20 @@ final class PetController: NSObject {
         if let gp = state.grab {
             // asılıyken çizim tutulan nokta etrafında dönüyordu; artık takla noktası etrafında dönecek.
             // Aynı görüntü için pencere kaydırılır, açı taklaya geçer; havada döner, yere inince doğrulur.
-            let fr = panel.frame
+            let fr = petFrame
             let c = pt(fr.width / 2, fr.height - kFootPad - 50 * gSize)
             let th = state.hang * .pi / 180, gx = gp.x - c.x, gy = gp.y - c.y
             let dx = state.grabAt.x - c.x - (gx * cos(th) - gy * sin(th))
             let dy = state.grabAt.y - c.y - (gx * sin(th) + gy * cos(th))            // y aşağı
-            panel.setFrameOrigin(NSPoint(x: fr.minX + dx, y: fr.minY - dy))
+            placePanel(NSPoint(x: fr.minX + dx, y: fr.minY - dy))
             state.spin = state.hang
             state.grab = nil
             state.hang = 0; state.hangLimb = 0
         }
-        var f = panel.frame
+        var f = petFrame
         let l = xLimits(currentScreen(for: f), f)
         f.origin.x = max(l.lo, min(l.hi, f.origin.x))
-        panel.setFrameOrigin(f.origin)
+        placePanel(f.origin)
         if !thrown { saveX() }
         nextSwitch = CACurrentMediaTime() + 3
         walkingNow = false
@@ -7203,7 +7225,7 @@ final class PetController: NSObject {
     }
 
     func saveX() {
-        UserDefaults.standard.set(Double(outgoing?.homeX ?? panel.frame.minX), forKey: "petX")   // ziyaretteyse evdeki yeri
+        UserDefaults.standard.set(Double(outgoing?.homeX ?? petFrame.minX), forKey: "petX")   // ziyaretteyse evdeki yeri
     }
 
     // MARK: Menü
@@ -7255,7 +7277,7 @@ final class PetController: NSObject {
 
     /// Canvas noktası (y aşağı) → ekran koordinatı
     func toWorld(_ p: CGPoint) -> CGPoint {
-        pt(panel.frame.minX + p.x, panel.frame.minY + panel.frame.height - p.y)
+        pt(petFrame.minX + p.x, petFrame.minY + petFrame.height - p.y)
     }
 
     func menuClick(at p: CGPoint) {
@@ -7283,9 +7305,11 @@ final class PetController: NSObject {
         guard abs(v - gSize) > 0.0001 else { return }
         gSize = v
         UserDefaults.standard.set(Double(v), forKey: "petSize")
-        let old = panel.frame
+        let old = petFrame
         let ns = winSize()
+        state.slide = 0
         panel.setFrame(NSRect(x: (old.midX - ns.width / 2).rounded(), y: old.minY, width: ns.width, height: ns.height), display: true)
+        placePanel(petFrame.origin)
         state.origin = panel.frame.origin
         sqV += 1.0
         brainV -= 90
@@ -7382,7 +7406,7 @@ final class PetController: NSObject {
     /// Paneli zombinin tepesine yerleştir, ekran dışına taşırma; ok zombiyi göstersin
     func positionSettings() {
         guard let p = settingsPanel else { return }
-        let f = panel.frame
+        let f = petFrame
         let screen = currentScreen(for: f)
         let size = p.frame.size
         let charTop = f.minY + kFootPad + svgHeight(98) + 6
@@ -7519,7 +7543,7 @@ final class PetController: NSObject {
 
     func positionChat() {
         guard let p = chatPanel else { return }
-        let f = panel.frame
+        let f = petFrame
         let screen = currentScreen(for: f)
         let size = p.frame.size
         let charTop = f.minY + kFootPad + svgHeight(98) + 6
@@ -7767,7 +7791,7 @@ final class PetController: NSObject {
 
     func positionDrop() {
         guard let p = dropPanel else { return }
-        let f = panel.frame
+        let f = petFrame
         let screen = currentScreen(for: f)
         let size = p.frame.size
         let charTop = f.minY + kFootPad + svgHeight(98) + 6
@@ -8096,7 +8120,7 @@ final class PetController: NSObject {
 
     func positionClipboard() {
         guard let p = clipPanel else { return }
-        let f = panel.frame
+        let f = petFrame
         let screen = currentScreen(for: f)
         let size = p.frame.size
         let charTop = f.minY + kFootPad + svgHeight(98) + 6
@@ -8216,7 +8240,7 @@ final class PetController: NSObject {
             || dropModel.busy != nil || chatModel.busy || (pendingYouTube.map { now < $0.until } ?? false)
         if !moodOn || busy {
             poke()
-        } else if !sleeping && panel.frame.contains(NSEvent.mouseLocation) {
+        } else if !sleeping && petFrame.contains(NSEvent.mouseLocation) {
             lastPoke = now                                   // fare üstündeyse ilgi var demektir
         }
 
@@ -8483,7 +8507,7 @@ final class PetController: NSObject {
 
     func positionVisit() {
         guard let p = visitPanel else { return }
-        let f = panel.frame
+        let f = petFrame
         let screen = currentScreen(for: f)
         let size = p.frame.size
         let charTop = f.minY + kFootPad + svgHeight(98) + 6
@@ -8508,9 +8532,11 @@ final class PetController: NSObject {
         if rageStart != nil { finishRage(now) }
         endGesture()
         endAct()
-        let f = panel.frame
+        let f = petFrame
         let scr = currentScreen(for: f).frame
-        let dir: CGFloat = (f.midX - scr.minX) < (scr.maxX - f.midX) ? -1 : 1
+        let near: CGFloat = (f.midX - scr.minX) < (scr.maxX - f.midX) ? -1 : 1
+        let here = currentScreen(for: f), openL = edgeOpen(here, -1, f), openR = edgeOpen(here, 1, f)
+        let dir: CGFloat = openL == openR ? near : (openL ? 1 : -1)          // yanında başka ekran olan kenardan değil, dış kenardan çıkar
         let dist = dir < 0 ? f.maxX - scr.minX + 4 : scr.maxX - f.minX + 4
         let speed = max(360 * max(0.6, gSize), dist / 2.2)
         let exitT = Double(dist / speed)
@@ -8535,7 +8561,7 @@ final class PetController: NSObject {
             self.visitModel.status = ("Yola çıktı: \(who) 🏃", false)
             self.closeVisit()
             self.endGesture()
-            self.outgoing = Outgoing(phase: 0, dir: dir, homeX: self.panel.frame.minX, speed: speed,
+            self.outgoing = Outgoing(phase: 0, dir: dir, homeX: self.petFrame.minX, speed: speed,
                                      awayUntil: now + exitT + dur, to: who, screen: scr, leaveBy: now + exitT + 1)
             self.flash = ("\(who) yolundayım! 🏃", 0xB49CFF, now + 2)
             self.sqV -= 1.5; self.brainV -= 250
@@ -8559,7 +8585,7 @@ final class PetController: NSObject {
             if now >= o.awayUntil {
                 o.phase = 2
                 f.origin.x = o.dir < 0 ? o.screen.minX - w - 2 : o.screen.maxX + 2
-                panel.setFrameOrigin(f.origin)
+                placePanel(f.origin)
                 panel.orderFrontRegardless()
                 flash = (["Döndüm! 😈", "Görev tamam 😎", "Hehe, gördü mü? 😏"].randomElement()!, 0x9BE04A, now + 2.4)
             }
@@ -8600,8 +8626,8 @@ final class PetController: NSObject {
         visitModel.recent = Array(recent.prefix(5))
         UserDefaults.standard.set(visitModel.recent, forKey: "visitRecent")
 
-        let homeMidX = outgoing.map { $0.homeX + panel.frame.width / 2 } ?? panel.frame.midX
-        let scr = outgoing?.screen ?? currentScreen(for: panel.frame).frame
+        let homeMidX = outgoing.map { $0.homeX + petFrame.width / 2 } ?? petFrame.midX
+        let scr = outgoing?.screen ?? currentScreen(for: petFrame).frame
         let ground = PetController.ground(of: NSScreen.screens.first { $0.frame == scr } ?? PetController.dockScreen())
         let g = Guest(act: act, from: from, text: VisitNames.clean(m.text ?? "", max: 60), hostX: homeMidX,
                       ground: ground, screen: scr, delay: m.delay ?? 0, char: CharKind(rawValue: m.char ?? "") ?? .zombie)
@@ -8951,7 +8977,7 @@ final class PetController: NSObject {
         gestureStart = now
         state.gesture = kind
         state.gestureP = 0
-        state.gestureSide = NSEvent.mouseLocation.x >= panel.frame.midX ? 1 : -1
+        state.gestureSide = NSEvent.mouseLocation.x >= petFrame.midX ? 1 : -1
         headV -= 90; brainV -= 160
         switch kind {
         case .nah: flash = (["Nah! 😝", "Al sana nah! 😜", "Nah yersin! 😝", "Bak bak, nah! 😛"].randomElement()!, 0xFF5A3C, now + 2)
@@ -9019,7 +9045,7 @@ final class PetController: NSObject {
         let m = NSEvent.mouseLocation
         let speed = hypot(m.x - lastMouse.x, m.y - lastMouse.y) / max(dt, 1.0 / 240)
         lastMouse = m
-        let hovering = panel.frame.insetBy(dx: 50 * max(1, gSize), dy: 20).contains(m) && !state.dragging && !menuIsOpen
+        let hovering = petFrame.insetBy(dx: 50 * max(1, gSize), dy: 20).contains(m) && !state.dragging && !menuIsOpen
         if hovering && speed > 25 && speed < 900 { petTime = min(1.5, petTime + dt) } else { petTime = max(0, petTime - dt * 0.8) }
         let petting = petTime > 0.35 && anger > 0.02 && rageStart == nil
         if petting {
@@ -9060,7 +9086,7 @@ final class PetController: NSObject {
         if state.stomping && now > nextStomp {
             nextStomp = now + 0.36
             sqV += 0.9; headV += 70; brainV -= 90
-            let f = panel.frame
+            let f = petFrame
             burst(.dust, at: pt(f.midX + 14 * gSize, f.minY + kFootPad + 2), count: 3, speed: 30...80, life: 0.35...0.6,
                   size: 4...6, colors: [charFX().dust], up: true)
         }
@@ -9252,13 +9278,13 @@ final class PetController: NSObject {
             vy = 1500
             thrown = true
             wallHits = 0
-            var f = panel.frame
+            var f = petFrame
             f.origin.y += 2
-            panel.setFrameOrigin(f.origin)
+            placePanel(f.origin)
             return
         case "debug":                                            // tanı: DockPet --mood debug → Console'a durum yazar
             let wide = state.particles.filter(\.wide)
-            let line = "katman=\(fxShown) fx=\(state.fx.count) genis=\(state.particles.filter(\.wide).count) patlama=\(state.rageMove.map(\.rawValue) ?? "-") öfke=\(anger) idle=\(fxIdleSince.map { now - $0 } ?? -1) giden=\(outgoing.map { "\($0.phase)" } ?? "-") misafir=\(guest.map { "\($0.act.rawValue)@\(Int($0.x))" } ?? "-") panel=\(Int(panel.frame.minX)) görünür=\(panel.isVisible) eşler=\(visitModel.peers.map(\.name)) durum=\(visitModel.status?.text ?? "-")\n"
+            let line = "katman=\(fxShown) fx=\(state.fx.count) genis=\(state.particles.filter(\.wide).count) patlama=\(state.rageMove.map(\.rawValue) ?? "-") öfke=\(anger) idle=\(fxIdleSince.map { now - $0 } ?? -1) giden=\(outgoing.map { "\($0.phase)" } ?? "-") misafir=\(guest.map { "\($0.act.rawValue)@\(Int($0.x))" } ?? "-") panel=\(Int(petFrame.minX)) görünür=\(panel.isVisible) eşler=\(visitModel.peers.map(\.name)) durum=\(visitModel.status?.text ?? "-")\n"
             if let h = FileHandle(forWritingAtPath: NSTemporaryDirectory() + "dockpet-debug.txt") { h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); h.closeFile() }
             else { try? line.write(toFile: NSTemporaryDirectory() + "dockpet-debug.txt", atomically: true, encoding: .utf8) }
             NSLog("DockPet debug: katman=\(fxShown) fx=\(state.fx.map { "\($0.kind)/\(Int($0.age * 10))/\(Int($0.life * 10))" }) genis=\(wide.count) \(Set(wide.map { "\($0.kind)" })) patlama=\(rageStart != nil) öfke=\(anger) idle=\(fxIdleSince.map { now - $0 } ?? -1)")
