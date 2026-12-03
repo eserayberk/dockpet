@@ -313,6 +313,9 @@ enum PetAct: String, CaseIterable {
     case earDrop, sneeze, flyCatch          // zombi
     case split, bubbleSneeze, butterfly     // mochi
     case tailChase, pounce, howl            // fındık
+    case twirl, bubbleGum, heartCatch       // aira
+    case sirenTest, scan, salute            // komiser
+    case groom, purr, catStretch            // pati
     var duration: Double {
         switch self {
         case .earDrop: return 4.2
@@ -323,6 +326,13 @@ enum PetAct: String, CaseIterable {
         case .tailChase: return 4.4
         case .pounce: return 5.2
         case .howl: return 3.8
+        case .twirl: return 3.4
+        case .bubbleGum, .groom: return 4.2
+        case .heartCatch: return 5.0
+        case .sirenTest: return 3.2
+        case .scan, .purr: return 4.0
+        case .salute: return 3.0
+        case .catStretch: return 3.6
         }
     }
     static func forChar(_ c: CharKind) -> [PetAct] {
@@ -330,7 +340,42 @@ enum PetAct: String, CaseIterable {
         case .zombie: return [.earDrop, .sneeze, .flyCatch]
         case .blob: return [.split, .bubbleSneeze, .butterfly]
         case .fox: return [.tailChase, .pounce, .howl]
-        case .aira, .komiser, .pati: return []      // shortcut: Aira'nın, Komiser'in ve Pati'nin tuhaflıkları henüz yok, tasarım onaylanınca eklenecek
+        case .aira: return [.twirl, .bubbleGum, .heartCatch]
+        case .komiser: return [.sirenTest, .scan, .salute]
+        case .pati: return [.groom, .purr, .catStretch]
+        }
+    }
+}
+
+/// Aira'nın yakalayacağı kalbin yolu (SVG): sağdan dalgalanarak gelir, başının üstünde durur
+func heartCatchPos(_ p: CGFloat, _ t: Double) -> CGPoint {
+    let u = smooth01(seg(p, 0.05, 0.62))
+    return pt(455 + 430 * (1 - u), 250 - 160 * u + CGFloat(sin(t * 3.2)) * 26 * (1 - u))      // tokanın üstünde durur
+}
+
+/// Kalp şekli (merkez c, yarıçap r)
+func heartShape(_ c: CGPoint, _ r: CGFloat) -> Path {
+    var p = Path()
+    p.addEllipse(in: CGRect(x: c.x - r, y: c.y - r * 0.9, width: r * 1.1, height: r * 1.1))
+    p.addEllipse(in: CGRect(x: c.x - r * 0.1, y: c.y - r * 0.9, width: r * 1.1, height: r * 1.1))
+    p.move(to: pt(c.x - r * 0.95, c.y - r * 0.15)); p.addLine(to: pt(c.x + r * 0.95, c.y - r * 0.15)); p.addLine(to: pt(c.x, c.y + r))
+    p.closeSubpath()
+    return p
+}
+
+/// Sakız balonu (SVG, ağzın önünde): p 0,08–0,62 şişer, patlar; yanaklara yapışan parçalar söner
+func drawGumBubble(_ g: GraphicsContext, t: Double, p: CGFloat, at c: CGPoint) {
+    if p > 0.08 && p < 0.62 {
+        let r = 12 + 78 * smooth01(seg(p, 0.08, 0.6)) + CGFloat(sin(t * 7)) * 3
+        let b = ellipse(c.x, c.y + r * 0.55, r, r * 0.92)
+        g.fill(b, with: .radialGradient(Gradient(colors: [hex(0xFFD1EA, 0.9), hex(0xFF7CC0, 0.85)]),
+                                        center: pt(c.x - r * 0.3, c.y + r * 0.2), startRadius: 0, endRadius: r * 1.2))
+        g.stroke(b, with: .color(hex(0xE0458F, 0.7)), lineWidth: 8)
+        g.fill(ellipse(c.x - r * 0.35, c.y + r * 0.2, r * 0.22, r * 0.14, rot: -25), with: .color(.white.opacity(0.85)))
+    } else if p >= 0.62 && p < 0.95 {
+        let a = Double(1 - seg(p, 0.75, 0.95))
+        for (dx, dy, rr) in [(-70.0, -10.0, 18.0), (64.0, -6.0, 16.0), (-8.0, 22.0, 14.0), (30.0, 30.0, 10.0)] as [(CGFloat, CGFloat, CGFloat)] {
+            g.fill(ellipse(c.x + dx, c.y + dy, rr, rr * 0.8), with: .color(hex(0xFF7CC0, 0.85 * a)))
         }
     }
 }
@@ -1687,6 +1732,13 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     g.translateBy(x: 0, y: -50)
     g.rotate(by: .degrees(Double(tilt)))
     g.translateBy(x: 0, y: 50)
+    if s.act == .twirl && !s.dragging && !s.airborne {                       // tuhaflık: parmak ucunda iki tur döner
+        let sp = cos(smooth01(seg(s.actP, 0.1, 0.7)) * .pi * 4)
+        if sp < 0.999 {
+            g.translateBy(x: 0, y: -(1 - abs(sp)) * 6)
+            g.scaleBy(x: sp >= 0 ? max(0.12, sp) : min(-0.12, sp), y: 1)
+        }
+    }
     if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 2.5) }
     g.scaleBy(x: kScale, y: kScale)
     g.translateBy(x: -kSvgFootX, y: -kSvgFootY)              // artık SVG koordinatındayız
@@ -1791,6 +1843,8 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
             deg = side > 0 ? 104 + CGFloat(sin(t * 15)) * 18 : -12 + CGFloat(sin(t * 40)) * 2
         } else if s.anger > 0.25 {
             deg = -12 + CGFloat(sin(t * 34 + Double(side))) * 1.6 * s.anger     // gıcık: kollar gergin
+        } else if s.act == .heartCatch && s.actP > 0.56 && s.actP < 0.8 && !panic {
+            deg = 128 + CGFloat(sin(t * 4)) * 3                                  // kalbi yakalar: iki el başın üstünde
         } else if s.posing {
             deg = 96 + CGFloat(sin(t * 3)) * 3
         } else if s.stretching {
@@ -1816,7 +1870,8 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         if waveHand { ag.scale(1.5, 1.5, around: sh) }
         else if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         let hand = pt(sh.x + side * 44, sh.y + 108)
-        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil))
+        let catching = s.act == .heartCatch && s.actP > 0.56 && s.actP < 0.8 && !panic      // yakalayan avuçlar saçın önünde görünsün
+        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 || catching ? .open : (fistUp ? .fist : (waveHand ? .open : nil))
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -1871,6 +1926,7 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     head.fill(ellipse(455, 486, 5, 3.5), with: .color(hex(0xF2A496, 0.8)))
     drawAiraEyes(head, t: t, s: s, panic: panic)
     drawAiraMouth(head, s: s)
+    if s.act == .bubbleGum && !panic { drawGumBubble(head, t: t, p: s.actP, at: pt(455, 522)) }
     head.fill(AS.bangs, with: grad(AS.bangs, [(0, AK.hairHi), (0.5, AK.hair), (1, AK.hairDeep)]))
     do {
         var hg = head
@@ -1927,6 +1983,12 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         }
     }
     paintAiraCandy(cg)
+    }
+    if s.act == .heartCatch && s.actP < 0.66 && !panic {                    // süzülen kalp
+        let hp = heartCatchPos(s.actP, t), r: CGFloat = 34
+        g.fill(heartShape(hp, r * 1.4), with: .color(hex(0xFF7CC0, 0.35)))
+        g.fill(heartShape(hp, r), with: .color(hex(0xFF5A9E)))
+        g.fill(ellipse(hp.x - r * 0.45, hp.y - r * 0.4, r * 0.22, r * 0.14, rot: -30), with: .color(.white.opacity(0.8)))
     }
     for (hgc, kind) in hands { drawHand(hgc, kind: kind, pal: .aira) }
 }
@@ -2196,6 +2258,8 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
             deg = side > 0 ? 104 + CGFloat(sin(t * 15)) * 18 : -12 + CGFloat(sin(t * 40)) * 2
         } else if s.anger > 0.25 {
             deg = -12 + CGFloat(sin(t * 34 + Double(side))) * 1.6 * s.anger
+        } else if s.act == .salute && side > 0 && s.actP > 0.1 && s.actP < 0.85 && !panic {
+            deg = 142 + CGFloat(sin(t * 2)) * 2                                  // selam: el şakakta
         } else if s.posing {
             deg = 96 + CGFloat(sin(t * 3)) * 3
         } else if s.stretching {
@@ -2221,7 +2285,8 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         if waveHand { ag.scale(1.5, 1.5, around: sh) }
         else if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         let hand = pt(sh.x + side * 30, sh.y + 112)
-        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil))
+        let saluting = s.act == .salute && side > 0 && s.actP > 0.1 && s.actP < 0.85 && !panic
+        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 || saluting ? .open : (fistUp ? .fist : (waveHand ? .open : nil))
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -2277,7 +2342,7 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
             cg.scale(1.06, 1.06, around: pt(455, 200))
             cg.stroke(KS.siren, with: .color(hex(0xBFE6FF, 0.55 + 0.25 * sin(t * 6))), style: StrokeStyle(lineWidth: 20, lineJoin: .round))
         }
-        paintKomiserSiren(cg, t: t, on: sl < 0.5 || s.brainHover)
+        paintKomiserSiren(cg, t: s.act == .sirenTest ? t * 3 : t, on: sl < 0.5 || s.brainHover || s.act == .sirenTest)
     }
     for (hgc, kind) in hands { drawHand(hgc, kind: kind, pal: .komiser) }
 }
@@ -2292,14 +2357,22 @@ func drawKomiserFace(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) 
         if ph < 0.14 { blink = abs(CGFloat(ph / 0.07) - 1) }
         blink = min(blink, 1 - s.yawn * 0.95, 1 - s.squint * 0.92)
     }
-    let ledC = mixHex(KK.led, KK.ledAngry, min(1, s.anger * 1.3))
+    var ledC = mixHex(KK.led, KK.ledAngry, min(1, s.anger * 1.3))
+    if s.act == .sirenTest { ledC = sin(t * 18) > 0 ? KK.red : KK.blue }      // çakar testi: LED'ler de yanıp söner
     let led = GraphicsContext.Shading.color(hex(ledC))
     var gl = g
     gl.addFilter(.blur(radius: 10))
     let lx = s.look.x * 14, ly = s.look.y * 10
     let ang = smooth01(s.anger / 0.6)
     let thick = StrokeStyle(lineWidth: 12, lineCap: .round)
-    for cx in [400.0, 510.0] as [CGFloat] {
+    let scanning = s.act == .scan && s.actP > 0.1 && s.actP < 0.85 && !panic
+    if scanning {                                                            // tarama: gözler yerine kayan vizör
+        let x = 455 + CGFloat(sin(Double(seg(s.actP, 0.1, 0.85)) * .pi * 4)) * 78
+        let bar = Path(roundedRect: CGRect(x: x - 36, y: 360, width: 72, height: 22), cornerRadius: 11)
+        gl.fill(bar, with: led); g.fill(bar, with: led)
+        g.fill(Path(CGRect(x: 330, y: 369, width: 250, height: 4)), with: .color(hex(KK.led, 0.35)))
+    }
+    for cx in [400.0, 510.0] as [CGFloat] where !scanning {
         let side: CGFloat = cx < 455 ? -1 : 1, c = pt(cx + lx, 372 + ly)
         var p = Path(), stroke = false
         if !panic && (s.sleep > 0.5 || blink < 0.2) {
@@ -2878,10 +2951,15 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     var tilt = s.tilt + s.spin
     if s.dragging { tilt += CGFloat(sin(t * 5)) * 3 }
     if s.walking { tilt += sin(s.walkPhase) * 4 }
+    if s.act == .purr && !s.dragging { tilt += CGFloat(sin(t * 60)) * 1.2 }  // mırlarken titrer
     g.translateBy(x: size.width / 2, y: size.height - kFootPad)
     g.scaleBy(x: gSize, y: gSize)
     moveTransform(&g, t: t, s: s)
     g.scaleBy(x: 1 + s.squash * 0.9 - breathe * 0.5, y: 1 - s.squash + breathe * 0.5)
+    if s.act == .catStretch && !s.dragging {                                  // gerinirken alçalıp uzar
+        let k = sin(seg(s.actP, 0.1, 0.85) * .pi)
+        g.scaleBy(x: 1 + 0.07 * k, y: 1 - 0.12 * k)
+    }
     g.translateBy(x: 0, y: -50)
     g.rotate(by: .degrees(Double(tilt)))
     g.translateBy(x: 0, y: 50)
@@ -2979,6 +3057,12 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
             deg = side > 0 ? 104 + CGFloat(sin(t * 15)) * 18 : -12 + CGFloat(sin(t * 40)) * 2
         } else if s.anger > 0.25 {
             deg = -12 + CGFloat(sin(t * 34 + Double(side))) * 1.6 * s.anger
+        } else if s.act == .groom && side > 0 && s.actP > 0.08 && s.actP < 0.88 && !panic {
+            deg = s.actP < 0.55 ? 128 + CGFloat(sin(t * 10)) * 4 : 152 + CGFloat(sin(t * 7)) * 14     // patiyi yalar, sonra kulağını siler
+        } else if s.act == .purr && s.actP > 0.1 && s.actP < 0.9 && !panic {
+            deg = 12 + max(0, CGFloat(sin(t * 6 + (side > 0 ? .pi : 0)))) * 22                  // patileriyle yoğurur
+        } else if s.act == .catStretch && s.actP > 0.1 && s.actP < 0.85 && !panic {
+            deg = 96 + CGFloat(sin(Double(seg(s.actP, 0.1, 0.85)) * .pi)) * 14                   // ön patiler ileri uzanır
         } else if s.posing {
             deg = 96 + CGFloat(sin(t * 3)) * 3                                  // V pozu
         } else if s.stretching {
@@ -3186,6 +3270,10 @@ func drawPatiMouth(_ g: GraphicsContext, s: PetState) {
     w.addQuadCurve(to: pt(455, cy - 4), control: pt(437, cy + 12))
     w.addQuadCurve(to: pt(487, cy - 6), control: pt(473, cy + 12))
     g.stroke(w, with: ink, style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+    if s.act == .groom && s.actP > 0.1 && s.actP < 0.55 {                       // dil: patiyi yalar
+        let lick = max(0, CGFloat(sin(Double(s.actP) * 60)))
+        g.fill(ellipse(463, cy + 12 + lick * 10, 12, 9 + lick * 6), with: .color(hex(CK.nose)))
+    }
 }
 
 // MARK: - Parçacık çizimi
@@ -6673,6 +6761,16 @@ func renderPreviews(to dir: String) {
         ("fox_dive", { gChar = .fox; $0.act = .pounce; $0.actP = 0.62 }),
         ("fox_howl", { gChar = .fox; $0.act = .howl; $0.actP = 0.5; $0.look = CGPoint(x: 0, y: -1) }),
         ("aira_idle", { _ in gChar = .aira }),
+        ("aira_twirl", { gChar = .aira; $0.act = .twirl; $0.actP = 0.27 }),
+        ("aira_gum", { gChar = .aira; $0.act = .bubbleGum; $0.actP = 0.55; $0.mouth = 0.5; $0.look = CGPoint(x: 0, y: 0.7) }),
+        ("aira_heart", { gChar = .aira; $0.act = .heartCatch; $0.actP = 0.4; $0.look = CGPoint(x: 0.9, y: -0.3) }),
+        ("aira_catch", { gChar = .aira; $0.act = .heartCatch; $0.actP = 0.63; $0.look = CGPoint(x: 0, y: -0.6); $0.mouth = 1.15 }),
+        ("komiser_siren", { gChar = .komiser; $0.act = .sirenTest; $0.actP = 0.4; $0.mouth = 1.1 }),
+        ("komiser_scan", { gChar = .komiser; $0.act = .scan; $0.actP = 0.3 }),
+        ("komiser_salute", { gChar = .komiser; $0.act = .salute; $0.actP = 0.5 }),
+        ("pati_groom", { gChar = .pati; $0.act = .groom; $0.actP = 0.3; $0.squint = 0.6 }),
+        ("pati_purr", { gChar = .pati; $0.act = .purr; $0.actP = 0.5; $0.squint = 0.92 }),
+        ("pati_stretch", { gChar = .pati; $0.act = .catStretch; $0.actP = 0.47; $0.mouth = 1.3; $0.squint = 0.95 }),
         ("komiser_idle", { _ in gChar = .komiser }),
         ("komiser_look", { gChar = .komiser; $0.look = CGPoint(x: 0.9, y: 0.4) }),
         ("komiser_land", { gChar = .komiser; $0.squash = 0.18; $0.headDY = 16; $0.brainDY = -32; $0.brainTilt = 4 }),
@@ -10610,6 +10708,61 @@ final class PetController: NSObject {
                 burst(.dust, at: world(455, 784), count: 12, speed: 80...220, life: 0.6...1.0, size: 5...9, colors: [0xFFFFFF, 0xDCE6F0], up: true)
                 flash = (["Fare yokmuş 😅", "Burnum dondu 🥶", "Bir dahakine! 🙈"].randomElement()!, 0xFFB04A, now + 2.2)
             }
+        case .twirl:
+            if once(0, p > 0.08) { flash = ("Tralala~ 🎀", 0xFF9EE0, now + 2) }
+            if p > 0.1 && p < 0.7 && now > nextActSweat {
+                nextActSweat = now + 0.12
+                burst(.spark, at: world(455 + .random(in: -220...220), .random(in: 300...700)), count: 1, speed: 20...60,
+                      life: 0.5...0.8, size: 3...5, colors: charFX().motes)
+            }
+            if once(1, p > 0.72) { poseUntil = now + a.duration * 0.26; flash = ("Ta-da! ✨", 0xFFE680, now + 2); sqV += 1.2 }
+        case .bubbleGum:
+            if p > 0.08 && p < 0.62 { actLook = CGPoint(x: 0, y: 0.7); actMouth = 0.5 }      // balona bakar, dudaklar kapalı
+            if once(0, p > 0.62) {
+                burst(.spark, at: world(455, 560), count: 12, speed: 80...200, life: 0.3...0.6, size: 3...5, colors: [0xFF7CC0, 0xFFD1EA, 0xFFFFFF])
+                glyph("POP!", at: world(455, 560), color: 0xE0458F, size: 15, v: CGVector(dx: 0, dy: 40), life: 1)
+                headV -= 140; sqV += 1.2
+            }
+            if p > 0.62 && p < 0.9 { state.squint = 0.8 }
+            if once(1, p > 0.7) { flash = ("Hihi 🙈", 0xFF9EE0, now + 2) }
+        case .heartCatch:
+            let hp = heartCatchPos(p, now)
+            if p < 0.66 { actLook = toSvg(hp) }
+            if once(0, p > 0.1) { flash = ("Aa, bir kalp! 💗", 0xFF9EE0, now + 2) }
+            if once(1, p > 0.66) {
+                burst(.spark, at: world(hp.x, hp.y), count: 14, speed: 60...180, life: 0.4...0.8, size: 3...6, colors: [0xFF7CC0, 0xFF9EE0, 0xFFFFFF])
+                for i in 0..<3 {
+                    glyph("♥", at: world(hp.x, hp.y), color: 0xFF7CC0, size: 12, v: CGVector(dx: CGFloat(i - 1) * 25, dy: 40), life: 1.4)
+                }
+                flash = ("Yakaladım! 💕", 0xFF9EE0, now + 2.2); sqV += 1.4
+            }
+        case .sirenTest:
+            if once(0, p > 0.05) { flash = ("Vıu vıu! 🚨", 0xFF3348, now + 2) }
+            if p < 0.85 && now > nextActSweat { nextActSweat = now + 0.25; headV += 50; sqV += 0.5 }
+            if once(1, p > 0.85) { flash = ("Test tamam ✔️", 0x5CF0FF, now + 2) }
+        case .scan:
+            if p > 0.1 && p < 0.85 { actLook = CGPoint(x: sin(Double(seg(p, 0.1, 0.85)) * .pi * 4), y: 0) }
+            if once(0, p > 0.1) { flash = ("Taranıyor… 🔍", 0x5CF0FF, now + 2.2) }
+            if once(1, p > 0.88) { flash = ("Bölge temiz 👮", 0x5CF0FF, now + 2.2); sqV += 0.8 }
+        case .salute:
+            if p > 0.1 && p < 0.85 { actLook = CGPoint(x: 0, y: -0.1) }
+            if once(0, p > 0.15) { flash = ("Görev başında! 🫡", 0x3FA9FF, now + 2.2); headV -= 60 }
+        case .groom:
+            if p > 0.08 && p < 0.88 { state.squint = 0.6; actLook = CGPoint(x: 0.5, y: 0.2) }
+            if once(0, p > 0.1) { flash = ("Temizlik vakti 😽", 0xFFB066, now + 2) }
+            if once(1, p > 0.55) { headV -= 40 }
+        case .purr:
+            if p > 0.08 && p < 0.92 { state.squint = 0.92 }
+            if once(0, p > 0.1) { flash = ("Mrrr… 😌", 0xFFB066, now + 2.4) }
+            if p > 0.15 && p < 0.88 && now > nextActSweat {
+                nextActSweat = now + 0.4
+                glyph(["r", "rr", "rrr"].randomElement()!, at: world(455 + .random(in: -60...60), 380), color: 0xFFB066,
+                      size: .random(in: 11...14), v: CGVector(dx: .random(in: -10...10), dy: .random(in: 26...40)), life: 1.2)
+            }
+        case .catStretch:
+            if p > 0.25 && p < 0.7 { actMouth = 1.3; state.squint = 0.95 }
+            if once(0, p > 0.4) { flash = ("Mrrraaav 😺", 0xFFB066, now + 2) }
+            if once(1, p > 0.86) { sqV += 1.6; headV += 80 }
         case .howl:
             if p > 0.1 && p < 0.85 { actLook = CGPoint(x: 0, y: -1) }
             if once(0, p > 0.2) { flash = ("Auuuuuu! 🌙", 0xFFE36B, now + 2.4); headV -= 60 }
