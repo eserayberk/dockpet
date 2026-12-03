@@ -3967,6 +3967,23 @@ enum BS {
     }()
 }
 
+/// Yumurta taraması: hedefe yakın kanat `first` sn'den başlayıp `gap`'te bir, `count` yumurta fırlatır (misafir koreografisiyle ortak)
+enum BidikEggs {
+    static let first = 0.7, gap = 0.13, count = 12
+    static let release: CGFloat = 140, cocked: CGFloat = 175                    // kanat açısı: bırakırken (el güvenli alanda kalır), kalkıkken
+    /// Atış evresi (eggGun ilerlemesinden): 0 yumurtayı bırakır, 0,5 kanat kalkık; atış dışında nil
+    static func phase(_ p: CGFloat) -> CGFloat? {
+        let x = (Double(p) * PetAct.eggGun.duration - first) / gap
+        guard x > -0.5, x < Double(count - 1) + 0.5 else { return nil }
+        return CGFloat(x - floor(x))
+    }
+    /// Bırakma anında elin SVG noktası (drawBidik'teki kanat: omuz 455 ± 190, 525; el 212 aşağıda)
+    static func hand(side: CGFloat) -> CGPoint {
+        let a = -side * release * .pi / 180, hx = side * 8, hy: CGFloat = 212
+        return pt(455 + side * 190 + hx * cos(a) - hy * sin(a), 525 + hx * sin(a) + hy * cos(a))
+    }
+}
+
 /// Yem ararken üç gaga darbesi (p 0,27 · 0,47 · 0,67'de en altta)
 func bidikPeck(_ p: CGFloat) -> CGFloat {
     [0.27, 0.47, 0.67].map { sin(.pi * seg(p, $0 - 0.07, $0 + 0.07)) }.reduce(0, +)
@@ -3998,18 +4015,18 @@ func drawBidik(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     let pu: CGFloat = s.act == .pushUps ? smooth01(seg(s.actP, 0.05, 0.15)) * (1 - smooth01(seg(s.actP, 0.84, 0.94))) : 0
     let rep: CGFloat = pu > 0 ? (1 - cos(2 * .pi * 5 * seg(s.actP, 0.15, 0.84))) / 2 : 0      // 0 yukarıda, 1 aşağıda
     let plank = s.act == .pushUps && s.actP > 0.13 && s.actP < 0.87 && !(s.dragging || s.airborne)   // yerde, şınav pozunda
-    let kSide: CGFloat = s.aimSide != 0 ? s.aimSide : 1                                   // tekmenin / namlunun yönü
+    let kSide: CGFloat = s.aimSide != 0 ? s.aimSide : 1                                   // tekmenin / yumurta atışının yönü
     let kick: CGFloat = s.act == .flyKick ? sin(.pi * seg(s.actP, 0.25, 0.8)) : 0           // havada
     let kickLeg: CGFloat = s.act == .flyKick ? smooth01(seg(s.actP, 0.3, 0.42)) * (1 - smooth01(seg(s.actP, 0.68, 0.8))) : 0
     let crouch: CGFloat = s.act == .flyKick ? sin(.pi * seg(s.actP, 0.05, 0.28)) : 0
     let gun: CGFloat = s.act == .eggGun ? smooth01(seg(s.actP, 0, 0.15)) * (1 - smooth01(seg(s.actP, 0.85, 1))) : 0
-    let firing = gun > 0.5 && s.actP > 0.2 && s.actP < 0.72
-    tilt += -kSide * 22 * kick - kSide * gun * (24 + (firing ? CGFloat(sin(t * 48)) * 4 : 0))   // yumurtlarken poposu hedefe döner
+    let throwU = gun > 0.5 ? BidikEggs.phase(s.actP) : nil                               // seri atış: hedefe yakın kanat
+    tilt += -kSide * 22 * kick + kSide * gun * 6                                          // atışa doğru eğilir
     g.translateBy(x: size.width / 2, y: size.height - kFootPad)
     g.scaleBy(x: gSize, y: gSize)
     moveTransform(&g, t: t, s: s)
-    g.scaleBy(x: 1 + s.squash * 0.9 - breathe * 0.5 + lay * 0.08 + (plank ? 0 : pu * 0.1) + crouch * 0.06 + gun * 0.08,
-              y: 1 - s.squash + breathe * 0.5 - lay * 0.12 - (plank ? 0 : pu * 0.35) - crouch * 0.12 - gun * 0.14)
+    g.scaleBy(x: 1 + s.squash * 0.9 - breathe * 0.5 + lay * 0.08 + (plank ? 0 : pu * 0.1) + crouch * 0.06,
+              y: 1 - s.squash + breathe * 0.5 - lay * 0.12 - (plank ? 0 : pu * 0.35) - crouch * 0.12)
     g.translateBy(x: 0, y: -50)
     g.rotate(by: .degrees(Double(tilt)))
     g.translateBy(x: 0, y: 50)
@@ -4101,23 +4118,6 @@ func drawBidik(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     g.fill(buckle, with: grad(buckle, [(0, 0xFFEA70), (1, 0xE4A826)]))
     g.stroke(buckle, with: .color(hex(0xB07A12)), lineWidth: 7)
     g.fill(sparkle(pt(455, 714), 24, rot: -.pi / 2), with: .color(hex(0xFFF6C0)))
-    if gun > 0.05 {                                                               // hedefe dönen kuyruk tüyleri (popo)
-        var tg = g
-        tg.opacity = Double(gun)
-        let root = pt(455 + kSide * 175, 700)
-        for (i, a) in [-28.0, 0.0, 28.0].enumerated() as EnumeratedSequence<[CGFloat]> {
-            var fg = tg
-            fg.rotate(kSide * (62 + a) + (firing ? CGFloat(sin(t * 48 + Double(i))) * 8 : 0), around: root)
-            let f = ellipse(root.x, root.y - 85, 30, 95)
-            fg.fill(f, with: grad(f, [(0, BK.featherLight), (1, BK.featherDeep)]))
-        }
-    }
-    if firing {                                                                    // arkadan peş peşe fırlayan yumurta
-        let ph = CGFloat((t / 0.13).truncatingRemainder(dividingBy: 1)), k = smooth01(ph / 0.5)
-        let egg = ellipse(455 + kSide * (170 + 90 * ph), 715, 40 * k, 50 * k, rot: kSide * 70)
-        g.fill(egg, with: grad(egg, [(0, 0xFFF8EC), (1, 0xEBD3B0)]))
-        g.stroke(egg, with: .color(hex(0xC9A57A)), lineWidth: 6)
-    }
     if kicking { paintLeg(kSide, kSide > 0 ? rf : lf) }                           // tekme bacağı gövdenin önünde
 
     // yumurta: çömelmenin sonunda ayakların önüne düşer
@@ -4134,6 +4134,7 @@ func drawBidik(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
 
     // ---------------- KANATLAR (kollar): omuzdan döner, uçlarında parmaklı el
     var hands: [(GraphicsContext, PetGesture)] = []
+    var eggHand: (GraphicsContext, CGFloat)?                                     // atılacak yumurta: el bağlamı, boyu
     var raised: [() -> Void] = []
     let gPump = gesturePump(s.gestureP)
     for side in [-1.0, 1.0] as [CGFloat] {
@@ -4148,8 +4149,10 @@ func drawBidik(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
             deg = deg * (1 - pu) + pu * (30 + 26 * rep)                             // şınav: yumruklar yerde, dirsekler açılır
         } else if kick > 0.05 {
             deg = deg * (1 - kick) + kick * (side == kSide ? 35 : 120)              // gard
-        } else if gun > 0.05 {
-            deg = deg * (1 - gun) + gun * ((side == kSide ? 12 : 40) + (firing ? CGFloat(sin(t * 48 + Double(side))) * 10 : 0))   // dizlere dayanıp ıkınır
+        } else if gun > 0.05 {                                                       // yakın kanat yukarıdan atar, öbürü belde
+            let u = throwU ?? 0.5
+            let aim = BidikEggs.release + (BidikEggs.cocked - BidikEggs.release) * pow(sin(.pi * u), 2)
+            deg = deg * (1 - gun) + gun * (side == kSide ? aim : 30)
         } else if flap > 0 {
             deg = deg * (1 - flap) + flap * (75 + CGFloat(sin(t * 32)) * 55)
         } else if s.rage > 0.05 {
@@ -4187,8 +4190,9 @@ func drawBidik(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         var hand = pt(sh.x + side * 8, sh.y + 212)
         if hg > 0 { hand = stretchArm(&ag, from: sh, to: hand, by: 1 + (hp.reach / 1.35 - 1) * hg) }   // kanat omza yetişecek boyda (uzun kanat kısalır)
         let flexK: CGFloat = !panic && (s.posing || s.rage > 0.05 || s.stretching || (s.stomping && side > 0)) ? 1 : 0
-        let fist = !panic && (s.rage > 0.05 || (s.stomping && side > 0) || pu > 0.3 || kick > 0.3 || gun > 0.3)
-        let fingers = ge > 0.3 ? s.gesture : (hg > 0.3 ? .open : (fist ? .fist : nil))
+        let throwing = !panic && gun > 0.3 && side == kSide
+        let fist = !panic && (s.rage > 0.05 || (s.stomping && side > 0) || pu > 0.3 || kick > 0.3 || gun > 0.3) && !throwing
+        let fingers = ge > 0.3 ? s.gesture : (hg > 0.3 ? .open : (throwing ? .open : (fist ? .fist : nil)))
         let waveHand = !panic && s.waving && side > 0 && ge < 0.01
         let paintWing = { [ag] in
             let x = sh.x + side * 8
@@ -4214,6 +4218,10 @@ func drawBidik(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
             let hk: CGFloat = (ge > 0 ? 0.75 : 0.6) * pop
             hgc.scaleBy(x: side * hk, y: hk)
             hands.append((hgc, kind))
+            if throwing {                                                            // bırakınca elde yenisi belirir; son atıştan sonra eli boş
+                let k: CGFloat = throwU.map { $0 < 0.12 ? 0 : easeOutBack(seg($0, 0.12, 0.35)) } ?? (s.actP < 0.5 ? 1 : 0)
+                if k > 0 { eggHand = (hgc, k) }
+            }
         }
     }
 
@@ -4221,6 +4229,12 @@ func drawBidik(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
 
     raised.forEach { $0() }
     for (hgc, kind) in hands { drawHand(hgc, kind: kind, pal: .bidik) }
+    if let (eg, k) = eggHand {                                                     // avucun önünde; parmak uçları iki yandan görünür
+        let egg = ellipse(0, -54, 58 * k, 72 * k)
+        eg.fill(egg, with: grad(egg, [(0, 0xFFF8EC), (1, 0xEBD3B0)]))
+        eg.stroke(egg, with: .color(hex(0xC9A57A)), lineWidth: 14)                   // el 0,6× çizilir: 8,4 birim (§3 ≥ 8)
+        eg.fill(ellipse(-18, -84, 13, 19, rot: -20), with: .color(.white.opacity(0.8 * Double(k))))
+    }
 }
 
 /// Şınav (önden): kafa yere yakın önde, sırt ve kuyruk arkada kısalır, yumruklar iki yanda yerde; rep 0 yukarıda, 1 aşağıda
@@ -5139,6 +5153,7 @@ final class SettingsModel: ObservableObject {
     var onVisitors: () -> Void = {}
     var onHotkeyRecord: (HotkeyAction) -> Void = { _ in }
     var onHotkeyToggle: (HotkeyAction) -> Void = { _ in }
+    var onHotkeyRun: (HotkeyAction) -> Void = { _ in }
     var onHotkeyReset: () -> Void = {}
     var onCharacter: (CharKind) -> Void = { _ in }
     var onAutostart: () -> Void = {}
@@ -5320,7 +5335,7 @@ struct SettingsView: View {
                 Image(systemName: m.hotkeyNote?.bad == true ? "exclamationmark.triangle.fill" : "keyboard")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(m.hotkeyNote?.bad == true ? zRed : zGreen)
-                Text(m.hotkeyNote?.text ?? "Her uygulamada çalışır. Değiştirmek için tuşa tıkla.")
+                Text(m.hotkeyNote?.text ?? "Her uygulamada çalışır. Simgeye tıkla, hemen oynasın; değiştirmek için tuşa tıkla.")
                     .font(.system(size: 10.5, weight: .medium, design: .rounded))
                     .foregroundStyle(.white.opacity(0.75))
                     .lineLimit(2)
@@ -5360,7 +5375,7 @@ struct SettingsView: View {
                             .padding(.leading, 4)
                         ForEach(m.hotkeys.filter { $0.action.group == g }, id: \.action) { r in
                             HotkeyRow(row: r, recording: m.recording == r.action,
-                                      onRecord: { m.onHotkeyRecord(r.action) }, onToggle: { m.onHotkeyToggle(r.action) })
+                                      onRecord: { m.onHotkeyRecord(r.action) }, onToggle: { m.onHotkeyToggle(r.action) }, onRun: { m.onHotkeyRun(r.action) })
                         }
                     }
                 }
@@ -8480,7 +8495,8 @@ func renderPreviews(to dir: String) {
         ("bidik_pushup", { gChar = .bidik; $0.act = .pushUps; $0.actP = 0.219; $0.squint = 0.5; $0.mouth = 0.6; $0.look = CGPoint(x: 0, y: 0.3) }),
         ("bidik_pushup_up", { gChar = .bidik; $0.act = .pushUps; $0.actP = 0.15; $0.look = CGPoint(x: 0, y: 0.3) }),
         ("bidik_pushup_drop", { gChar = .bidik; $0.act = .pushUps; $0.actP = 0.1 }),
-        ("bidik_gun", { gChar = .bidik; $0.act = .eggGun; $0.actP = 0.5; $0.aimSide = 1; $0.anger = 0.4; $0.mouth = 0.6; $0.squint = 0.85 }),
+        ("bidik_gun", { gChar = .bidik; $0.act = .eggGun; $0.actP = 0.5; $0.aimSide = 1; $0.anger = 0.4; $0.mouth = 1.2; $0.squint = 0.4 }),
+        ("bidik_throw", { gChar = .bidik; $0.act = .eggGun; $0.actP = 0.399; $0.aimSide = 1; $0.anger = 0.4; $0.mouth = 1.2; $0.squint = 0.4 }),   // yumurtayı bırakma anı: kanat en açıkta
         ("bidik_kick", { gChar = .bidik; $0.act = .flyKick; $0.actP = 0.52; $0.aimSide = 1; $0.anger = 0.6; $0.mouth = 1.3 }),
         ("bidik_peck", { gChar = .bidik; $0.act = .groundPeck; $0.actP = 0.47; $0.look = CGPoint(x: 0, y: 1) }),
         ("haydo_nah", { s in gChar = .haydo; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15 }),
@@ -8661,6 +8677,21 @@ func renderPreviews(to dir: String) {
     typealias MoveSetup = (PetState, PetState) -> (CGFloat, VisitProp?)          // misafirle merkezler arası, nesne
     func hand(_ s: PetState, _ k: PetGesture) { s.gesture = k; s.gestureP = 0.16 }
     let hugBoth: MoveSetup = { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }
+    // Erpiliç'in yumurtaları elinden çıkar: misafirin ortası ve elindeki nokta (guestEggToss / guestEggBarrage ile aynı)
+    let eggX = 900 * 0.55 - kWinW * 0.62 + kWinW / 2
+    let eggToss: MoveSetup = { h, g in
+        g.waving = true; h.markKind = .yolk; h.mark = 1; h.squint = 0.6
+        return (kWinW * 0.62, VisitProp(kind: .egg, p: pt(eggX + (770 - kSvgFootX) * kScale, kFootPad + svgHeight(310)), rot: 8)) }
+    let eggBarrage: MoveSetup = { h, g in
+        g.act = .eggGun; g.actP = 0.5; g.aimSide = 1; g.anger = 0.4; g.mouth = 1.2; g.squint = 0.4; h.markKind = .yolk; h.mark = 1; h.squint = 0.7
+        let hand = BidikEggs.hand(side: 1), from = pt(eggX + (hand.x - kSvgFootX) * kScale, kFootPad + svgHeight(hand.y))
+        let to = pt(900 * 0.55 + kWinW / 2 - 30, kFootPad + svgHeight(charFX(h.charOverride ?? .blob).eyes[0].y))
+        for (i, u) in ([0.3, 0.55, 0.8] as [CGFloat]).enumerated() {                // uçuştaki yumurtalar (tam ekran katmanı)
+            var q = Particle(kind: .shot, p: pt(from.x + (to.x - from.x) * u, from.y + (to.y - from.y) * u), v: .zero, life: 1, size: 1, color: 0)
+            q.wide = true; q.age = 0.1 * CGFloat(i)
+            h.particles.append(q)
+        }
+        return (kWinW * 0.62, nil) }
     var moves: [(String, CharKind, CharKind, MoveSetup)] = [
         ("visit_highfive_zombie_aira", .zombie, .aira, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
         ("visit_highfive_blob_komiser", .blob, .komiser, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
@@ -8700,16 +8731,11 @@ func renderPreviews(to dir: String) {
         ("visit_hornbump_komiser", .eduardo, .komiser, { h, g in g.tilt = 50; g.squint = 0.7; h.mouth = 1.3; h.headDY = -16; return (58, nil) }),
         ("visit_lasso", .haydo, .blob, { h, g in g.waving = true; h.markKind = .rope; h.mark = 1; return (kWinW * 0.62, nil) }),
         ("visit_lasso_komiser", .haydo, .komiser, { h, g in g.waving = true; h.markKind = .rope; h.mark = 1; return (kWinW * 0.62, nil) }),
-        ("visit_egg", .bidik, .blob, { h, g in g.waving = true; h.markKind = .yolk; h.mark = 1; h.squint = 0.6; return (kWinW * 0.62, nil) }),
-        ("visit_egg_haydo", .bidik, .haydo, { h, g in g.waving = true; h.markKind = .yolk; h.mark = 1; return (kWinW * 0.62, nil) }),
-        ("visit_eggbarrage", .bidik, .blob, { h, g in
-            g.act = .eggGun; g.actP = 0.5; g.aimSide = 1; g.anger = 0.4; h.markKind = .yolk; h.mark = 1; h.squint = 0.7
-            for i in 0..<3 {                                                   // uçuştaki yumurtalar (tam ekran katmanı)
-                var q = Particle(kind: .shot, p: pt(900 * 0.55 + kWinW / 2 - kWinW * 0.62 * (0.25 + 0.22 * CGFloat(i)), 42 + CGFloat(i) * 6), v: .zero, life: 1, size: 1, color: 0)
-                q.wide = true; q.age = 0.1 * CGFloat(i)
-                h.particles.append(q)
-            }
-            return (kWinW * 0.62, nil) }),
+        ("visit_egg", .bidik, .blob, eggToss),
+        ("visit_egg_haydo", .bidik, .haydo, eggToss),
+        ("visit_egg_komiser", .bidik, .komiser, eggToss),
+        ("visit_eggbarrage", .bidik, .blob, eggBarrage),
+        ("visit_eggbarrage_komiser", .bidik, .komiser, eggBarrage),
         ("visit_flykick", .bidik, .komiser, { h, g in g.act = .flyKick; g.actP = 0.52; g.aimSide = 1; g.anger = 0.6; h.tilt = 14; h.mouth = 1.3; return (95, nil) }),
         ("visit_peck", .bidik, .komiser, { h, g in g.act = .groundPeck; g.actP = 0.47; g.anger = 0.5; h.markKind = .feathers; h.mark = 1; h.tilt = 6; return (78, nil) }),
         ("visit_peck_blob", .bidik, .blob, { h, g in g.act = .groundPeck; g.actP = 0.47; g.anger = 0.5; h.markKind = .feathers; h.mark = 1; return (78, nil) }),
@@ -9219,6 +9245,7 @@ final class PetController: NSObject {
 
     // tuhaflıklar
     var actStart: CFTimeInterval = 0
+    var actManual = false                                       // kısayolla ya da Ayarlar'daki düğmeyle başladı: panel açıkken de oynar
     var nextAct: CFTimeInterval = CACurrentMediaTime() + .random(in: 35...70)
     var actFired: Set<Int> = []
     var actLook: CGPoint?
@@ -9341,6 +9368,7 @@ final class PetController: NSObject {
         settings.onReact = { [weak self] in self?.reactOn.toggle(); self?.syncSettings() }
         settings.onRude = { [weak self] in self?.rudeOn.toggle(); self?.syncSettings() }
         settings.onHotkeyRecord = { [weak self] in self?.startRecording($0) }
+        settings.onHotkeyRun = { [weak self] in self?.runHotkey($0) }
         settings.onHotkeyToggle = { [weak self] a in
             HotkeyCenter.shared.toggle(a)
             self?.noteHotkeyFailures()
@@ -12856,15 +12884,14 @@ final class PetController: NSObject {
         if at > 1.5 && at < 2.9 { guestLaugh(gu, now: now) }
     }
 
-    /// Erpiliç · Yumurta at: yumurtlar, yumurtayı kapıp fırlatır; ev sahibinin kafasında kırılır, sarısı akar
+    /// Erpiliç · Yumurta at: pazılarını şişirir, elinde beliren yumurtayı fırlatır; ev sahibinin kafasında kırılır, sarısı akar
     func guestEggToss(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
         let gs = gu.s, throwAt = 1.75, fly = 0.4
-        gs.act = at < 1.3 ? .layEgg : nil
-        gs.actP = CGFloat(min(1, at / 1.3 * 0.72))
+        gs.posing = at > 0.15 && at < 1.15                                        // önce kaslarını gösterir
         gs.waving = at >= 1.3 && at < throwAt + 0.15                              // yumurtayı kaldırır
         let hand = petWorld(gs, 770, 310)
         if at >= 1.3 && at < throwAt {
-            gu.prop = VisitProp(kind: .egg, p: pt(hand.x, hand.y + 10 * gSize), rot: CGFloat(sin(at * 9)) * 15)
+            gu.prop = VisitProp(kind: .egg, p: pt(hand.x, hand.y), rot: CGFloat(sin(at * 9)) * 15)           // avucunda
         } else if at >= throwAt && at < throwAt + fly {
             let u = CGFloat((at - throwAt) / fly)
             gu.prop = VisitProp(kind: .egg, p: pt(hand.x + (hostHead.x - hand.x) * u, hand.y + (hostHead.y - hand.y) * u + sin(u * .pi) * 70 * gSize), rot: u * 540)
@@ -12912,17 +12939,17 @@ final class PetController: NSObject {
         }
     }
 
-    /// Erpiliç · Yumurta taraması: eğilip poposunu ev sahibine döner, ıkınarak arkadan seri yumurta yağdırır
+    /// Erpiliç · Yumurta taraması: ev sahibine yakın kanadıyla peş peşe yukarıdan yumurta fırlatır (BidikEggs)
     func guestEggBarrage(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
-        let gs = gu.s, shots = 12
-        gs.act = .eggGun; gs.actP = CGFloat(min(1, at / 3.4)); gs.aimSide = gu.face
+        let gs = gu.s, shots = BidikEggs.count
+        gs.act = .eggGun; gs.actP = CGFloat(min(1, at / PetAct.eggGun.duration)); gs.aimSide = gu.face
         gs.anger = 0.4
-        gu.mouthT = at > 0.7 && at < 2.3 ? 0.6 : 1.2                              // ıkınır
-        gs.squint = at > 0.6 && at < 2.4 ? 0.85 : 0
-        let face = hostFace(hostHead), muzzle = petWorld(gs, 455 + gu.face * 190, 728)
+        gu.mouthT = 1.2                                                           // savaş çığlığı
+        gs.squint = at > 0.6 && at < 2.4 ? 0.4 : 0                                // nişan alır
+        let face = hostFace(hostHead), h = BidikEggs.hand(side: gu.face), muzzle = petWorld(gs, h.x, h.y)
         if gu.once(70, at > 0.2) { wideGlyph("Yumurta yağmuru!", at: petWorld(gs, 455, 120), color: 0xFF7A2E, size: 14 * max(0.6, gSize), v: CGVector(dx: 0, dy: 40), life: 1) }
         for i in 0..<shots {
-            let st = 0.7 + Double(i) * 0.13, fl: CGFloat = 0.22
+            let st = BidikEggs.first + Double(i) * BidikEggs.gap, fl: CGFloat = 0.22
             if gu.once(71 + i, at > st) {
                 shoot(.egg, from: muzzle, to: face, time: fl)
             }
@@ -13077,6 +13104,7 @@ final class PetController: NSObject {
             endGesture()
             endAct()
             startAct(q)
+            actManual = state.act == q
             nextAct = now + .random(in: 50...110)                        // biter bitmez kendiliğinden bir tane daha başlamasın
         }
     }
@@ -13374,6 +13402,7 @@ final class PetController: NSObject {
     }
 
     func endAct() {
+        actManual = false
         state.act = nil
         state.actP = 0
         state.squint = 0
@@ -13411,9 +13440,9 @@ final class PetController: NSObject {
             }
             return
         }
-        // sürüklenince, panel açılınca ya da uyuyunca yarıda kalır
-        if state.dragging || menuIsOpen || settingsIsOpen || clipIsOpen || dropIsOpen || chatIsOpen || sleeping
-            || !PetAct.forChar(gChar).contains(a) {
+        // sürüklenince, panel açılınca ya da uyuyunca yarıda kalır (elle başlatılan panel açıkken de sürer)
+        if state.dragging || sleeping || !PetAct.forChar(gChar).contains(a)
+            || (!actManual && (menuIsOpen || settingsIsOpen || clipIsOpen || dropIsOpen || chatIsOpen)) {
             endAct(); return
         }
         let p = CGFloat((now - actStart) / a.duration)
@@ -15660,18 +15689,25 @@ struct HotkeyRow: View {
     let recording: Bool
     let onRecord: () -> Void
     let onToggle: () -> Void
+    let onRun: () -> Void
     @State private var hover = false
+    @State private var runHover = false
     @State private var pulse = false
 
     var body: some View {
         HStack(spacing: 8) {
-            ZStack {
-                Circle().fill(row.on ? zGreen.opacity(0.16) : Color.white.opacity(0.06))
-                Image(systemName: row.action.icon)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(row.on ? zGreen : .white.opacity(0.6))
+            Button(action: onRun) {                                          // simge düğme: tuşa basmadan hemen oynatır (kısayol kapalıyken de)
+                ZStack {
+                    Circle().fill(runHover ? zGreen : (row.on ? zGreen.opacity(0.16) : Color.white.opacity(0.06)))
+                    Image(systemName: runHover ? "play.fill" : row.action.icon)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(runHover ? hex(0x1E1A2E) : (row.on ? zGreen : .white.opacity(0.6)))
+                }
+                .frame(width: 24, height: 24)
             }
-            .frame(width: 24, height: 24)
+            .buttonStyle(PressStyle())
+            .onHover { runHover = $0 }
+            .help("Şimdi oynat")
             Text(row.action.title)
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white.opacity(row.on ? 1 : 0.55))
