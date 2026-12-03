@@ -12,7 +12,8 @@ VERSION=${VERSION:-$(git describe --tags --abbrev=0 2>/dev/null | sed "s/^v//")}
 VERSION=${VERSION:-1.0}
 ARCHS=(${=ARCHS:-arm64})
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp art/DockPet.icns "$APP/Contents/Resources/DockPet.icns"   # ikon: swift art/make_icon.swift ile üretilir
 
 if (( ${#ARCHS} == 1 )); then
   swiftc -O -parse-as-library main.swift -o "$APP/Contents/MacOS/DockPet" \
@@ -42,6 +43,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>DockPet</string>
   <key>CFBundleIdentifier</key><string>local.dockpet</string>
   <key>CFBundleExecutable</key><string>DockPet</string>
+  <key>CFBundleIconFile</key><string>DockPet</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>1</string>
