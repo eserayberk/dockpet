@@ -9357,6 +9357,8 @@ final class PetController: NSObject {
 
     /// Ekran saati çalışmıyorsa (pencere gizli) kareyi bu sürer
     @objc func idleTick() { if CACurrentMediaTime() - last > 0.09 { tick() } }
+    /// Karakter penceresi görünmezken (ekrandan çıktı, başka Mac'e gitti) ekran saati durur; misafir/efekt varsa kareyi efekt katmanı sürer
+    @objc func fxTick() { if !panel.occlusionState.contains(.visible) { tick() } }
 
     @objc func tick() {
         let now = CACurrentMediaTime()
@@ -9746,6 +9748,7 @@ final class PetController: NSObject {
             host.autoresizingMask = [.width, .height]
             p.contentView = host
             fxHost = host
+            host.displayLink(target: self, selector: #selector(fxTick)).add(to: .main, forMode: .common)
         }
         fxClock.running = true
         p.order(.below, relativeTo: panel.windowNumber)                // zombinin arkasında, her şeyin önünde
@@ -11646,7 +11649,7 @@ final class PetController: NSObject {
         let text = VisitNames.clean(visitModel.text, max: 60)
         let image = visitModel.image, file = visitModel.file, yt = visitModel.youtube
         let msg = VisitMsg(t: "visit", from: VisitNames.me, id: UUID().uuidString, act: act.fallback.rawValue,
-                           text: text.isEmpty ? nil : text, delay: exitT, char: gChar.rawValue,
+                           text: text.isEmpty ? nil : text, delay: peer.isSelf ? 0 : exitT, char: gChar.rawValue,
                            move: act.fallback == act ? nil : act.rawValue,
                            gif: image?.remote?.absoluteString, img: image?.remote == nil ? image?.data : nil,
                            fname: file?.name, fsize: file?.size, fid: file.flatMap { f in f.url.map { visitNet.offer($0, size: f.size) } },
@@ -11674,9 +11677,13 @@ final class PetController: NSObject {
             self.visitModel.clearAttachment(); self.visitModel.text = ""   // gönderilen mesaj alanda kalmasın
             self.closeVisit()
             self.endGesture()
-            self.outgoing = Outgoing(phase: 0, dir: dir, homeX: self.petFrame.minX, speed: speed,
-                                     awayUntil: now + exitT + dur, to: who, screen: scr, leaveBy: now + exitT + 1)
-            self.flash = ("\(who) yolundayım! 🏃", 0xB49CFF, now + 2)
+            if peer.isSelf {                                    // test: evdeki kalır, kopyası misafir gelir; ikili hareketler görünsün
+                self.flash = ("Kopyam geliyor 👀", 0xB49CFF, now + 2)
+            } else {
+                self.outgoing = Outgoing(phase: 0, dir: dir, homeX: self.petFrame.minX, speed: speed,
+                                         awayUntil: now + exitT + dur, to: who, screen: scr, leaveBy: now + exitT + 1)
+                self.flash = ("\(who) yolundayım! 🏃", 0xB49CFF, now + 2)
+            }
             self.sqV -= 1.5; self.brainV -= 250
         }
     }
