@@ -84,8 +84,9 @@ auto-memory, hooks and the repo's file map and git status, so the artist no long
 **Claude subagent.** Read `brief.md` and call the Agent tool with `subagent_type: "dockpet-character-artist"` and the
 brief's full text, unchanged, as the prompt. Save the returned text as `reply-1.md`. For feedback rounds, continue the
 same agent with SendMessage and send only the feedback (it still has the brief). If it can't be continued, start a new
-one with the brief followed by `# Feedback` and the feedback file. A subagent also receives CLAUDE.md, memory and the
-working directory, so it is not a clean test of the brief; prefer `ask_llm.py --claude` when that matters.
+one with the brief followed by `# Feedback` and the feedback file. The agent file sets `omitClaudeMd: true` and denies
+every tool, but a subagent may still get memory, hooks and the working directory. So it is not a clean test of the
+brief; prefer `ask_llm.py --claude` when that matters.
 
 **Local LLM.** Set the server and model, then:
 

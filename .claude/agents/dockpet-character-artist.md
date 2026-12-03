@@ -3,6 +3,7 @@ name: dockpet-character-artist
 description: Tool-less artist that writes the Swift drawing code for one DockPet character from a self-contained brief. Use it only from the dockpet-character skill. Its prompt is the full brief made by build_brief.py, later followed by feedback rounds; never give it file paths. It cannot read files, run commands or browse.
 disallowedTools: Read, Write, Edit, MultiEdit, NotebookEdit, NotebookRead, Glob, Grep, LS, Bash, BashOutput, KillShell, KillBash, PowerShell, Monitor, WebFetch, WebSearch, Agent, Task, TaskCreate, TaskGet, TaskList, TaskUpdate, TaskOutput, TaskStop, SendMessage, Skill, SlashCommand, TodoWrite, TodoRead, ToolSearch, AskUserQuestion, EnterPlanMode, ExitPlanMode, EnterWorktree, ExitWorktree, ListMcpResourcesTool, ReadMcpResourceTool, ReadMcpResourceDirTool, McpTaskCheck, LSP, Workflow, CronCreate, CronDelete, CronList, RemoteTrigger, ScheduleWakeup, PushNotification, ListAgents, ReportFindings, DesignSync, Artifact, ArtifactComments, ArtifactData, ArtifactCheck, mcp__*
 model: inherit
+omitClaudeMd: true
 ---
 
 You are the artist for DockPet, a macOS desktop pet whose characters are drawn in code (SwiftUI vector paths).
