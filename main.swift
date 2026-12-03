@@ -9412,7 +9412,7 @@ final class PetController: NSObject {
             settings.update = .checking
             Task { @MainActor in
                 do { settings.update = try await Updater.latest().map { .available($0) } ?? .upToDate }
-                catch { settings.update = .failed("Denetlenemedi, tekrar dene") }
+                catch { settings.update = .failed(Updater.reason(error)) }
             }
         }
     }
@@ -10369,7 +10369,29 @@ enum AutoStart {
 // MARK: - Otomatik güncelleme (GitHub release)
 
 enum Updater {
-    static let api = URL(string: "https://api.github.com/repos/quaxel/dockpet/releases/latest")!
+    /// Web sayfası en son release'in etiketine yönlendirir (/releases/tag/vX). Oturumsuz API (saatte 60 istek, IP başına)
+    /// paylaşılan ağlarda dolup denetimi "Denetlenemedi"ye düşürüyordu; bu sayfanın öyle bir sınırı yok.
+    static let latestPage = URL(string: "https://github.com/quaxel/dockpet/releases/latest")!
+    static let dmgName = "DockPet.dmg"                            // release iş akışı hep bu adla yükler
+
+    enum CheckError: Error { case server(Int), notReady }
+
+    /// Denetim hatasının kullanıcıya gösterilecek kısa nedeni
+    static func reason(_ e: Error) -> String {
+        if let u = e as? URLError {
+            switch u.code {
+            case .notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+                return "İnternete ulaşılamadı"
+            case .timedOut: return "GitHub zaman aşımı, tekrar dene"
+            default: return "Bağlantı hatası (\(u.code.rawValue))"
+            }
+        }
+        switch e as? CheckError {
+        case .server(let code): return "GitHub cevap vermedi (\(code))"
+        case .notReady: return "Yeni sürüm hazırlanıyor, birazdan dene"
+        case nil: return "Denetlenemedi, tekrar dene"
+        }
+    }
 
     struct Release: Equatable { let tag: String; let dmg: URL }
 
@@ -10381,17 +10403,31 @@ enum Updater {
         return app.contains("/Applications/") && FileManager.default.isWritableFile(atPath: (app as NSString).deletingLastPathComponent)
     }
 
-    /// GitHub'daki son release: bizimkinden yeni değilse nil, okunamazsa hata
+    /// GitHub'daki son release: bizimkinden yeni değilse nil, okunamazsa hata (nedeni `reason` söyler)
     static func latest() async throws -> Release? {
-        let (d, _) = try await URLSession.shared.data(from: api)
-        guard let o = (try JSONSerialization.jsonObject(with: d)) as? [String: Any],
-              let tag = (o["tag_name"] as? String)?.trimmingCharacters(in: CharacterSet(charactersIn: "v"))
-        else { throw URLError(.cannotParseResponse) }
-        guard tag.compare(current, options: .numeric) == .orderedDescending else { return nil }
-        guard let s = (o["assets"] as? [[String: Any]])?.compactMap({ $0["browser_download_url"] as? String })
-                  .first(where: { $0.hasSuffix(".dmg") }),
-              let dmg = URL(string: s) else { throw URLError(.resourceUnavailable) }
-        return Release(tag: tag, dmg: dmg)
+        do {
+            let page = try await head(latestPage)                      // yönlendirmeyi izler: …/releases/tag/v1.4
+            guard page.statusCode == 200, let u = page.url, u.deletingLastPathComponent().lastPathComponent == "tag" else {
+                throw CheckError.server(page.statusCode)
+            }
+            let raw = u.lastPathComponent, tag = raw.trimmingCharacters(in: CharacterSet(charactersIn: "v"))
+            guard tag.compare(current, options: .numeric) == .orderedDescending else { return nil }
+            let dmg = URL(string: "https://github.com/quaxel/dockpet/releases/download/\(raw)/\(dmgName)")!
+            guard try await head(dmg).statusCode == 200 else { throw CheckError.notReady }   // release var, dosya henüz yüklenmemiş
+            return Release(tag: tag, dmg: dmg)
+        } catch {
+            NSLog("DockPet güncelleme denetimi: \(error)")
+            throw error
+        }
+    }
+
+    /// Gövdesiz istek; yönlendirmeleri izler, son cevabı döndürür
+    private static func head(_ url: URL) async throws -> HTTPURLResponse {
+        var r = URLRequest(url: url, timeoutInterval: 20)
+        r.httpMethod = "HEAD"
+        let (_, resp) = try await URLSession.shared.data(for: r)
+        guard let h = resp as? HTTPURLResponse else { throw CheckError.server(0) }
+        return h
     }
 
     /// Release'in DMG'sini indirip uygulamanın yanına açar ve bu süreç kapanınca eskiyle yer
