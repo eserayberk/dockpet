@@ -23,8 +23,8 @@ import FoundationModels
 // MARK: - Sabitler
 
 let kWinW: CGFloat = 240           // parçacıklar için geniş pencere
-let kWinH: CGFloat = 210
-let kFootPad: CGFloat = 4          // ayaklar pencerenin altından bu kadar yukarıda
+let kWinH: CGFloat = 230           // ayak payı büyüyünce kafa üstü boşluğu aynı kalsın
+let kFootPad: CGFloat = 24         // ayaklar pencerenin altından bu kadar yukarıda: ışıltı kesilmesin (Mochi'de ~21 pt iner)
 let kScale: CGFloat = 0.155        // SVG birimi → nokta
 let kSvgFootX: CGFloat = 455       // SVG'de ayakların ortası
 let kSvgFootY: CGFloat = 792       // SVG'de şortun alt kenarı (zemin)
