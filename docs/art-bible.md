@@ -192,7 +192,22 @@ Eski sürümler yeni hareketleri bilmez. Bu yüzden mesaja, eski sürümün bild
 Her karakter, ortak hareketlerin yanında kendine özel davranışlar taşır:
 
 - **Boşta tuhaflıklar** (`PetAct`, `PetAct.forChar`): karakter arada bir kendi kendine birini yapar. Üç tane olmalı; her biri 2,5–8 sn sürer ve ilerlemesi 0'dan 1'e giden bir hikâyedir (`updateAct` içinde anahtar anlar). Örnek: zombinin kulağı düşer ve geri takar.
-- **Karaktere özel ziyaret hareketleri:** kaldırılan fantastik hareketlerin yerini alacak. Tasarımları henüz belirlenmedi; belirlenince bu bölüm kurallarıyla doldurulacak.
+- **Karaktere özel ziyaret hareketleri** (zorunlu, **iki tane**): ziyaret panelinin "Özel" grubunda yalnız bu karakter seçiliyken görünür. Misafir bu karakterdir, ev sahibi ise herhangi bir karakter olabilir.
+
+Özel ziyaret hareketi kuralları:
+1. **Tanım.** `VisitAction`'a yeni bir `case` ekle ve şunları doldur:
+   - `owner` (bu karakter), `title`, `icon`, `actDuration`;
+   - `fallback`: eski sürümlerin bildiği bir hareket (El salla, Kalp at, Dans et ya da Yumruk);
+   - koreografiyi yazan `guestX` fonksiyonu ve onu `runGuestAct`'te çağıran satır.
+2. **Misafir tarafı karakterin kendi parçalarını kullanır.** Mümkünse misafire kendi tuhaflığını oynat (`gs.act` ve `gs.actP`; örnek: Fındık'ın dalışı, Komiser'in çakar testi). Karakterin kendi hâllerini de kullanabilirsin (`gs.stretching`, `gs.waving`, el hareketleri). Atılma ve geri çekilme için `guestLunge` ile `lungeEnv` kullanılır.
+3. **Ev sahibi tarafı ortaktır.** Hareket, altı ev sahibi karakterin hepsinde çalışmalı. Bu yüzden ev sahibinde kalan iz ortak koddan çizilir:
+   - `HostMark` izleri (`drawHostMark`; yüz çapaları ve kafa tepesinden yerleşir);
+   - renk filtresi (`tint`/`tintColor`, `frozen`; parlaklığı koruyarak boyar);
+   - sinek sürüsü (`swarm`).
+
+   Yeni bir iz gerekiyorsa `HostMark`'a ekle ve yalnız `charFX` çapalarıyla yerleştir.
+4. **Ev sahibi tepki verir.** Her hareket ev sahibine bir söz söyletir (`flash`) ve ona bir tepki verdirir: zıplama, sarsılma, hapşırma (`hostSneeze`), öfke ya da yatışma. İz en geç birkaç saniyede kendiliğinden söner.
+5. **Doğrulama.** `visit_<hareket>` önizlemesini ekle. İzi en az iki farklı ev sahibinde (en geniş Mochi, en uzun Komiser) gözle kontrol et.
 
 Her tuhaflığı ve özel hareketi önce bir satırda tarif et: süre, anahtar anlar (ilerleme yüzdesiyle), hareket eden parçalar, ek nesne. Kodu sonra yaz.
 
@@ -252,5 +267,6 @@ Ayarlardaki karakter paneli, ziyaret paneli ve ziyaret önizlemeleri `CharKind.a
 - [ ] 7. bölümdeki her alana tepki var.
 - [ ] Öfke: `angerTintAlpha` ile kızarma, kaş, `drawAngerVein`; nöbette iki yumruk havada.
 - [ ] 13 ortak ziyaret hareketi, misafir ve ev sahibi olarak çalışıyor: yüz çapaları, `HandPal`, el hareketi açısı, sarılma kolu, `punchReach`.
+- [ ] İki özel ziyaret hareketi var; ev sahibi izi ortak koddan, eski sürümler için yedeği tanımlı.
 - [ ] 10. bölümdeki bütün kayıt noktaları dolduruldu.
 - [ ] 11. bölümdeki bütün önizlemelere bakıldı.
