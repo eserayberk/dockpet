@@ -152,7 +152,7 @@ Karakter aşağıdaki her alana tepki vermek zorundadır. Kabul ölçütü, ilgi
 | `s.stomping` | Sinirliyken (anger > 0,55) | Sağ ayak yere vurur, sağ yumruk sallanır |
 | `s.rage` | Öfke nöbetinde | **İki yumruk havada titrer**, iki ayak sırayla tepinir. Bacaksız karakter yerinde zıplar. |
 | `s.gesture`, `s.gestureP`, `s.gestureSide` | El hareketlerinde | `gestureSide` tarafındaki kol `gestureEnv` ile kalkar, uçtaki parmaklı el en son çizilir (5. bölüm) |
-| `s.hug`, `s.hugSide` | Sarılırken | 8. bölüm |
+| `s.hug`, `s.hugSide`, `s.hugPartner` | Sarılırken | 8. bölüm |
 | `s.brainHover` | İmleç obje üstündeyken | Obje %3–6 büyür, çevresine parlak çerçeve gelir |
 | `s.dizzy`, `s.pie`, `s.slapMark` | Takla, ziyaret | Ortak kod çizer (yıldızlar, krema, el izi); karakterin bir şey yapması gerekmez |
 
@@ -180,12 +180,16 @@ Ziyarette misafir, karşı Mac'te **kendi karakteriyle** çizilir ve ev sahibine
 1. **Yüz çapaları** (`charFX`): `eyes` (iki göz merkezi), `mouth` (ağız ortası), `top` (kafanın ya da tepedeki objenin en üstü). Pasta, tokat izi, ipuçları, menü, açılır pencereler ve misafir etiketi bunlara göre durur.
 2. **El paleti** (`HandPal`): ten (üst/alt), açık ten, kontur, tırnak, uç. Ortak el (`drawHand`) bu paletle `.open`, `.fist`, `.point`, `.nah`, `.finger` şekillerini çizer.
 3. **El hareketi açısı:** `gestureSide` tarafındaki kol `gestureEnv(s.gestureP)` oranında el hareketi açısına gider. Uzun kolda ~55°, kısa kolda ~92°. Kol ~1,4× uzar, uçtaki parmaklı el yüz hizasında olmalı.
-4. **Sarılma kolu:**
-   - Kol döngüsünde `let hg = hugArm(s, side: side, panic: panic)` al.
-   - `hg > 0` iken açıyı hedef açıya karıştır ve kolu uzat. Varsayılan: `kHugDeg` ve ~1,35×.
-   - Kabul ölçütü sayılar değil, sonuçtur: el yandakinin omzuna inmeli. `visit_hug_…` önizlemelerinde en kısa, en uzun (Komiser) ve en geniş (Mochi) karakterle bak.
-   - Varsayılan değerler eli omza indirmiyorsa (ör. omuz göz hizasında ya da kol çok uzun), açıyı ve uzamayı karaktere göre ayarla. Gerekçeyi kodda o satıra yorum olarak yaz.
+4. **Sarılma kolu:** açıyı ve uzamayı karakter seçmez; ortak `hugPose` eli yandakinin omzuna yöneltir. Karakter üç değer verir ve bunu kol döngüsünde kullanır.
+   - `charFX`'e üç nokta ver (sağ taraf, x > 455, SVG):
+     - `hugRest`: yandakinin parmaklı el ortasının bu karakterde duracağı yer: bize bakan omzun üstü ya da üst kol. Omzu olmayan yuvarlak karakterde gövdenin yanı, gözlerin altında ve yüzün dışında.
+     - `hugPivot`: kol döngüsündeki omuz (kolun döndüğü nokta).
+     - `hugHand`: açı 0 ve uzama 1'de parmaklı elin ortası (kol döngüsündeki el noktası). Kolu yataydan ölçen karakter sarkık kolun ucunu verir ve `hp.deg`'den 90 çıkarır.
+   - Kol döngüsünde `let hg = hugArm(s, side: side, panic: panic)` ve `let hp = hugPose(s, side: side)` al. `hg > 0` iken açıyı `hp.deg`'e karıştır, kolu `hp.reach` kat uzat.
+   - Uzama kolu boyuna uzatır, kalınlaştırmaz ve eli büyütmez. Kalınlık ve el ortak ×1,35'te kalır, kalan uzama boyunadır (`hp.reach / 1.35`). Çizgi kolda el noktasını uzat (`drawPati`). Şekilli kolda `stretchArm` kullan ve parmaklı eli uzatılmamış bağlamda yeni noktaya çiz (`drawZombie`).
+   - Yandaki bilinmiyorsa (`s.hugPartner` nil) `hugPose` `kHugDeg` ve ×1,35 döndürür; karakter kendi varsayılanını `fallback:` ile verebilir, gerekçesini kodda yaz.
    - Parmaklı eli `hg > 0.3` iken `.open` yap ki el, yandakinin omzunda en üstte görünsün.
+   - Kabul ölçütü sayılar değil, sonuçtur: el yandakinin omzunda ya da üst kolunda durmalı; yüzde, gözde ya da havada değil. `visit_hug_x_pati`, `visit_hug_x_komiser` ve `visit_hug_x_blob` önizlemelerine bak: en kısa, en uzun ve en geniş karakter. İkisi birbirine sarılır; hem bu karakterin eline hem yandakinin bu karakterin omzuna inen eline bak. El yanlış yere iniyorsa önce `hugPivot` ve `hugHand`'in kol döngüsüyle aynı olduğunu, sonra `hugRest`'i kontrol et.
 5. **Kol boyu** (`punchReach`): yumruk anında iki karakterin merkezleri arası, 1× pt. Uzanan yumruk yandakinin yüzüne değmeli. Varsayılan 100; kısa kollu karakterde 80–90 ver. Çak bir beşlik ve dürt de bu değeri kullanır.
 
 Eski sürümler yeni hareketleri bilmez. Bu yüzden mesaja, eski sürümün bildiği bir yedek hareket de konur (`VisitAction.fallback`). Yeni bir ortak hareket eklersen yedeğini de ver.
@@ -222,7 +226,7 @@ Hepsi `main.swift` içinde. `switch`'ler eksik kalırsa derleme hata verir; diğ
 | --- | --- |
 | `enum CharKind` | Yeni `case`; `title`, `askLabel` ("X'e sor"), `genitive` ("X'in"), `dative` ("X'e"), `jokeWord`, `burst` (seçilince 3 kıvılcım rengi) |
 | `drawCharacter` | `case .x: drawX(...)` |
-| `charFX()` | Zerre, vurgu, salya, toz, iç çekme renkleri; `mouthY`, `brain`, `brainX`, `brainYs`, `zY`, `eyes`, `mouth`, `steamX`, `steamY`, `top`, `hand` |
+| `charFX()` | Zerre, vurgu, salya, toz, iç çekme renkleri; `mouthY`, `brain`, `brainX`, `brainYs`, `zY`, `eyes`, `mouth`, `steamX`, `steamY`, `top`, `hand`; sarılma için `hugRest`, `hugPivot`, `hugHand` (8. bölüm) |
 | `HandPal` | `static let x` |
 | `brainHit` | Tıklanan objenin SVG kutusu (pano geçmişini açar) |
 | `punchReach` | Kol boyu (varsayılan 100 uygunsa dokunma) |
@@ -244,7 +248,8 @@ Ayarlardaki karakter paneli, ziyaret paneli ve ziyaret önizlemeleri `CharKind.a
 | `x_hang_head`, `x_hang_foot`, `x_hang_hand` | Tutulan noktadan sarkıyor, kollar yere doğru |
 | `x_designs` (açık ve koyu masaüstü) | Silüet ve yüz iki zeminde de okunuyor, ışıltı doygun |
 | `visit_pie_x`, `visit_slap_x` | Krema yüzü kaplıyor, el izi yanakta |
-| `visit_punch_x`, `visit_highfive_…`, `visit_poke_…`, `visit_hug_…` | Yumruk ve parmak yüze değiyor, avuçlar buluşuyor, el yandakinin omzunda |
+| `visit_punch_x`, `visit_highfive_…`, `visit_poke_…` | Yumruk ve parmak yüze değiyor, avuçlar buluşuyor |
+| `visit_hug_x_pati`, `visit_hug_x_komiser`, `visit_hug_x_blob` | İki el de yandakinin omzunda ya da üst kolunda; yüzde, gözde ya da havada değil |
 | `settings_characters` | Karakter kartı panelde düzgün |
 
 Önizleme otomatik geçmez; her birine gözle bakmak zorunludur. Bir karakterin önizlemesi eksikse `renderPreviews`'e ekle.
@@ -269,7 +274,8 @@ Ayarlardaki karakter paneli, ziyaret paneli ve ziyaret önizlemeleri `CharKind.a
 - [ ] Ağız 0,4 / 1 / 1,3 hâllerinde okunuyor; 1,3 çığlık gibi.
 - [ ] 7. bölümdeki her alana tepki var.
 - [ ] Öfke: `angerTintAlpha` ile kızarma, kaş, `drawAngerVein`; nöbette iki yumruk havada.
-- [ ] 13 ortak ziyaret hareketi, misafir ve ev sahibi olarak çalışıyor: yüz çapaları, `HandPal`, el hareketi açısı, sarılma kolu, `punchReach`.
+- [ ] 13 ortak ziyaret hareketi, misafir ve ev sahibi olarak çalışıyor: yüz çapaları, `HandPal`, el hareketi açısı, `punchReach`.
+- [ ] Sarılma: `hugRest`, `hugPivot`, `hugHand` verildi, kol döngüsü `hugPose`'u kullanıyor; Pati, Komiser ve Mochi ile iki el de omuzda.
 - [ ] İki özel ziyaret hareketi var; ev sahibi izi ortak koddan, eski sürümler için yedeği tanımlı.
 - [ ] 10. bölümdeki bütün kayıt noktaları dolduruldu.
 - [ ] 11. bölümdeki bütün önizlemelere bakıldı.
