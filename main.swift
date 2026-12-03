@@ -23,8 +23,8 @@ import FoundationModels
 // MARK: - Sabitler
 
 let kWinW: CGFloat = 240           // parçacıklar için geniş pencere
-let kWinH: CGFloat = 210
-let kFootPad: CGFloat = 4          // ayaklar pencerenin altından bu kadar yukarıda
+let kWinH: CGFloat = 230           // ayak payı büyüyünce kafa üstü boşluğu aynı kalsın
+let kFootPad: CGFloat = 24         // ayaklar pencerenin altından bu kadar yukarıda: ışıltı kesilmesin (Mochi'de ~21 pt iner)
 let kScale: CGFloat = 0.155        // SVG birimi → nokta
 let kSvgFootX: CGFloat = 455       // SVG'de ayakların ortası
 let kSvgFootY: CGFloat = 792       // SVG'de şortun alt kenarı (zemin)
@@ -2935,9 +2935,11 @@ final class SettingsModel: ObservableObject {
     var onClaudeModel: () -> Void = {}
     var onClaudeLogin: () -> Void = {}
     @Published var ytStatus = ""
+    @Published var update: UpdateStatus = .idle
+    var onUpdate: () -> Void = {}
     var onJump: () -> Void = {}
     var onChomp: () -> Void = {}
-    var onQuit: () -> Void = {}
+    var onHide: () -> Void = {}
     var onClose: () -> Void = {}
 }
 
@@ -3005,7 +3007,7 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 PillButton(icon: "arrow.up", title: "Zıpla", action: m.onJump)
                 PillButton(icon: "fork.knife", title: "Çiğne", action: m.onChomp)
-                PillButton(icon: "power", title: "Çıkış", danger: true, action: m.onQuit)
+                PillButton(icon: "eye.slash", title: "Gizle", action: m.onHide)
             }
         }
         .padding(14)
@@ -3069,6 +3071,7 @@ struct SettingsView: View {
                       isOn: m.visitors, index: 5, shown: m.shown, action: m.onVisitors)
             ToggleRow(icon: "sunrise.fill", title: "Açılışta başlat", subtitle: "Bilgisayar açılınca gelir",
                       isOn: m.autostart, index: 6, shown: m.shown, action: m.onAutostart)
+            UpdateRow(m: m)
         }
     }
 
@@ -5308,6 +5311,71 @@ struct ClaudeRow: View {
     }
 }
 
+enum UpdateStatus: Equatable {
+    case idle, checking, upToDate, available(Updater.Release), installing, failed(String)
+}
+
+/// Sürüm ve elle güncelleme: Denetle → (yeni varsa) Güncelle
+struct UpdateRow: View {
+    @ObservedObject var m: SettingsModel
+    var body: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Circle().fill(isNew ? zGreen.opacity(0.2) : Color.white.opacity(0.06))
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(isNew ? zGreen : .white.opacity(0.6))
+            }
+            .frame(width: 30, height: 30)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Güncelleme")
+                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(statusText)
+                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(isNew ? zGreen.opacity(0.8) : .white.opacity(0.45))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            switch m.update {
+            case .checking, .installing:
+                ProgressView().controlSize(.small)
+            default:
+                Button(action: m.onUpdate) {
+                    Text(isNew ? "Güncelle" : "Denetle")
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(isNew ? hex(0x1E1A2E) : zGreen)
+                        .padding(.horizontal, 9)
+                        .frame(height: 22)
+                        .background(Capsule().fill(isNew ? zGreen : zGreen.opacity(0.14)))
+                        .fixedSize()
+                }
+                .buttonStyle(PressStyle())
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.035)))
+    }
+
+    var isNew: Bool { if case .available = m.update { return true } else { return false } }
+
+    var statusText: String {
+        let v = "Sürüm \(Updater.current)"
+        switch m.update {
+        case .idle: return v
+        case .checking: return "Denetleniyor…"
+        case .upToDate: return v + " · güncel"
+        case .available(let r): return "Yeni sürüm: \(r.tag)"
+        case .installing: return "İndiriliyor…"
+        case .failed(let why): return why
+        }
+    }
+}
+
 // MARK: - YouTube özetleri: Antigravity CLI (agy, Gemini) headless
 
 /// `agy -p` ile Gemini'ye sorar; çıktı stream-json olarak parça parça gelir
@@ -6272,6 +6340,9 @@ final class PetController: NSObject {
         dizzy: { [weak self] d in self?.dizzyUntil = CACurrentMediaTime() + d })
     // tam ekran efekt katmanı
     var fxPanel: FxPanel?
+    var statusItem: NSStatusItem?
+    var hideItem: NSMenuItem?
+    var petHidden = false                     // menü çubuğundan / ayarlardan gizlendi
     var fxShown = false
     var fxIdleSince: CFTimeInterval?
     var nextGesture: CFTimeInterval = 0
@@ -6322,6 +6393,7 @@ final class PetController: NSObject {
         lastOrigin = petFrame.origin
         AutoStart.enableOnFirstRun()
         state.autoOn = AutoStart.isOn
+        setupStatusItem()
 
         settings.onWalk = { [weak self] in self?.toggleWalk(); self?.syncSettings() }
         settings.onMood = { [weak self] in self?.moodOn.toggle(); self?.syncSettings() }
@@ -6384,9 +6456,10 @@ final class PetController: NSObject {
         }
         settings.onJump = { [weak self] in self?.jump() }
         settings.onChomp = { [weak self] in self?.chomp(CACurrentMediaTime()) }
-        settings.onQuit = { [weak self] in self?.quit() }
+        settings.onHide = { [weak self] in self?.toggleHidden() }
         settings.onClose = { [weak self] in self?.closeSettings() }
         settings.onSize = { [weak self] in self?.setPetSize($0) }
+        settings.onUpdate = { [weak self] in self?.manualUpdate() }
         claude.onStatus = { [weak self] in
             guard let self else { return }
             self.chatModel.status = self.claude.status
@@ -6905,6 +6978,7 @@ final class PetController: NSObject {
 
     /// Karakterin olduğu ekranı kaplayan, tıklamaları geçiren şeffaf katman; efekt bitince kapanır
     func showFxLayer() {
+        guard !petHidden else { return }
         let scr = currentScreen(for: panel.frame)
         let p: FxPanel
         if let e = fxPanel { p = e } else {
@@ -9313,11 +9387,60 @@ final class PetController: NSObject {
         if !walkMode { saveX() }
     }
 
+    // MARK: Menü çubuğu simgesi: göster/gizle, ayarlar, çıkış
+
+    func setupStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "DockPet")
+        let menu = NSMenu()
+        let hide = NSMenuItem(title: "Gizle", action: #selector(toggleHidden), keyEquivalent: "")
+        let prefs = NSMenuItem(title: "Ayarlar…", action: #selector(settingsFromMenu), keyEquivalent: "")
+        let quit = NSMenuItem(title: "DockPet'ten Çık", action: #selector(quit), keyEquivalent: "q")
+        for i in [hide, prefs, quit] { i.target = self }
+        menu.items = [hide, prefs, .separator(), quit]
+        item.menu = menu
+        statusItem = item
+        hideItem = hide
+    }
+
+    @objc func toggleHidden() {
+        petHidden.toggle()
+        hideItem?.title = petHidden ? "Göster" : "Gizle"
+        guard petHidden else { panel.orderFrontRegardless(); return }
+        closeSettings(); closeMenu(); closeChat(); closeClipboard(); closeDrop(); closeVisit()
+        hideFxLayer()
+        panel.orderOut(nil)
+    }
+
+    @objc func settingsFromMenu() {
+        if petHidden { toggleHidden() }
+        openSettings()
+    }
+
     @objc func toggleEffects() { effects.toggle() }
 
     @objc func quit() {
         saveX()
         NSApp.terminate(nil)
+    }
+
+    /// Ayarlardaki güncelleme butonu: önce denetler, yeni sürüm varsa ikinci basışta kurar
+    func manualUpdate() {
+        switch settings.update {
+        case .checking, .installing: return
+        case .available(let r):
+            guard Updater.canInstall else { settings.update = .failed("Uygulamalar klasöründe değil"); return }
+            settings.update = .installing
+            Task { @MainActor in
+                if await Updater.install(r) { quit() } else { settings.update = .failed("Kurulamadı, tekrar dene") }
+            }
+        default:
+            settings.update = .checking
+            Task { @MainActor in
+                do { settings.update = try await Updater.latest().map { .available($0) } ?? .upToDate }
+                catch { settings.update = .failed("Denetlenemedi, tekrar dene") }
+            }
+        }
     }
 }
 
@@ -10274,22 +10397,37 @@ enum AutoStart {
 enum Updater {
     static let api = URL(string: "https://api.github.com/repos/quaxel/dockpet/releases/latest")!
 
-    /// Daha yeni bir release varsa DMG'sini indirip uygulamanın yanına açar ve bu süreç kapanınca
-    /// eskiyle yer değiştirip yeniyi başlatacak betiği çalıştırır. true dönerse çağıran uygulamayı kapatmalı.
-    static func install() async -> Bool {
+    struct Release: Equatable { let tag: String; let dmg: URL }
+
+    static var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
+
+    /// yalnızca kurulu kopya güncellenir (proje klasöründeki derleme değil)
+    static var canInstall: Bool {
+        let app = Bundle.main.bundlePath
+        return app.contains("/Applications/") && FileManager.default.isWritableFile(atPath: (app as NSString).deletingLastPathComponent)
+    }
+
+    /// GitHub'daki son release: bizimkinden yeni değilse nil, okunamazsa hata
+    static func latest() async throws -> Release? {
+        let (d, _) = try await URLSession.shared.data(from: api)
+        guard let o = (try JSONSerialization.jsonObject(with: d)) as? [String: Any],
+              let tag = (o["tag_name"] as? String)?.trimmingCharacters(in: CharacterSet(charactersIn: "v"))
+        else { throw URLError(.cannotParseResponse) }
+        guard tag.compare(current, options: .numeric) == .orderedDescending else { return nil }
+        guard let s = (o["assets"] as? [[String: Any]])?.compactMap({ $0["browser_download_url"] as? String })
+                  .first(where: { $0.hasSuffix(".dmg") }),
+              let dmg = URL(string: s) else { throw URLError(.resourceUnavailable) }
+        return Release(tag: tag, dmg: dmg)
+    }
+
+    /// Release'in DMG'sini indirip uygulamanın yanına açar ve bu süreç kapanınca eskiyle yer
+    /// değiştirip yeniyi başlatacak betiği çalıştırır. true dönerse çağıran uygulamayı kapatmalı.
+    static func install(_ r: Release) async -> Bool {
         let fm = FileManager.default
         let app = URL(fileURLWithPath: Bundle.main.bundlePath)
         let dir = app.deletingLastPathComponent()
-        let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-        // yalnızca kurulu kopya güncellenir (proje klasöründeki derleme değil)
-        guard app.path.contains("/Applications/"), fm.isWritableFile(atPath: dir.path),
-              let (d, _) = try? await URLSession.shared.data(from: api),
-              let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
-              let tag = (o["tag_name"] as? String)?.trimmingCharacters(in: CharacterSet(charactersIn: "v")),
-              tag.compare(current, options: .numeric) == .orderedDescending,
-              let s = (o["assets"] as? [[String: Any]])?.compactMap({ $0["browser_download_url"] as? String })
-                  .first(where: { $0.hasSuffix(".dmg") }),
-              let dmgURL = URL(string: s) else { return false }
+        let tag = r.tag, dmgURL = r.dmg
+        guard canInstall else { return false }
         NSLog("DockPet güncelleme: \(current) → \(tag)")
 
         let tmp = fm.temporaryDirectory.appendingPathComponent("dockpet-update-\(UUID().uuidString)")
@@ -10346,9 +10484,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Yeni release varsa kurup yeniden başlar; zombi ziyaretteyse bir sonraki denetimi bekler.
     func checkUpdate() {
-        guard controller?.outgoing == nil else { return }
+        guard controller?.outgoing == nil, Updater.canInstall else { return }
         Task { @MainActor in
-            if await Updater.install() { controller?.quit() }
+            if let r = try? await Updater.latest(), await Updater.install(r) { controller?.quit() }
         }
     }
 }
