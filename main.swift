@@ -132,6 +132,8 @@ final class PetState {
     var pie: CGFloat = 0           // ziyaret: yüze yapışan pasta kreması 0 … 1
     var slapMark: CGFloat = 0      // ziyaret: yanakta tokat izi 0 … 1
     var slapSide: CGFloat = 1      // izin olduğu yanak (-1 sol, 1 sağ)
+    var hug: CGFloat = 0           // ziyaret: sarılma 0 … 1 (yandakine bakan kol omzuna atılır)
+    var hugSide: CGFloat = 1
     var guest: GuestDraw?          // başka Mac'ten gelen misafir zombi (tam ekran katmanında)
     var wideOrigin: CGPoint = .zero // tam ekran katmanının ekran konumu
     var gesture: PetGesture?       // sinirliyken çektiği el hareketi
@@ -682,7 +684,10 @@ func drawZombie(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         // el hareketi: imleç tarafındaki kol öne/yana uzanır, ileri geri iter
         let ge: CGFloat = (!panic && s.gesture != nil && side == s.gestureSide) ? gestureEnv(s.gestureP) : 0
         if ge > 0 { deg = deg * (1 - ge) + ge * (55 + 7 * gPump) }
+        let hg = hugArm(s, side: side, panic: panic)                       // sarılma: kol yandakinin omzunda
+        if hg > 0 { deg = deg * (1 - hg) + hg * kHugDeg }
         ag.rotate(deg * -side, around: shoulder)
+        if hg > 0 { ag.scale(1 + 0.35 * hg, 1 + 0.35 * hg, around: shoulder) }
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
         if s.waving && side > 0 && !panic && ge < 0.01 { ag.scale(1.45, 1.45, around: shoulder) }   // uzanıp el salla
         else if fistUp { ag.scale(1.4, 1.4, around: shoulder) }                 // yumruk kafanın yanından görünsün
@@ -693,7 +698,7 @@ func drawZombie(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         ag.fill(side < 0 ? Z.armLHi : Z.armRHi, with: .color(hex(0x9AD63F, 0.6)))
         // parmaklı el: hareket çekerken ya da yumruk sallarken
         let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp      // el sallarken açık avuç kafanın önünde
-        if let kind = ge > 0.3 ? s.gesture : (fistUp ? .fist : (waveHand ? .open : nil)) {
+        if let kind = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil)) {
             var hgc = ag
             let anchor = side < 0 ? pt(258, 700) : pt(652, 696)
             hgc.translateBy(x: anchor.x, y: anchor.y)
@@ -1266,6 +1271,8 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
             }
             if sl > 0.01 && !panic { deg = deg * (1 - sl) - 26 * sl; reach = reach * (1 - sl) + 0.15 * sl }
             if ge > 0 { deg = deg * (1 - ge) + ge * (55 + 7 * gPump); reach = reach * (1 - ge) + ge * 1.2 }   // imlece uzanır, iter
+            let hg = hugArm(s, side: side, panic: panic)                       // sarılma: kol yandakinin omzunda (yataydan biraz yukarı)
+            if hg > 0 { deg = deg * (1 - hg) + hg * (kHugDeg - 88); reach = reach * (1 - hg) + hg * 1.3 }
             let a = deg * .pi / 180                                       // sol kol sağın aynası (açı yön işaretiyle çarpılmaz)
             let dir = CGVector(dx: side * cos(a), dy: -sin(a))
             let per = CGVector(dx: -dir.dy, dy: dir.dx)
@@ -1278,7 +1285,7 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
             body = body.union(arm)
             armHL.append(q(len, side > 0 ? -16 : 16))
             let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp
-            if let kind = ge > 0.3 ? s.gesture : (fistUp ? .fist : (waveHand ? .open : nil)) {
+            if let kind = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil)) {
                 var hgc = g
                 let c = q(len + 14, 0)
                 hgc.translateBy(x: c.x, y: c.y)
@@ -1800,13 +1807,16 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         if sl > 0.01 && !panic { deg = deg * (1 - sl) + sl * (-6 + CGFloat(sin(t * 1.15 + Double(side))) * 2) }
         let ge: CGFloat = (!panic && s.gesture != nil && side == s.gestureSide) ? gestureEnv(s.gestureP) : 0
         if ge > 0 { deg = deg * (1 - ge) + ge * (92 + 7 * gPump) }          // imleç tarafındaki kol yüz hizasına uzanır, ileri geri iter
+        let hg = hugArm(s, side: side, panic: panic)                       // sarılma: kol yandakinin omzunda
+        if hg > 0 { deg = deg * (1 - hg) + hg * kHugDeg }
         ag.rotate(deg * -side, around: sh)
+        if hg > 0 { ag.scale(1 + 0.35 * hg, 1 + 0.35 * hg, around: sh) }
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
         let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp
         if waveHand { ag.scale(1.5, 1.5, around: sh) }
         else if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         let hand = pt(sh.x + side * 44, sh.y + 108)
-        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : (waveHand ? .open : nil))
+        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil))
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -2202,13 +2212,16 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         if sl > 0.01 && !panic { deg = deg * (1 - sl) + sl * (-6 + CGFloat(sin(t * 1.15 + Double(side))) * 2) }
         let ge: CGFloat = (!panic && s.gesture != nil && side == s.gestureSide) ? gestureEnv(s.gestureP) : 0
         if ge > 0 { deg = deg * (1 - ge) + ge * (92 + 7 * gPump) }
+        let hg = hugArm(s, side: side, panic: panic)                       // sarılma: kol yandakinin omzunda
+        if hg > 0 { deg = deg * (1 - hg) + hg * kHugDeg }
         ag.rotate(deg * -side, around: sh)
+        if hg > 0 { ag.scale(1 + 0.35 * hg, 1 + 0.35 * hg, around: sh) }
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
         let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp
         if waveHand { ag.scale(1.5, 1.5, around: sh) }
         else if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         let hand = pt(sh.x + side * 30, sh.y + 112)
-        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : (waveHand ? .open : nil))
+        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil))
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -2584,13 +2597,16 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
         if sl > 0.01 && !panic { deg = deg * (1 - sl) + sl * (-6 + CGFloat(sin(t * 1.15 + Double(side))) * 2) }
         let ge: CGFloat = (!panic && s.gesture != nil && side == s.gestureSide) ? gestureEnv(s.gestureP) : 0
         if ge > 0 { deg = deg * (1 - ge) + ge * (92 + 7 * gPump) }
+        let hg = hugArm(s, side: side, panic: panic)                       // sarılma: kol yandakinin omzunda
+        if hg > 0 { deg = deg * (1 - hg) + hg * kHugDeg }
         ag.rotate(deg * -side, around: sh)
+        if hg > 0 { ag.scale(1 + 0.35 * hg, 1 + 0.35 * hg, around: sh) }
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
         let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp
         if waveHand { ag.scale(1.5, 1.5, around: sh) }
         else if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         let hand = pt(sh.x + side * 34, sh.y + 90)
-        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : (waveHand ? .open : nil))
+        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil))
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -2976,11 +2992,14 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         if sl > 0.01 && !panic { deg = deg * (1 - sl) + sl * (-6 + CGFloat(sin(t * 1.15 + Double(side))) * 2) }
         let ge: CGFloat = (!panic && s.gesture != nil && side == s.gestureSide) ? gestureEnv(s.gestureP) : 0
         if ge > 0 { deg = deg * (1 - ge) + ge * (92 + 7 * gPump) }
+        let hg = hugArm(s, side: side, panic: panic)                       // sarılma: kol yandakinin omzunda
+        if hg > 0 { deg = deg * (1 - hg) + hg * kHugDeg }
         ag.rotate(deg * -side, around: sh)
+        if hg > 0 { ag.scale(1 + 0.35 * hg, 1 + 0.35 * hg, around: sh) }
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
         if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         let hand = pt(sh.x + side * 24, sh.y + 92)
-        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : nil)
+        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : nil)
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -3377,6 +3396,11 @@ func drawPetBody(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState, fro
     drawCharacter(&body, size: size, t: t, s: s)
     drawFaceMarks(hung, size: size, t: t, s: s)
 }
+
+/// Sarılırken kolun omuz pozuna karışma oranı (yalnız yandakine bakan kol)
+func hugArm(_ s: PetState, side: CGFloat, panic: Bool) -> CGFloat { !panic && side == s.hugSide ? s.hug : 0 }
+/// Sarılan kolun açısı (aşağıdan ölçülür; 90 yatay): yandakinin omzunun üstünden geçer
+let kHugDeg: CGFloat = 100
 
 /// Ev sahibinin yüzüne yapışan pasta kreması ve yanaktaki tokat izi: karakterin yüz çapalarından (charFX: gözler, ağız),
 /// gövdeyle birlikte ezilip eğilir. Her karakterde ortak.
@@ -6825,6 +6849,12 @@ func renderPreviews(to dir: String) {
         ("visit_poke_zombie", .zombie, .blob, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (punchReach(.zombie), nil) }),
         ("visit_poke_aira", .aira, .zombie, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (punchReach(.aira), nil) }),
         ("visit_poke_fox", .fox, .komiser, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (punchReach(.fox), nil) }),
+        ("visit_hug_zombie_aira", .zombie, .aira, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_blob_komiser", .blob, .komiser, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_pati_fox", .pati, .fox, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_komiser_zombie", .komiser, .zombie, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_fox_blob", .fox, .blob, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_aira_pati", .aira, .pati, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
         ("visit_gift", .komiser, .pati, { h, g in
             h.look = CGPoint(x: -0.4, y: 0.8); g.look = CGPoint(x: 0.5, y: 0.8)
             let mid = 900 * 0.55 + kWinW / 2 - kWinW * 0.31
@@ -9759,7 +9789,8 @@ final class PetController: NSObject {
         } else {
             // koşarak geri gider
             if gu.once(2) {
-                gs.gesture = nil; gs.waving = false; gs.music = 0; gs.rage = 0
+                gs.gesture = nil; gs.waving = false; gs.music = 0; gs.rage = 0; gs.hug = 0; gs.tilt = 0
+                state.hug = 0
             }
             gs.anger = max(0, gs.anger - dt)
             let u = CGFloat((t - gu.enterT - gu.actT) / gu.exitT)
@@ -9866,6 +9897,32 @@ final class PetController: NSObject {
         hostHop(420)
         soothe(0.3)
         flash = ("Çaaak! ✋", 0xFFE36B, now + 2)
+    }
+
+    /// Sarıl: misafir yanına sokulur, yakın kolunu ev sahibinin omzuna atar, ev sahibi de; birlikte sallanırlar
+    func guestHug(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s
+        let e = lungeEnv(at, from: 0.1, hit: 0.6, hold: 2.5, back: 3.0)
+        guestLunge(gu, reach: kHugReach, e: e, dt: dt)
+        let h = smooth01(CGFloat((at - 0.4) / 0.4)) * (1 - smooth01(CGFloat((at - 2.3) / 0.4)))
+        let sway = CGFloat(sin(at * 4.2)) * 5 * h
+        gs.hug = h; gs.hugSide = gu.face
+        gs.tilt = gu.face * 6 * h + sway
+        gs.mouth = 1.12
+        if outgoing == nil && !state.dragging {
+            state.hug = h; state.hugSide = gu.dir
+            if h > 0.05 { state.tilt = gu.dir * 6 * h + sway }
+        }
+        if h > 0.5 && now > gu.nextGlyph {
+            gu.nextGlyph = now + 0.3
+            let hostX = gu.targetX - gu.dir * winSize().width * 0.62
+            wideGlyph("♥", at: pt((gu.x + hostX) / 2, gu.ground + kFootPad + svgHeight(250)), color: [0xFF7CC0, 0xFF9EE0, 0xFF5A8A].randomElement()!,
+                      size: .random(in: 12...17), v: CGVector(dx: .random(in: -25...25), dy: .random(in: 45...70)), life: 1.3)
+        }
+        if gu.once(24, at > 0.9) && outgoing == nil {
+            soothe(0.6)
+            flash = (["Sarılmaya bayılırım 🤗", "Ne tatlısın 🥰", "Gel buraya 🤗"].randomElement()!, 0xFF9EE0, now + 2.4)
+        }
     }
 
     /// Hediye: misafir kutuyu ikisinin arasına bırakır, ev sahibi eğilip bakar, kapak fırlar, sürpriz çıkar
@@ -10026,6 +10083,7 @@ final class PetController: NSObject {
         case .fist: guestPunch(gu, at: at, dt: dt, hostHead: hostHead); return
         case .highFive: guestHighFive(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
         case .gift: guestGift(gu, at: at, dt: dt, now: now); return
+        case .hug: guestHug(gu, at: at, dt: dt, now: now); return
         case .boo: guestBoo(gu, at: at, dt: dt, now: now); return
         case .pie: guestPie(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
         case .poke: guestPoke(gu, at: at, dt: dt, now: now); return
@@ -10691,6 +10749,8 @@ let kVisitService = "_dockpet._tcp"
 let kVisitPort: UInt16 = 47474
 /// Öfke nöbetinin süresi (sn)
 let kTantrum: Double = 2.6
+/// Sarılırken merkezler arası (1x pt): gövdeler birbirine değer
+let kHugReach: CGFloat = 74
 /// Çak bir beşlikte avuçlar buluşurken merkezler arası (1x pt): iki karakterin kol boyundan
 func highFiveReach(_ a: CharKind, _ b: CharKind) -> CGFloat { (punchReach(a) + punchReach(b)) / 2 + 18 }
 /// Yumruk anında misafirle ev sahibinin merkezleri arası (1x pt): uzanan yumruk yüze değer. Kısa kollular daha yakına girer.
@@ -10705,14 +10765,14 @@ func punchReach(_ k: CharKind) -> CGFloat {
 
 enum VisitAction: String, CaseIterable {
     // her karakterde ortak; panelde bu sırayla, gruplara bölünerek
-    case wave, heart, dance, highFive, gift, boo, pie, poke, fist, slap, nah, finger
+    case wave, heart, dance, highFive, hug, gift, boo, pie, poke, fist, slap, nah, finger
     /// Eski sürümlerin gönderebildiği fantastik hareketler (kaldırıldı): gelirse yumruk olarak oynanır
     static let legacy: Set<String> = ["volcano", "headThrow", "hulk", "laser", "tornado", "clones", "teleport", "fire"]
     var gesture: PetGesture? { PetGesture(rawValue: rawValue) }
     var rude: Bool { self == .nah || self == .finger }
     var group: String {
         switch self {
-        case .wave, .heart, .dance, .highFive, .gift: return "Sevimli"
+        case .wave, .heart, .dance, .highFive, .hug, .gift: return "Sevimli"
         case .boo, .pie, .poke: return "Şaka"
         case .fist, .slap, .nah, .finger: return "Kavga"
         }
@@ -10723,7 +10783,7 @@ enum VisitAction: String, CaseIterable {
     var fallback: VisitAction {
         switch self {
         case .highFive: return .wave
-        case .gift: return .heart
+        case .gift, .hug: return .heart
         case .boo, .poke: return .dance
         case .pie, .slap: return .fist
         default: return self
@@ -10735,6 +10795,7 @@ enum VisitAction: String, CaseIterable {
         case .heart: return "Kalp at"
         case .dance: return "Dans et"
         case .highFive: return "Çak bir beşlik"
+        case .hug: return "Sarıl"
         case .gift: return "Hediye"
         case .boo: return "Böö!"
         case .pie: return "Pasta at"
@@ -10751,6 +10812,7 @@ enum VisitAction: String, CaseIterable {
         case .heart: return "heart.fill"
         case .dance: return "music.note"
         case .highFive: return "hands.clap.fill"
+        case .hug: return "figure.2.arms.open"
         case .gift: return "gift.fill"
         case .boo: return "theatermasks.fill"
         case .pie: return "birthday.cake.fill"
@@ -10766,7 +10828,7 @@ enum VisitAction: String, CaseIterable {
         switch self {
         case .wave, .highFive, .slap: return 2.4
         case .heart: return 2.6
-        case .dance, .pie: return 3.2
+        case .dance, .pie, .hug: return 3.2
         case .gift: return 3.4
         case .boo, .poke, .fist: return 2.8
         case .nah, .finger: return 2.3
