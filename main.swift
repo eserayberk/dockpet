@@ -140,6 +140,8 @@ final class PetState {
     var mark: CGFloat = 0
     var swarm: CGFloat = 0         // ziyaret: başında dönen sinekler
     var hugSide: CGFloat = 1
+    var tickle: CGFloat = 0        // ziyaret: burnun önünde sallanan tilki kuyruğu
+    var tickleSide: CGFloat = 1
     var guest: GuestDraw?          // başka Mac'ten gelen misafir zombi (tam ekran katmanında)
     var wideOrigin: CGPoint = .zero // tam ekran katmanının ekran konumu
     var gesture: PetGesture?       // sinirliyken çektiği el hareketi
@@ -3500,7 +3502,7 @@ func drawPetBody(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState, fro
     if s.frozen > 0.01 {                                             // ziyaret: "Dur!" ile buz mavisine döner
         body.addFilter(.colorMatrix(tintMatrix(0xBFE4FF, 0.9 * s.frozen)))
     } else if s.tint > 0.01 {                                        // ziyaret: yeşile çalar / pembeleşir
-        body.addFilter(.colorMatrix(tintMatrix(s.tintColor, 0.75 * min(1, s.tint * 1.4))))
+        body.addFilter(.colorMatrix(tintMatrix(s.tintColor, 0.75 * smooth01(s.tint * 3))))   // ~2,3 sn tam, sonra hızla söner
     }
     drawCharacter(&body, size: size, t: t, s: s)
     drawFaceMarks(hung, size: size, t: t, s: s)
@@ -3528,7 +3530,7 @@ let kHugDeg: CGFloat = 100
 /// Ev sahibinin yüzüne yapışan pasta kreması ve yanaktaki tokat izi: karakterin yüz çapalarından (charFX: gözler, ağız),
 /// gövdeyle birlikte ezilip eğilir. Her karakterde ortak.
 func drawFaceMarks(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState) {
-    guard s.pie > 0.01 || s.slapMark > 0.01 || s.mark > 0.01 || s.swarm > 0.01 else { return }
+    guard s.pie > 0.01 || s.slapMark > 0.01 || s.mark > 0.01 || s.swarm > 0.01 || s.tickle > 0.01 else { return }
     let cf = charFX(s.charOverride ?? gChar)
     var g = g
     g.translateBy(x: size.width / 2, y: size.height - kFootPad)
@@ -3577,6 +3579,15 @@ func drawFaceMarks(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState) {
         pg.fill(ellipse(c.x + rx * 0.31, c.y - ry * 0.6, span * 0.04, span * 0.035), with: .color(.white.opacity(0.8)))
     }
     if s.mark > 0.01 { drawHostMark(g, t: t, s: s, cf: cf) }
+    if s.tickle > 0.01 {                                                   // gıdıklayan tilki kuyruğu: beyaz ucu burna doğru sallanır
+        var tg = g
+        tg.opacity = Double(min(1, s.tickle * 3))
+        tg.translateBy(x: 455 + s.tickleSide * span * 0.42, y: (e0.y + m.y) / 2 + span * 0.05)
+        tg.rotate(by: .degrees(Double(sin(t * 11)) * 28 + (s.tickleSide > 0 ? 0 : 180)))
+        let l = span * 0.55
+        tg.fill(ellipse(l * 0.1, 0, l * 0.55, l * 0.22), with: .color(hex(0xFF8A2E)))
+        tg.fill(ellipse(-l * 0.38, 0, l * 0.24, l * 0.17), with: .color(hex(0xFFF6EA)))
+    }
     if s.swarm > 0.01 {                                                    // başında dönen sinekler
         var fg = g
         fg.opacity = Double(min(1, s.swarm * 3))
@@ -8260,6 +8271,7 @@ final class PetController: NSObject {
         state.frozen = max(0, state.frozen - dt / 0.6)
         state.mark = max(0, state.mark - dt / 3.2)
         state.swarm = max(0, state.swarm - dt / 5)
+        state.tickle = max(0, state.tickle - dt * 3)
         if state.dizzy > 0.3 {
             state.look = CGPoint(x: cos(now * 9) * 0.9, y: sin(now * 9) * 0.7)          // gözler fırıl fırıl
         } else if let l = actLook ?? (now < reactUntil ? reactLook : nil) {
@@ -9728,7 +9740,7 @@ final class PetController: NSObject {
     }
 
     func fallAsleep(away: Bool) {
-        guard !sleeping else { return }
+        guard !sleeping, guest == nil else { return }                     // misafir karşısındayken uyumaz
         let now = CACurrentMediaTime()
         if walkingNow { saveX() }
         sleeping = true
@@ -10777,11 +10789,11 @@ final class PetController: NSObject {
         gu.sqV += 1.6
         wideGlyph("Hamm!", at: hostHead, color: 0x9BE04A, size: 16 * max(0.6, gSize), v: CGVector(dx: 0, dy: 50), life: 1)
         guard outgoing == nil, !state.dragging else { return }
-        state.tint = 1; state.tintColor = 0x7FD13B
+        if gChar != .zombie { state.tint = 1; state.tintColor = 0x7FD13B }      // zombi zaten yeşil
         state.markKind = .bite; state.mark = 1
         sqV -= 1.5; headV -= 160; state.tilt = -gu.dir * 12
         addAnger(0.1, reason: .poke)
-        flash = ("Iyy! Zombileşiyorum! 🧟", 0x9BE04A, now + 2.4)
+        flash = gChar == .zombie ? ("Ben zaten zombiyim! 😅", 0x9BE04A, now + 2.4) : ("Iyy! Zombileşiyorum! 🧟", 0x9BE04A, now + 2.4)
     }
 
     /// Zombi · Sinek bırak: sineklerini ev sahibine üfler; sinekler başında döner, kollarını sallayıp kovalar
@@ -10988,12 +11000,14 @@ final class PetController: NSObject {
     func guestTickle(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
         let face = hostFace(hostHead)
         guestLunge(gu, reach: 110, e: lungeEnv(at, from: 0.1, hit: 0.5, hold: 2.0, back: 2.5), dt: dt)
-        if at > 0.4 && at < 1.9 {
+        // ev sahibi buradaysa kuyruk onun katmanında (yüzün önünde) çizilir; misafir katmanı onun arkasında kalırdı
+        if at > 0.4 && at < 1.9 && outgoing != nil {
             gu.prop = VisitProp(kind: .tail, p: pt(face.x + gu.dir * 26 * gSize, face.y - 6 * gSize), rot: CGFloat(sin(at * 11)) * 28 + (gu.dir > 0 ? 180 : 0))
         } else {
             gu.prop = nil
         }
         guard outgoing == nil, !state.dragging else { return }
+        if at > 0.4 && at < 1.9 { state.tickle = 1; state.tickleSide = gu.dir }
         if at > 0.4 && at < 1.9 { state.squint = 0.5 + 0.3 * CGFloat(sin(at * 9)) }
         if gu.once(52, at > 0.9) {
             wideGlyph("hihi", at: world(455 - gu.dir * 150, 220), color: 0xFFB3DA, size: 13 * max(0.6, gSize), v: CGVector(dx: -gu.dir * 30, dy: 40), life: 1)
@@ -11423,7 +11437,7 @@ final class PetController: NSObject {
             // boşta, meşgul değilken ara ara bir tuhaflık
             let free = moodOn && !sleeping && !state.dragging && !state.airborne && !menuIsOpen && !settingsIsOpen && !clipIsOpen
                 && !dropIsOpen && !chatIsOpen && activeReminder == nil && claudeWaiting.isEmpty && dropModel.busy == nil
-                && !chatModel.busy && state.yawn < 0.01 && !state.dropHover && anger < 0.25 && rageStart == nil && outgoing == nil
+                && !chatModel.busy && state.yawn < 0.01 && !state.dropHover && anger < 0.25 && rageStart == nil && outgoing == nil && guest == nil
             if !free { nextAct = max(nextAct, now + 12) }
             if free && now > nextAct {
                 nextAct = now + .random(in: 50...110)
