@@ -2539,7 +2539,7 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
     for (side, off) in [(-1.0, lf), (1.0, rf)] as [(CGFloat, CGFloat)] {
         var lg = g
         lg.translateBy(x: 0, y: off)
-        let cx = 455 + side * 84                                              // taban ≥ 250 birim
+        let cx = 455 + side * 93                                              // taban 250 birim
         let leg = Path(roundedRect: CGRect(x: cx - 32, y: 716, width: 64, height: 76), cornerRadius: 27)
         lg.fill(leg, with: grad(leg, [(0, FK.sockHi), (1, FK.sock)]))
         lg.fill(ellipse(cx - side * 10, 774, 12, 6), with: .color(.white.opacity(0.35)))
