@@ -10448,12 +10448,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var controller: PetController?
     var updateTimer: Timer?
     func applicationDidFinishLaunching(_ notification: Notification) {
+        closeOtherCopies()
         controller = PetController()
         if CommandLine.arguments.contains("--open-settings") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.controller?.openSettings() }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.checkUpdate() }
         updateTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.checkUpdate() }
+    }
+
+    /// Aynı uygulamanın başka bir kopyası açıksa (ör. açılışta başlayan eski sürüm) kapatır: ekranda iki pet olmaz,
+    /// ziyaret portunu eski kod tutmaz (eski kopya gelen Aira'yı zombi çiziyordu). En yeni açılan kalır.
+    func closeOtherCopies() {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: id).filter { $0 != .current }
+        guard !others.isEmpty else { return }
+        NSLog("DockPet: \(others.count) eski kopya kapatılıyor")
+        others.forEach { $0.terminate() }
+        let deadline = Date().addingTimeInterval(2)                    // port boşalsın diye kapanmalarını bekle
+        while others.contains(where: { !$0.isTerminated }) && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        others.filter { !$0.isTerminated }.forEach { $0.forceTerminate() }
     }
 
     /// Yeni release varsa kurup yeniden başlar; zombi ziyaretteyse bir sonraki denetimi bekler.
