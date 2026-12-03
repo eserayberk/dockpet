@@ -122,6 +122,7 @@ final class PetState {
     var hang: CGFloat = 0          // gövdenin tutulan nokta etrafında dönüşü (derece, saat yönü +)
     var hangLimb: CGFloat = 0      // kolların izlediği, geriden gelen açı (sallanınca savrulur)
     var slide: CGFloat = 0         // karakter pencerenin ortasından bu kadar sağda çizilir (ekranlar arası kenarda pencere sıkışınca)
+    var bodyInFx = false           // tutulmuşken gövde tam ekran katmanında çizilir: sallanırken pencere kenarı kesmesin
     var dizzy: CGFloat = 0         // başı dönüyor: yıldızlar
     var anger: CGFloat = 0         // 0 sakin … 0.25 gıcık … 0.55 sinirli … 1 patlama
     var stomping = false           // sinirli: ayağını yere vurur
@@ -2561,6 +2562,14 @@ func drawScreenFx(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetSta
     }
     drawMoveVisuals(&g, size: size, t: t, s: s, o: o)
     if let gd = s.guest { drawGuest(&g, size: size, t: t, gd: gd, o: o) }
+    if s.bodyInFx {
+        // sürüklenen karakter: pet penceresinin yerinde ama kenarsız (pencere gövdesiz çizer, parçacıklar onun üstünde kalır)
+        let w = winSize()
+        var pg = g
+        pg.translateBy(x: s.origin.x - o.x + s.slide, y: size.height - (s.origin.y - o.y) - w.height)
+        drawPetBody(pg, size: w, t: t, s: s, front: false)
+        drawPetBody(pg, size: w, t: t, s: s, front: true)
+    }
     // pencereden taşan parçacıkların yalnız dışarıdaki kısmı: içini pet penceresi çiziyor (önde/arkada sırası korunur)
     var sg = g
     let pw = winSize()
@@ -2702,24 +2711,32 @@ struct PetView: View {
     }
 }
 
-func renderScene(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
-    var g = g                                                 // parçacıklar dışında her şey (pencere sıkışınca) kayar
-    let world = g
-    g.translateBy(x: s.slide, y: 0)
-    var hung = g                                              // ragdoll: gövde (ve sinekleri) tutulan noktadan sarkar
+/// Gövde ve sinekleri (arka katman: arka sinekler + gövde, ön katman: ön sinekler); tutulmuşsa tutulan noktadan sarkar.
+/// Pet penceresinde, sürüklenirken de tam ekran katmanında çizilir.
+func drawPetBody(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState, front: Bool) {
+    var hung = g
     if let gp = s.grab {
         hung.translateBy(x: s.grabAt.x, y: s.grabAt.y)
         hung.rotate(by: .degrees(Double(s.hang)))
         hung.translateBy(x: -gp.x, y: -gp.y)
     }
-    var back = world, flyBack = hung
-    drawParticles(&back, size: size, s: s, front: false)      // parçacıklar dünyada kalır
-    drawFlies(&flyBack, size: size, t: t, s: s, front: false)
+    var fl = hung
+    if front { drawFlies(&fl, size: size, t: t, s: s, front: true); return }
+    drawFlies(&fl, size: size, t: t, s: s, front: false)
     var body = hung
     drawCharacter(&body, size: size, t: t, s: s)
-    var fr = world, flyFront = hung
+}
+
+func renderScene(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
+    var g = g                                                 // parçacıklar dışında her şey (pencere sıkışınca) kayar
+    let world = g
+    g.translateBy(x: s.slide, y: 0)
+    var back = world
+    drawParticles(&back, size: size, s: s, front: false)      // parçacıklar dünyada kalır
+    if !s.bodyInFx { drawPetBody(g, size: size, t: t, s: s, front: false) }
+    var fr = world
     drawParticles(&fr, size: size, s: s, front: true)
-    drawFlies(&flyFront, size: size, t: t, s: s, front: true)
+    if !s.bodyInFx { drawPetBody(g, size: size, t: t, s: s, front: true) }
     if s.dizzy > 0.01 {
         // başının üstünde dönen yıldızlar
         let c = pt(size.width / 2, size.height - kFootPad - svgHeight(gChar == .blob ? 175 : 110) * max(0.5, 1 - 0.1 * s.dizzy))
@@ -6660,7 +6677,12 @@ final class PetController: NSObject {
         if state.dragging {
             dragVX *= pow(0.02, dt)
             state.tilt += (0 - state.tilt) * min(1, dt * 12)       // eğilme yerine tutulan noktadan sallanır
-            if let gp = state.grab { swingRagdoll(gp, mouse: NSEvent.mouseLocation, dt: dt, size: f.size) }
+            if let gp = state.grab {
+                swingRagdoll(gp, mouse: NSEvent.mouseLocation, dt: dt, size: f.size)
+                let ready = fxShown                                  // katman önceki karede açıktı: gövde boşluksuz geçer
+                showFxLayer()
+                state.bodyInFx = ready
+            }
             state.airborne = true
             brainTiltV += (-dragVX * 0.02 - state.brainTilt) * 40 * dt
         } else {
@@ -7038,7 +7060,7 @@ final class PetController: NSObject {
         let spilling = state.particles.contains { !$0.wide && !fitsPetWindow($0, state) }
         if spilling { showFxLayer() }
         if fxShown {
-            if state.fx.isEmpty && state.guest == nil && !spilling && !state.particles.contains(where: \.wide) {
+            if state.fx.isEmpty && state.guest == nil && !spilling && !state.particles.contains(where: \.wide) && !state.bodyInFx {
                 if let i = fxIdleSince { if now - i > 0.5 { hideFxLayer() } } else { fxIdleSince = now }
             } else {
                 fxIdleSince = nil
@@ -7198,6 +7220,7 @@ final class PetController: NSObject {
         dragSamples.append((now, m))
         if dragSamples.count > 10 { dragSamples.removeFirst(dragSamples.count - 10) }
         placePanel(NSPoint(x: m.x - grab.x, y: m.y - grab.y))
+        state.origin = panel.frame.origin                            // tam ekran katmanındaki gövde fareyi aynı karede izlesin
     }
 
     func endDrag() {
@@ -7256,6 +7279,7 @@ final class PetController: NSObject {
             placePanel(NSPoint(x: fr.minX + dx, y: fr.minY - dy))
             state.spin = state.hang
             state.grab = nil
+            state.bodyInFx = false
             state.hang = 0; state.hangLimb = 0
         }
         var f = petFrame
