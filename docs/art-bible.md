@@ -198,7 +198,7 @@ Eski sürümler yeni hareketleri bilmez. Bu yüzden mesaja, eski sürümün bild
 
 Her karakter, ortak hareketlerin yanında kendine özel davranışlar taşır:
 
-- **Boşta tuhaflıklar** (`PetAct`, `PetAct.forChar`): karakter arada bir kendi kendine birini yapar. Üç tane olmalı; her biri 2,5–8 sn sürer ve ilerlemesi 0'dan 1'e giden bir hikâyedir (`updateAct` içinde anahtar anlar). Örnek: zombinin kulağı düşer ve geri takar.
+- **Boşta tuhaflıklar** (`PetAct`, `PetAct.forChar`): karakter arada bir kendi kendine birini yapar. Üç tane olmalı; her biri 2,5–8 sn sürer ve ilerlemesi 0'dan 1'e giden bir hikâyedir (`updateAct` içinde anahtar anlar). Örnek: zombinin kulağı düşer ve geri takar. Her tuhaflık Ayarlar › Kısayollar'da kendiliğinden çıkar (⌃⌥1, ⌃⌥2…); oradaki Türkçe adını `PetAct.title`'a yaz.
 - **Karaktere özel ziyaret hareketleri** (zorunlu, **iki tane**): ziyaret panelinin "Özel" grubunda yalnız bu karakter seçiliyken görünür. Misafir bu karakterdir, ev sahibi ise herhangi bir karakter olabilir.
 
 Özel ziyaret hareketi kuralları:
@@ -230,7 +230,7 @@ Hepsi `main.swift` içinde. `switch`'ler eksik kalırsa derleme hata verir; diğ
 | `HandPal` | `static let x` |
 | `brainHit` | Tıklanan objenin SVG kutusu (pano geçmişini açar) |
 | `punchReach` | Kol boyu (varsayılan 100 uygunsa dokunma) |
-| `PetAct` | Üç tuhaflık: `case`'ler, `duration`, `forChar`, `updateAct`'teki anahtar anlar |
+| `PetAct` | Üç tuhaflık: `case`'ler, `duration`, `title` (Kısayollar'daki adı), `forChar`, `updateAct`'teki anahtar anlar |
 | Sohbet kişiliği (`ClaudeCLI`) | "Sen X'sin: macOS Dock'unun üstünde yaşayan, \<görünüş>, \<huy> bir \<tür> masaüstü asistanı." |
 | Baş dönmesi yıldızları (`renderScene`) | Yükseklik kafa tepesinin ~10–20 birim altında değilse listeye ekle |
 | `renderPreviews` | Poz önizlemeleri (`x_idle`, `x_walk`…), asılı duruşlar (`hanging`), açık/koyu sayfa listesi |

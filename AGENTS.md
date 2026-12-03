@@ -21,3 +21,10 @@ Kapsam: `CharKind`'a karakter ekleyen ya da bir karakterin çizimini, hareketler
 4. Art bible 12. bölümdeki **Son kontrol** listesini PR açıklamasına aynen kopyala. Her maddeyi işaretle ve yanına kanıtını yaz: `main.swift:satır` ya da bakılan önizleme dosyasının adı. Kanıtı olmayan işaret geçersizdir.
 5. Aynı bölümdeki **Yasak** listesini tek tek kontrol et ve PR açıklamasına "Yasaklar: kontrol edildi, hiçbiri yok" yaz.
 6. Bir madde bile sağlanmıyorsa PR açılmaz. "Sonra düzeltilir", "denenmedi ama çalışmalı" gibi notlarla PR açmak yasaktır.
+
+## 3. Kendiliğinden oynayan hareketler kısayoldan da tetiklenir
+
+Karakterin kendi kendine yaptığı her hareket Ayarlar › Kısayollar'dan elle de tetiklenebilmeli.
+
+- Boşta tuhaflıklar (`PetAct.forChar`) listeye kendiliğinden girer. O karakter seçiliyken sırasıyla ⌃⌥1, ⌃⌥2… tuşlarına bağlanır. Senin işin `PetAct.title`'a Türkçe adını yazmak; yazmazsan derleme durur.
+- Başka bir yoldan kendi kendine oynayan yeni bir hareket eklersen onu da `HotkeyAction`'a bağla. Bağlanmamışsa PR açılmaz.

@@ -130,7 +130,7 @@ grep -n '\.eduardo\b\|eduardo_\|Eduardo' main.swift
 | `charFX()` / `HandPal` | `charfx.swift` / `handpal.swift` |
 | `brainHit` | an `if gChar == .<case>` block like Eduardo's, with `meta.json` `brainHit` |
 | `punchReach` | only if `meta.json` says something other than 100 |
-| `PetAct`: cases, `duration`, `forChar`, `updateAct` key moments | `meta.json` `quirks` (write `updateAct` like Eduardo's: `actLook`, `squint`, `headV`/`brainV` kicks, `flash`) |
+| `PetAct`: cases, `duration`, `title` (Turkish name shown in Settings › Kısayollar, where each quirk gets ⌃⌥1, ⌃⌥2…), `forChar`, `updateAct` key moments | `meta.json` `quirks` (write `updateAct` like Eduardo's: `actLook`, `squint`, `headV`/`brainV` kicks, `flash`) |
 | `ClaudeCLI.chatSystem` persona | `meta.json` `persona` |
 | Two special `VisitAction`s (owner, title, icon, actDuration, fallback, `guestX` + its `runGuestAct` line, host mark) | `meta.json` `visits`, art bible §9 |
 | Dizzy stars in `renderScene` | only if the stars sit wrong for this head (§10) |

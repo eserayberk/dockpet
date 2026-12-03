@@ -384,6 +384,43 @@ enum PetAct: String, CaseIterable {
         case .bidik: return [.layEgg, .flapPanic, .groundPeck, .pushUps]
         }
     }
+    /// Tuhaflığın sahibi; yalnız ziyarette oynayanlarda nil
+    var owner: CharKind? { CharKind.allCases.first { PetAct.forChar($0).contains(self) } }
+    /// Ayarlar › Kısayollar'daki adı (her tuhaflık oradan elle de tetiklenir)
+    var title: String {
+        switch self {
+        case .earDrop: return "Kulak düşürme"
+        case .sneeze: return "Hapşırık"
+        case .flyCatch: return "Sinek yakalama"
+        case .split: return "İkiye bölünme"
+        case .bubbleSneeze: return "Köpük hapşırığı"
+        case .butterfly: return "Kelebek"
+        case .tailChase: return "Kuyruk kovalama"
+        case .pounce: return "Fare avı"
+        case .howl: return "Uluma"
+        case .twirl: return "Dönüp poz verme"
+        case .bubbleGum: return "Balonlu sakız"
+        case .heartCatch: return "Kalp yakalama"
+        case .sirenTest: return "Siren testi"
+        case .scan: return "Bölge taraması"
+        case .salute: return "Selam durma"
+        case .groom: return "Yalanma"
+        case .purr: return "Mırlama"
+        case .catStretch: return "Gerinme"
+        case .hornPolish: return "Boynuz parlatma"
+        case .snuffle: return "Burun çekme"
+        case .tailTuck: return "Kuyruğunu toplama"
+        case .hatTip: return "Şapka selamı"
+        case .quickDraw: return "Silah çekme"
+        case .yeehaw: return "Yiiihaa"
+        case .layEgg: return "Yumurtlama"
+        case .flapPanic: return "Panikle çırpınma"
+        case .groundPeck: return "Yerden gagalama"
+        case .pushUps: return "Şınav"
+        case .eggGun: return "Yumurta tabancası"
+        case .flyKick: return "Uçan tekme"
+        }
+    }
 }
 
 /// Aira'nın yakalayacağı kalbin yolu (SVG): sağdan dalgalanarak gelir, başının üstünde durur
@@ -5316,7 +5353,7 @@ struct SettingsView: View {
     var hotkeyList: some View {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(HotkeyAction.groups, id: \.self) { g in
-                        Text(g.uppercased(with: Locale(identifier: "tr_TR")))
+                        Text((g == "Numaralar" ? m.character.genitive + " numaraları" : g).uppercased(with: Locale(identifier: "tr_TR")))
                             .font(.system(size: 9.5, weight: .heavy, design: .rounded))
                             .foregroundStyle(.white.opacity(0.4))
                             .padding(.top, g == HotkeyAction.groups[0] ? 0 : 6)
@@ -8925,7 +8962,7 @@ func renderPreviews(to dir: String) {
     m.remMin = [.water: 60, .stand: 45, .eyes: 20]
     m.walk = true; m.effects = true; m.autostart = false; m.shown = true; m.tailX = 30
     m.waterToday = 3
-    m.hotkeys = HotkeyAction.allCases.map { HotkeyRowData(action: $0, label: $0.defaultCombo.label, on: $0 != .fist, failed: $0 == .finger) }
+    m.hotkeys = HotkeyAction.allCases.filter(\.active).map { HotkeyRowData(action: $0, label: $0.defaultCombo?.label, on: $0 != .fist, failed: $0 == .finger) }
     m.recording = .rage
     m.previewNoScroll = true
     m.hotkeyNote = ("“Öfke nöbeti” için tuşlara bas · Esc vazgeç · ⌫ sil", false)
@@ -10411,7 +10448,7 @@ final class PetController: NSObject {
         if settings.rude != rudeOn { settings.rude = rudeOn }
         if settings.visitors != visitorsOn { settings.visitors = visitorsOn }
         let hc = HotkeyCenter.shared
-        let rows = HotkeyAction.allCases.map { HotkeyRowData(action: $0, label: hc.combos[$0]?.label, on: !hc.off.contains($0),
+        let rows = HotkeyAction.allCases.filter(\.active).map { HotkeyRowData(action: $0, label: hc.combos[$0]?.label, on: !hc.off.contains($0),
                                                              failed: hc.failed.contains($0)) }
         if settings.hotkeys != rows { settings.hotkeys = rows }
         if settings.character != gChar { settings.character = gChar }
@@ -11240,6 +11277,8 @@ final class PetController: NSObject {
         brainV -= 300
         burst(.spark, at: world(455, 420), count: 14, speed: 60...170, life: 0.5...0.9, size: 3...5.5,
               colors: k.burst)
+        HotkeyCenter.shared.registerAll()                               // numaraların kısayolları karaktere göre
+        noteHotkeyFailures()
         syncSettings()
     }
 
@@ -13032,6 +13071,13 @@ final class PetController: NSObject {
             anger = 0; angerLevel = 0
             flash = (["Tamam, sakinim 😌", "Peki peki… 😌"].randomElement()!, 0x9BE04A, now + 2.2)
             sqV += 1; headV += 80
+        case .quirk(let q):
+            guard q.owner == gChar else { return }
+            if rageStart != nil { finishRage(now) }
+            endGesture()
+            endAct()
+            startAct(q)
+            nextAct = now + .random(in: 50...110)                        // biter bitmez kendiliğinden bir tane daha başlamasın
         }
     }
 
@@ -15409,8 +15455,33 @@ func keyLabel(_ code: UInt32) -> String {
     return "#\(code)"
 }
 
-enum HotkeyAction: String, CaseIterable {
+/// Kısayol eylemleri. Karakterin bütün boşta tuhaflıkları (`PetAct.forChar`) buraya kendiliğinden girer:
+/// yeni tuhaflık ekleyince ayrıca kısayol yazmak gerekmez, `PetAct.title` yeter.
+enum HotkeyAction: Hashable, CaseIterable {
     case rage, nah, finger, fist, angerUp, calm
+    case quirk(PetAct)
+    static let allCases: [HotkeyAction] = [.rage, .nah, .finger, .fist, .angerUp, .calm]
+        + CharKind.allCases.flatMap { PetAct.forChar($0).map(HotkeyAction.quirk) }
+    /// Kayıt anahtarı (UserDefaults, `DockPet --hotkey <ad>`)
+    var rawValue: String {
+        switch self {
+        case .rage: return "rage"
+        case .nah: return "nah"
+        case .finger: return "finger"
+        case .fist: return "fist"
+        case .angerUp: return "angerUp"
+        case .calm: return "calm"
+        case .quirk(let q): return q.rawValue
+        }
+    }
+    init?(rawValue: String) {
+        guard let a = Self.allCases.first(where: { $0.rawValue == rawValue }) else { return nil }
+        self = a
+    }
+    /// Tuhaflığın karakteri; ortak eylemlerde nil
+    var owner: CharKind? { if case .quirk(let q) = self { return q.owner }; return nil }
+    /// Şu an kayıtlı olabilir mi: tuhaflıklar yalnız kendi karakteri seçiliyken (karakterler aynı tuşları paylaşır)
+    var active: Bool { owner.map { $0 == gChar } ?? true }
     var title: String {
         switch self {
         case .rage: return "Öfke nöbeti"
@@ -15419,6 +15490,7 @@ enum HotkeyAction: String, CaseIterable {
         case .fist: return "Yumruk sallama"
         case .angerUp: return "Sinirlendir"
         case .calm: return "Sakinleştir"
+        case .quirk(let q): return q.title
         }
     }
     var icon: String {
@@ -15429,16 +15501,19 @@ enum HotkeyAction: String, CaseIterable {
         case .fist: return "hand.raised.fill"
         case .angerUp: return "thermometer.high"
         case .calm: return "heart.fill"
+        case .quirk: return "sparkles"
         }
     }
     var group: String {
         switch self {
         case .nah, .finger, .fist: return "El hareketleri"
+        case .quirk: return "Numaralar"
         default: return "Öfke"
         }
     }
-    static let groups = ["El hareketleri", "Öfke"]
-    var defaultCombo: KeyCombo {
+    static let groups = ["El hareketleri", "Öfke", "Numaralar"]
+    /// Tuhaflıklar karakterdeki sırasıyla ⌃⌥1, ⌃⌥2 …
+    var defaultCombo: KeyCombo? {
         let k: Int
         switch self {
         case .rage: k = kVK_ANSI_R
@@ -15447,6 +15522,10 @@ enum HotkeyAction: String, CaseIterable {
         case .fist: k = kVK_ANSI_Y
         case .angerUp: k = kVK_ANSI_A
         case .calm: k = kVK_ANSI_S
+        case .quirk(let q):
+            let digits = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
+            guard let o = q.owner, let i = PetAct.forChar(o).firstIndex(of: q), i < digits.count else { return nil }
+            k = digits[i]
         }
         return KeyCombo(key: UInt32(k), mods: UInt32(controlKey | optionKey))
     }
@@ -15512,7 +15591,7 @@ final class HotkeyCenter {
         refs = [:]
         failed = []
         guard !suspended else { return }
-        for (i, a) in HotkeyAction.allCases.enumerated() where !off.contains(a) {
+        for (i, a) in HotkeyAction.allCases.enumerated() where a.active && !off.contains(a) {
             guard let c = combos[a] else { continue }
             var ref: EventHotKeyRef?
             let st = RegisterEventHotKey(c.key, c.mods, EventHotKeyID(signature: HotkeyCenter.signature, id: UInt32(i)),
@@ -15531,7 +15610,7 @@ final class HotkeyCenter {
     /// Yeni tuş atar; başka eylemde ya da başka uygulamada kullanılıyorsa değiştirmez, nedenini döner
     func set(_ a: HotkeyAction, _ c: KeyCombo?) -> String? {
         if let c {
-            if let other = HotkeyAction.allCases.first(where: { $0 != a && combos[$0] == c }) {
+            if let other = HotkeyAction.allCases.first(where: { $0 != a && combos[$0] == c && ($0.owner == nil || a.owner == nil || $0.owner == a.owner) }) {
                 return "\(c.label) zaten “\(other.title)” için kullanılıyor"
             }
             var ref: EventHotKeyRef?
@@ -15554,7 +15633,7 @@ final class HotkeyCenter {
     }
 
     func resetDefaults() {
-        combos = Dictionary(uniqueKeysWithValues: HotkeyAction.allCases.map { ($0, $0.defaultCombo) })
+        combos = Dictionary(uniqueKeysWithValues: HotkeyAction.allCases.compactMap { a in a.defaultCombo.map { (a, $0) } })
         off = []
         save()
         registerAll()
