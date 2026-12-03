@@ -3301,8 +3301,20 @@ func sparkle(_ c: CGPoint, _ r: CGFloat, rot: CGFloat) -> Path {
 
 /// Parçacık pet penceresine tamamen sığıyor mu (sığmayanın dışarıdaki kısmını tam ekran katmanı çizer)
 func fitsPetWindow(_ q: Particle, _ s: PetState) -> Bool {
-    let e = q.size * 3 + 6                       // en geniş çizim: zerre ışıltısı (3 × boyut) + sallanma
+    let e = particleExtent(q)
     return CGRect(origin: s.origin, size: winSize()).insetBy(dx: e, dy: e).contains(q.p)
+}
+
+/// Parçacığın merkezden en uzak çizildiği yer (drawParticles'taki çizimle aynı)
+func particleExtent(_ q: Particle) -> CGFloat {
+    switch q.kind {
+    case .mote: return q.size * 3 + 6                                  // ışıltı halkası
+    case .bubble: return q.size * 1.2 + 2
+    case .dust: return q.size * 1.8 + 2
+    case .drool, .sweat: return q.size * 2.4 + 2                       // hızla uzar
+    case .spark: return q.size * 2.5 + 2
+    case .zzz: return q.size * 1.6 * max(1, CGFloat(q.glyph.count) * 0.6) + 4     // yazı genişliği
+    }
 }
 
 /// spill: tam ekran katmanında, pet penceresinden taşan (geniş olmayan) parçacıklar
@@ -3461,10 +3473,14 @@ final class FxPanel: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
+/// Tam ekran katmanının saati: gizliyken durur (her açılışta katmanı baştan kurmak ~90 ms donduruyordu)
+final class FxClock: ObservableObject { @Published var running = false }
+
 struct FxView: View {
     let state: PetState
+    @ObservedObject var clock: FxClock
     var body: some View {
-        TimelineView(.animation) { tl in
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !clock.running)) { tl in      // parçacıklar için 60 fps yeter
             Canvas { g, size in
                 drawScreenFx(&g, size: size, t: tl.date.timeIntervalSinceReferenceDate, s: state)
             }
@@ -7543,6 +7559,7 @@ final class PetController: NSObject {
     let state = PetState()
     let panel: NSPanel
     var timer: Timer?
+    var displayLink: CADisplayLink?
     var last = CACurrentMediaTime()
 
     // fizik
@@ -7760,6 +7777,8 @@ final class PetController: NSObject {
     // patlama hareketleri
     // tam ekran efekt katmanı
     var fxPanel: FxPanel?
+    let fxClock = FxClock()
+    var fxHost: NSView?
     var statusItem: NSStatusItem?
     var hideItem: NSMenuItem?
     var petHidden = false                     // menü çubuğundan / ayarlardan gizlendi
@@ -7980,7 +7999,12 @@ final class PetController: NSObject {
         dropModel.onReveal = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
         dropModel.onClose = { [weak self] in self?.closeDrop() }
 
-        let t = Timer(timeInterval: 1.0 / 60.0, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
+        // kare ekran tazelemesine bağlı: hareket her karede bir adım ilerler (60 Hz zamanlayıcı 120 Hz ekranda düzensiz adım atıyordu)
+        let link = container.displayLink(target: self, selector: #selector(tick))
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+        // pencere ekranda değilken (gizli) ekran saati durur: hatırlatıcılar vb. yavaş tempoda sürsün
+        let t = Timer(timeInterval: 0.1, target: self, selector: #selector(idleTick), userInfo: nil, repeats: true)
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -8072,13 +8096,20 @@ final class PetController: NSObject {
 
     /// Karakterin ışıltısız gövde maskesi (pencere pikselleri; y aşağı). İmleç pencerenin üstündeyken en fazla 8 kez/sn çizilir.
     var hitMask: (alpha: [UInt8], w: Int, h: Int, at: CFTimeInterval)?
+    var lastMaskMouse = NSPoint.zero
 
     /// İmleç karakterin kendisinin (gövde, kafa, kollar, kuyruk) üstünde mi? Işıltı ve boşluk sayılmaz; 3 pt pay var.
     @MainActor func petPixelHit(_ m: NSPoint) -> Bool {
         let fr = panel.frame
         guard fr.contains(m) else { return false }
+        if state.airborne || thrown { return true }                     // uçarken yakalanabilsin; maske çizmekle uğraşma
         let now = CACurrentMediaTime()
-        if hitMask.map({ now - $0.at > 0.12 }) ?? true { hitMask = renderHitMask(size: fr.size, now: now) }
+        // imleç kıpırdamadıysa eski maske yeter (pet yürürken maske pencereyle birlikte gider); kıpırdadıysa en fazla 8 kez/sn
+        let moved = hypot(m.x - lastMaskMouse.x, m.y - lastMaskMouse.y) > 1
+        if hitMask.map({ now - $0.at > (moved ? 0.12 : 0.6) }) ?? true {
+            hitMask = renderHitMask(size: fr.size, now: now)
+            lastMaskMouse = m
+        }
         guard let hm = hitMask else { return true }                      // çizilemezse eskisi gibi tüm pencere
         let x = Int(m.x - fr.minX), y = Int(fr.maxY - m.y)
         for dy in [-3, 0, 3] {
@@ -8109,6 +8140,9 @@ final class PetController: NSObject {
         guard let base = ctx.data else { return nil }
         return (Array(UnsafeBufferPointer(start: base.assumingMemoryBound(to: UInt8.self), count: w * h)), w, h, now)
     }
+
+    /// Ekran saati çalışmıyorsa (pencere gizli) kareyi bu sürer
+    @objc func idleTick() { if CACurrentMediaTime() - last > 0.09 { tick() } }
 
     @objc func tick() {
         let now = CACurrentMediaTime()
@@ -8481,18 +8515,22 @@ final class PetController: NSObject {
         state.wideOrigin = scr.frame.origin
         guard !fxShown else { return }
         fxShown = true
-        let host = NSHostingView(rootView: FxView(state: state))       // gizliyken çizim döngüsü hiç çalışmasın
-        host.frame = NSRect(origin: .zero, size: scr.frame.size)
-        host.autoresizingMask = [.width, .height]
-        p.contentView = host
+        if fxHost == nil {                                              // bir kez kurulur; gizliyken saati durur
+            let host = NSHostingView(rootView: FxView(state: state, clock: fxClock))
+            host.frame = NSRect(origin: .zero, size: scr.frame.size)
+            host.autoresizingMask = [.width, .height]
+            p.contentView = host
+            fxHost = host
+        }
+        fxClock.running = true
         p.order(.below, relativeTo: panel.windowNumber)                // zombinin arkasında, her şeyin önünde
     }
 
     func hideFxLayer() {
         guard fxShown, let p = fxPanel else { return }
         fxShown = false
+        fxClock.running = false
         p.orderOut(nil)
-        p.contentView = nil
     }
 
     func burst(_ kind: Particle.Kind, at c: CGPoint, count: Int, speed: ClosedRange<CGFloat>, life: ClosedRange<CGFloat>,
