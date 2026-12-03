@@ -129,6 +129,11 @@ final class PetState {
     var rage: CGFloat = 0          // öfke nöbeti eğrisi 0 … 1: yumruklar havada, tepinir
     var fx: [ScreenFx] = []        // tam ekran efektleri
     var noGlow = false             // ışıltı çizilmez (küçük önizlemeler)
+    var pie: CGFloat = 0           // ziyaret: yüze yapışan pasta kreması 0 … 1
+    var slapMark: CGFloat = 0      // ziyaret: yanakta tokat izi 0 … 1
+    var slapSide: CGFloat = 1      // izin olduğu yanak (-1 sol, 1 sağ)
+    var hug: CGFloat = 0           // ziyaret: sarılma 0 … 1 (yandakine bakan kol omzuna atılır)
+    var hugSide: CGFloat = 1
     var guest: GuestDraw?          // başka Mac'ten gelen misafir zombi (tam ekran katmanında)
     var wideOrigin: CGPoint = .zero // tam ekran katmanının ekran konumu
     var gesture: PetGesture?       // sinirliyken çektiği el hareketi
@@ -207,7 +212,7 @@ enum SysWatch {
 
 // MARK: - Eller ve el hareketleri
 
-enum PetGesture: String { case nah, finger, fist, open }      // open: el sallarken açık avuç
+enum PetGesture: String { case nah, finger, fist, open, point }      // open: açık avuç · point: işaret parmağı (dürtme)
 
 /// El hareketinin zarfı: 0-0.15 kalkar, 0.85-1 iner
 func gestureEnv(_ p: CGFloat) -> CGFloat { smooth01(p / 0.15) * (1 - smooth01(seg(p, 0.85, 1))) }
@@ -272,6 +277,18 @@ func drawHand(_ g: GraphicsContext, kind: PetGesture, pal: HandPal = .zombie) {
     case .fist:
         part(palm)
         curled([-38, -19, 0, 19])
+        part(Path(roundedRect: CGRect(x: -38, y: 4, width: 58, height: 22), cornerRadius: 11))
+    case .point:
+        // işaret parmağı dimdik, diğerleri kıvrık
+        var fg = g                                                  // parmak dışa (karşıdakine) doğru eğik
+        fg.rotate(52, around: pt(-28, -26))
+        let f = Path(roundedRect: CGRect(x: -40, y: -112, width: 23, height: 92), cornerRadius: 11.5)
+        fg.fill(f, with: .linearGradient(skin, startPoint: pt(0, -115), endPoint: pt(0, 40)))
+        fg.stroke(f, with: outline, style: StrokeStyle(lineWidth: 6, lineJoin: .round))
+        fg.fill(Path(roundedRect: CGRect(x: -35, y: -106, width: 13, height: 16), cornerRadius: 6), with: .color(hex(pal.nail, 0.95)))
+        fg.stroke(line(-34, -66, -23, -66), with: .color(hex(pal.outline, 0.7)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        part(palm)
+        curled([-17, 2, 21])
         part(Path(roundedRect: CGRect(x: -38, y: 4, width: 58, height: 22), cornerRadius: 11))
     case .open:
         // açık avuç: dört parmak yelpaze gibi yukarı, başparmak yana (el sallarken uzaktan okunur)
@@ -667,7 +684,10 @@ func drawZombie(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         // el hareketi: imleç tarafındaki kol öne/yana uzanır, ileri geri iter
         let ge: CGFloat = (!panic && s.gesture != nil && side == s.gestureSide) ? gestureEnv(s.gestureP) : 0
         if ge > 0 { deg = deg * (1 - ge) + ge * (55 + 7 * gPump) }
+        let hg = hugArm(s, side: side, panic: panic)                       // sarılma: kol yandakinin omzunda
+        if hg > 0 { deg = deg * (1 - hg) + hg * kHugDeg }
         ag.rotate(deg * -side, around: shoulder)
+        if hg > 0 { ag.scale(1 + 0.35 * hg, 1 + 0.35 * hg, around: shoulder) }
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
         if s.waving && side > 0 && !panic && ge < 0.01 { ag.scale(1.45, 1.45, around: shoulder) }   // uzanıp el salla
         else if fistUp { ag.scale(1.4, 1.4, around: shoulder) }                 // yumruk kafanın yanından görünsün
@@ -678,7 +698,7 @@ func drawZombie(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         ag.fill(side < 0 ? Z.armLHi : Z.armRHi, with: .color(hex(0x9AD63F, 0.6)))
         // parmaklı el: hareket çekerken ya da yumruk sallarken
         let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp      // el sallarken açık avuç kafanın önünde
-        if let kind = ge > 0.3 ? s.gesture : (fistUp ? .fist : (waveHand ? .open : nil)) {
+        if let kind = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil)) {
             var hgc = ag
             let anchor = side < 0 ? pt(258, 700) : pt(652, 696)
             hgc.translateBy(x: anchor.x, y: anchor.y)
@@ -1251,6 +1271,8 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
             }
             if sl > 0.01 && !panic { deg = deg * (1 - sl) - 26 * sl; reach = reach * (1 - sl) + 0.15 * sl }
             if ge > 0 { deg = deg * (1 - ge) + ge * (55 + 7 * gPump); reach = reach * (1 - ge) + ge * 1.2 }   // imlece uzanır, iter
+            let hg = hugArm(s, side: side, panic: panic)                       // sarılma: kol yandakinin omzunda (yataydan biraz yukarı)
+            if hg > 0 { deg = deg * (1 - hg) + hg * (kHugDeg - 88); reach = reach * (1 - hg) + hg * 1.3 }
             let a = deg * .pi / 180                                       // sol kol sağın aynası (açı yön işaretiyle çarpılmaz)
             let dir = CGVector(dx: side * cos(a), dy: -sin(a))
             let per = CGVector(dx: -dir.dy, dy: dir.dx)
@@ -1263,7 +1285,7 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
             body = body.union(arm)
             armHL.append(q(len, side > 0 ? -16 : 16))
             let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp
-            if let kind = ge > 0.3 ? s.gesture : (fistUp ? .fist : (waveHand ? .open : nil)) {
+            if let kind = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil)) {
                 var hgc = g
                 let c = q(len + 14, 0)
                 hgc.translateBy(x: c.x, y: c.y)
@@ -1785,13 +1807,16 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         if sl > 0.01 && !panic { deg = deg * (1 - sl) + sl * (-6 + CGFloat(sin(t * 1.15 + Double(side))) * 2) }
         let ge: CGFloat = (!panic && s.gesture != nil && side == s.gestureSide) ? gestureEnv(s.gestureP) : 0
         if ge > 0 { deg = deg * (1 - ge) + ge * (92 + 7 * gPump) }          // imleç tarafındaki kol yüz hizasına uzanır, ileri geri iter
+        let hg = hugArm(s, side: side, panic: panic)                       // sarılma: kol yandakinin omzunda
+        if hg > 0 { deg = deg * (1 - hg) + hg * kHugDeg }
         ag.rotate(deg * -side, around: sh)
+        if hg > 0 { ag.scale(1 + 0.35 * hg, 1 + 0.35 * hg, around: sh) }
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
         let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp
         if waveHand { ag.scale(1.5, 1.5, around: sh) }
         else if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         let hand = pt(sh.x + side * 44, sh.y + 108)
-        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : (waveHand ? .open : nil))
+        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil))
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -2187,13 +2212,16 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         if sl > 0.01 && !panic { deg = deg * (1 - sl) + sl * (-6 + CGFloat(sin(t * 1.15 + Double(side))) * 2) }
         let ge: CGFloat = (!panic && s.gesture != nil && side == s.gestureSide) ? gestureEnv(s.gestureP) : 0
         if ge > 0 { deg = deg * (1 - ge) + ge * (92 + 7 * gPump) }
+        let hg = hugArm(s, side: side, panic: panic)                       // sarılma: kol yandakinin omzunda
+        if hg > 0 { deg = deg * (1 - hg) + hg * kHugDeg }
         ag.rotate(deg * -side, around: sh)
+        if hg > 0 { ag.scale(1 + 0.35 * hg, 1 + 0.35 * hg, around: sh) }
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
         let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp
         if waveHand { ag.scale(1.5, 1.5, around: sh) }
         else if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         let hand = pt(sh.x + side * 30, sh.y + 112)
-        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : (waveHand ? .open : nil))
+        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil))
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -2569,13 +2597,16 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
         if sl > 0.01 && !panic { deg = deg * (1 - sl) + sl * (-6 + CGFloat(sin(t * 1.15 + Double(side))) * 2) }
         let ge: CGFloat = (!panic && s.gesture != nil && side == s.gestureSide) ? gestureEnv(s.gestureP) : 0
         if ge > 0 { deg = deg * (1 - ge) + ge * (92 + 7 * gPump) }
+        let hg = hugArm(s, side: side, panic: panic)                       // sarılma: kol yandakinin omzunda
+        if hg > 0 { deg = deg * (1 - hg) + hg * kHugDeg }
         ag.rotate(deg * -side, around: sh)
+        if hg > 0 { ag.scale(1 + 0.35 * hg, 1 + 0.35 * hg, around: sh) }
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
         let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp
         if waveHand { ag.scale(1.5, 1.5, around: sh) }
         else if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         let hand = pt(sh.x + side * 34, sh.y + 90)
-        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : (waveHand ? .open : nil))
+        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil))
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -2961,11 +2992,14 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         if sl > 0.01 && !panic { deg = deg * (1 - sl) + sl * (-6 + CGFloat(sin(t * 1.15 + Double(side))) * 2) }
         let ge: CGFloat = (!panic && s.gesture != nil && side == s.gestureSide) ? gestureEnv(s.gestureP) : 0
         if ge > 0 { deg = deg * (1 - ge) + ge * (92 + 7 * gPump) }
+        let hg = hugArm(s, side: side, panic: panic)                       // sarılma: kol yandakinin omzunda
+        if hg > 0 { deg = deg * (1 - hg) + hg * kHugDeg }
         ag.rotate(deg * -side, around: sh)
+        if hg > 0 { ag.scale(1 + 0.35 * hg, 1 + 0.35 * hg, around: sh) }
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
         if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         let hand = pt(sh.x + side * 24, sh.y + 92)
-        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : nil)
+        let fingers = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : nil)
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -3360,6 +3394,103 @@ func drawPetBody(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState, fro
     drawFlies(&fl, size: size, t: t, s: s, front: false)
     var body = hung
     drawCharacter(&body, size: size, t: t, s: s)
+    drawFaceMarks(hung, size: size, t: t, s: s)
+}
+
+/// Sarılırken kolun omuz pozuna karışma oranı (yalnız yandakine bakan kol)
+func hugArm(_ s: PetState, side: CGFloat, panic: Bool) -> CGFloat { !panic && side == s.hugSide ? s.hug : 0 }
+/// Sarılan kolun açısı (aşağıdan ölçülür; 90 yatay): yandakinin omzunun üstünden geçer
+let kHugDeg: CGFloat = 100
+
+/// Ev sahibinin yüzüne yapışan pasta kreması ve yanaktaki tokat izi: karakterin yüz çapalarından (charFX: gözler, ağız),
+/// gövdeyle birlikte ezilip eğilir. Her karakterde ortak.
+func drawFaceMarks(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState) {
+    guard s.pie > 0.01 || s.slapMark > 0.01 else { return }
+    let cf = charFX(s.charOverride ?? gChar)
+    var g = g
+    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
+    g.scaleBy(x: gSize, y: gSize)
+    moveTransform(&g, t: t, s: s)
+    g.scaleBy(x: 1 + s.squash * 0.9, y: 1 - s.squash)
+    g.translateBy(x: 0, y: -50)
+    g.rotate(by: .degrees(Double(s.tilt + s.spin)))
+    g.translateBy(x: 0, y: 50)
+    g.scaleBy(x: kScale, y: kScale)
+    g.translateBy(x: -kSvgFootX, y: -kSvgFootY + s.headDY)
+    let e0 = cf.eyes[0], e1 = cf.eyes[1], m = cf.mouth
+    let span = e1.x - e0.x
+    if s.slapMark > 0.01 {
+        // kızarık el izi: avuç + dört parmak, ızın olduğu yanakta
+        let c = pt(s.slapSide > 0 ? e1.x + span * 0.32 : e0.x - span * 0.32, (e0.y + m.y) / 2 + span * 0.08)
+        var hg = g
+        hg.opacity = Double(min(1, s.slapMark * 1.6)) * 0.7
+        hg.translateBy(x: c.x, y: c.y)
+        hg.rotate(by: .degrees(Double(-s.slapSide * 14)))
+        let u = span / 120
+        hg.fill(ellipse(0, 10 * u, 34 * u, 30 * u), with: .color(hex(0xFF2A3A)))
+        for i in 0..<4 { hg.fill(Path(roundedRect: CGRect(x: (-34 + CGFloat(i) * 18) * u, y: -62 * u, width: 14 * u, height: 54 * u),
+                                      cornerRadius: 7 * u), with: .color(hex(0xFF2A3A))) }
+    }
+    if s.pie > 0.01 {
+        // krema yüzü kaplar, kenarları kabarık; damlalar zamanla uzar
+        var pg = g
+        pg.opacity = Double(min(1, s.pie * 2))
+        let c = pt((e0.x + e1.x) / 2, (e0.y * 2 + m.y) / 3)
+        let rx = span * 0.95, ry = (m.y - e0.y) * 1.25 + span * 0.25
+        let drip = (1 - s.pie) * span * 0.55
+        let cream = GraphicsContext.Shading.color(hex(0xFFF6E8))
+        for (dx, len) in [(-0.45, 1.0), (0.05, 0.6), (0.4, 0.85)] as [(CGFloat, CGFloat)] {
+            let x = c.x + dx * rx
+            pg.fill(Path(roundedRect: CGRect(x: x - span * 0.06, y: c.y + ry * 0.6, width: span * 0.12, height: ry * 0.4 + drip * len),
+                         cornerRadius: span * 0.06), with: cream)
+        }
+        pg.fill(ellipse(c.x, c.y, rx, ry), with: cream)
+        for i in 0..<10 {
+            let a = CGFloat(i) / 10 * 2 * .pi
+            pg.fill(ellipse(c.x + cos(a) * rx * 0.92, c.y + sin(a) * ry * 0.9, span * 0.17, span * 0.15), with: cream)
+        }
+        pg.fill(ellipse(c.x - rx * 0.3, c.y - ry * 0.35, rx * 0.35, ry * 0.18, rot: -12), with: .color(.white.opacity(0.9)))
+        pg.fill(ellipse(c.x + rx * 0.35, c.y - ry * 0.55, span * 0.12, span * 0.12), with: .color(hex(0xE8304A)))   // kiraz
+        pg.fill(ellipse(c.x + rx * 0.31, c.y - ry * 0.6, span * 0.04, span * 0.035), with: .color(.white.opacity(0.8)))
+    }
+}
+
+/// Ziyarette misafirin getirdiği nesne (tam ekran katmanında; p ekran koordinatı: kutunun tabanı / pastanın merkezi)
+struct VisitProp {
+    enum Kind { case gift, pie }
+    var kind: Kind
+    var p: CGPoint
+    var rot: CGFloat = 0
+    var open: CGFloat = 0          // hediye: kapağın açılması 0 … 1
+    var alpha: CGFloat = 1
+}
+
+func drawVisitProp(_ g: GraphicsContext, _ pr: VisitProp, size: CGSize, o: CGPoint) {
+    var g = g
+    g.opacity = Double(pr.alpha)
+    g.translateBy(x: pr.p.x - o.x, y: size.height - (pr.p.y - o.y))
+    g.scaleBy(x: max(0.6, gSize), y: max(0.6, gSize))
+    g.rotate(by: .degrees(Double(pr.rot)))
+    switch pr.kind {
+    case .gift:
+        let yellow = GraphicsContext.Shading.color(hex(0xFFD84A))
+        let box = Path(roundedRect: CGRect(x: -15, y: -24, width: 30, height: 24), cornerRadius: 3)
+        g.fill(box, with: .linearGradient(Gradient(colors: [hex(0xFF7CC0), hex(0xD9408A)]), startPoint: pt(0, -24), endPoint: pt(0, 0)))
+        g.fill(Path(CGRect(x: -3, y: -24, width: 6, height: 24)), with: yellow)
+        var lg = g
+        lg.translateBy(x: pr.open * 20, y: -pr.open * 46)                     // kapak fırlar
+        lg.rotate(by: .degrees(Double(pr.open * 75)))
+        lg.fill(Path(roundedRect: CGRect(x: -17, y: -30, width: 34, height: 8), cornerRadius: 3), with: .color(hex(0xFF9ED2)))
+        lg.fill(Path(CGRect(x: -3, y: -30, width: 6, height: 8)), with: yellow)
+        lg.fill(ellipse(-6, -33, 6, 4, rot: -20), with: yellow)
+        lg.fill(ellipse(6, -33, 6, 4, rot: 20), with: yellow)
+        lg.fill(ellipse(0, -32, 2.6, 2.6), with: .color(hex(0xE0A814)))
+    case .pie:
+        g.fill(ellipse(0, 3, 15, 5.5), with: .color(hex(0xD99A4A)))           // hamur
+        g.fill(ellipse(0, -1, 13.5, 7), with: .color(hex(0xFFF6E8)))          // krema
+        for i in 0..<5 { g.fill(ellipse(-10 + CGFloat(i) * 5, -5, 3.4, 3), with: .color(hex(0xFFFBF3))) }
+        g.fill(ellipse(0, -9, 3.6, 3.6), with: .color(hex(0xE8304A)))         // kiraz
+    }
 }
 
 func renderScene(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
@@ -6708,6 +6839,59 @@ func renderPreviews(to dir: String) {
             try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
         }
     }
+    // ortak ziyaret hareketleri: kilit an (misafir solda, ev sahibine bakar); izler her ev sahibi karakterinde
+    typealias MoveSetup = (PetState, PetState) -> (CGFloat, VisitProp?)          // misafirle merkezler arası, nesne
+    func hand(_ s: PetState, _ k: PetGesture) { s.gesture = k; s.gestureP = 0.16 }
+    var moves: [(String, CharKind, CharKind, MoveSetup)] = [
+        ("visit_highfive_zombie_aira", .zombie, .aira, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
+        ("visit_highfive_blob_komiser", .blob, .komiser, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
+        ("visit_highfive_pati_fox", .pati, .fox, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
+        ("visit_poke_zombie", .zombie, .blob, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (punchReach(.zombie), nil) }),
+        ("visit_poke_aira", .aira, .zombie, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (punchReach(.aira), nil) }),
+        ("visit_poke_fox", .fox, .komiser, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (punchReach(.fox), nil) }),
+        ("visit_hug_zombie_aira", .zombie, .aira, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_blob_komiser", .blob, .komiser, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_pati_fox", .pati, .fox, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_komiser_zombie", .komiser, .zombie, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_fox_blob", .fox, .blob, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_aira_pati", .aira, .pati, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_gift", .komiser, .pati, { h, g in
+            h.look = CGPoint(x: -0.4, y: 0.8); g.look = CGPoint(x: 0.5, y: 0.8)
+            let mid = 900 * 0.55 + kWinW / 2 - kWinW * 0.31
+            var pr = VisitProp(kind: .gift, p: pt(mid, kFootPad)); pr.open = 0.5
+            return (kWinW * 0.62, pr) }),
+    ]
+    for hk in CharKind.allCases {
+        moves.append(("visit_pie_\(hk.rawValue)", .zombie, hk, { h, g in h.pie = 0.55; g.mouth = 1.2; return (kWinW * 0.62, nil) }))
+        moves.append(("visit_slap_\(hk.rawValue)", .aira, hk, { h, g in
+            hand(g, .open); g.gestureSide = 1; h.slapMark = 1; h.slapSide = -1; return (punchReach(.aira), nil) }))
+    }
+    for (name, gk, hk, setup) in moves {
+        gSize = 1
+        let w: CGFloat = 900, h: CGFloat = 380
+        let host = PetState()
+        host.charOverride = hk
+        host.origin = pt(w * 0.55, 0)
+        host.wideOrigin = .zero
+        host.look = CGPoint(x: -0.9, y: 0.1)
+        let gs = PetState()
+        gs.charOverride = gk
+        gs.look = CGPoint(x: 0.9, y: 0.1)
+        gs.mouth = 1.12
+        let (dist, prop) = setup(host, gs)
+        gs.origin = pt(w * 0.55 - dist, 0)
+        host.guest = GuestDraw(s: gs, name: "Mustafa", text: "", showText: false, prop: prop)
+        let ox = host.origin.x
+        let r = ImageRenderer(content: ZStack(alignment: .bottomLeading) {
+            Canvas { g, size in drawScreenFx(&g, size: size, t: 1, s: host) }.frame(width: w, height: h)
+            Canvas { g, size in renderScene(&g, size: size, t: 1, s: host) }.frame(width: kWinW, height: kWinH).offset(x: ox)
+        }.frame(width: w, height: h).background(Color(white: 0.82)))
+        r.scale = 2
+        if let img = r.nsImage, let tiff = img.tiffRepresentation,
+           let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+        }
+    }
     do {
         let vm = VisitModel()
         vm.shown = true
@@ -6978,6 +7162,9 @@ final class PetController: NSObject {
     var thrown = false                         // fırlatıldı, henüz durmadı
     var wallHits = 0
     var punchSpin: CGFloat = 0                 // misafirin yumruğuyla uçuyor: sabit yönde tek takla (°/sn), inince başı döner
+    var twirlStart: CFTimeInterval?            // tokat yedi: yerinde fırıldak gibi bir tur
+    var twirlDir: CGFloat = 1
+    var danceUntil: CFTimeInterval = 0         // misafirle düet dans
     var dizzyUntil: CFTimeInterval = 0
     var lastBonk: CFTimeInterval = 0
 
@@ -7564,7 +7751,11 @@ final class PetController: NSObject {
                 if vx == 0 { updateWalk(now: now, dt: dt, f: &f, screen: screen) }
             }
             // yere inince takla en yakın tam tura oturur, kayma bitince konum kaydedilir
-            if !state.airborne {
+            if let ts = twirlStart {                                     // tokat: yerinde bir tur
+                let p = CGFloat((now - ts) / 0.55)
+                state.spin = twirlDir * 360 * smooth01(min(1, p))
+                if p >= 1 { twirlStart = nil; state.spin = 0 }
+            } else if !state.airborne {
                 let target = (state.spin / 360).rounded() * 360
                 state.spin += (target - state.spin) * min(1, dt * 10)
                 if abs(state.spin - target) < 0.5 { state.spin = 0 }
@@ -7594,6 +7785,8 @@ final class PetController: NSObject {
 
         // gözler: yürürken yöne, sıkılınca boşluğa, değilse fareye bakar
         state.dizzy += ((now < dizzyUntil ? 1 : 0) - state.dizzy) * min(1, dt * 6)
+        state.pie = max(0, state.pie - dt / 2.8)
+        state.slapMark = max(0, state.slapMark - dt / 3)
         if state.dizzy > 0.3 {
             state.look = CGPoint(x: cos(now * 9) * 0.9, y: sin(now * 9) * 0.7)          // gözler fırıl fırıl
         } else if let l = actLook ?? (now < reactUntil ? reactLook : nil) {
@@ -9313,7 +9506,7 @@ final class PetController: NSObject {
         state.typing += ((typingNow ? 1 : 0) - state.typing) * min(1, dt * 6)
 
         // müzik: ritimle kafa sallar, notalar uçar
-        let musicNow = musicOn && !sleeping && !state.dragging
+        let musicNow = (musicOn || now < danceUntil) && !sleeping && !state.dragging
         state.music += ((musicNow ? 1 : 0) - state.music) * min(1, dt * 3)
         if musicNow && now >= nextBeat {
             nextBeat = now + 0.5
@@ -9435,8 +9628,9 @@ final class PetController: NSObject {
         let speed = max(360 * max(0.6, gSize), dist / 2.2)
         let exitT = Double(dist / speed)
         let text = VisitNames.clean(visitModel.text, max: 60)
-        let msg = VisitMsg(t: "visit", from: VisitNames.me, id: UUID().uuidString, act: act.rawValue,
-                           text: text.isEmpty ? nil : text, delay: exitT, char: gChar.rawValue)
+        let msg = VisitMsg(t: "visit", from: VisitNames.me, id: UUID().uuidString, act: act.fallback.rawValue,
+                           text: text.isEmpty ? nil : text, delay: exitT, char: gChar.rawValue,
+                           move: act.fallback == act ? nil : act.rawValue)
         let who = peer.isSelf ? "Bu Mac" : peer.name
         visitModel.sending = true
         visitModel.status = ("\(who) bağlanıyor…", false)
@@ -9504,7 +9698,9 @@ final class PetController: NSObject {
     /// Gelen ziyaret mesajı: kabul edilirse misafir zombi yola çıkar
     func receiveVisit(_ m: VisitMsg) -> VisitMsg {
         let now = CACurrentMediaTime()
-        guard m.v == 1, m.t == "visit", var act = m.act.flatMap({ VisitAction(rawValue: $0) ?? (VisitAction.legacy.contains($0) ? .fist : nil) }) else {
+        guard m.v == 1, m.t == "visit",
+              var act = m.move.flatMap(VisitAction.init(rawValue:))
+                ?? m.act.flatMap({ VisitAction(rawValue: $0) ?? (VisitAction.legacy.contains($0) ? .fist : nil) }) else {
             return VisitMsg(t: "no", reason: "Anlaşılmayan istek")
         }
         let from = VisitNames.clean(m.from ?? "", max: 24)
@@ -9574,12 +9770,16 @@ final class PetController: NSObject {
             let u = CGFloat(t / gu.enterT)
             gu.x = gu.edgeX + (gu.targetX - gu.edgeX) * u
             gs.walking = true
-            gs.walkPhase += dt * 11
+            gs.walkPhase += dt * (gu.act == .boo ? 6 : 11)
             gs.look = CGPoint(x: gu.face * 0.9, y: 0.1)
             if gu.once(0) {
                 if sleeping { wake(startle: false) }
-                flash = ("\(gu.from) ziyarete geliyor 👀", 0xB49CFF, now + 2.6)
-                if outgoing == nil { beginReaction(look: CGPoint(x: gu.dir * 0.9, y: 0.1), mouth: 1.1, for: gu.enterT + 0.5) }
+                if gu.act == .boo {                                        // sinsice gelir: ev sahibi fark etmez, öbür tarafa bakar
+                    if outgoing == nil { beginReaction(look: CGPoint(x: -gu.dir * 0.9, y: 0.2), mouth: 1, for: gu.enterT + 0.2) }
+                } else {
+                    flash = ("\(gu.from) ziyarete geliyor 👀", 0xB49CFF, now + 2.6)
+                    if outgoing == nil { beginReaction(look: CGPoint(x: gu.dir * 0.9, y: 0.1), mouth: 1.1, for: gu.enterT + 0.5) }
+                }
             }
         } else if t < gu.enterT + gu.actT {
             gs.walking = false
@@ -9589,7 +9789,8 @@ final class PetController: NSObject {
         } else {
             // koşarak geri gider
             if gu.once(2) {
-                gs.gesture = nil; gs.waving = false; gs.music = 0; gs.rage = 0
+                gs.gesture = nil; gs.waving = false; gs.music = 0; gs.rage = 0; gs.hug = 0; gs.tilt = 0
+                state.hug = 0
             }
             gs.anger = max(0, gs.anger - dt)
             let u = CGFloat((t - gu.enterT - gu.actT) / gu.exitT)
@@ -9609,7 +9810,7 @@ final class PetController: NSObject {
 
         gs.origin = pt(gu.x - w / 2, gu.ground + gu.lift)
         let showText = t >= gu.enterT - 0.4 && t < gu.enterT + gu.actT + 0.4
-        state.guest = GuestDraw(s: gs, name: gu.from, text: gu.text, showText: showText)
+        state.guest = GuestDraw(s: gs, name: gu.from, text: gu.text, showText: showText, prop: gu.prop)
         _ = k
     }
 
@@ -9624,14 +9825,7 @@ final class PetController: NSObject {
         gs.gestureP = at < 0.55 ? CGFloat(at / 0.55) * 0.18
             : at < hit ? 0.18 + CGFloat((at - 0.55) / (hit - 0.55)) * 0.077
             : at < 1.3 ? 0.257 : min(1, 0.86 + CGFloat((at - 1.3) / 0.7) * 0.14)
-        let hostX = gu.targetX - gu.dir * winSize().width * 0.62       // ev sahibinin durduğu yer (uçunca peşinden gitmesin)
-        let lunge = max(0, abs(gu.targetX - hostX) - punchReach(gs.charOverride ?? .zombie) * gSize)
-        let e: CGFloat = at < 0.5 ? 0 : at < hit ? smooth01(CGFloat((at - 0.5) / (hit - 0.5)))
-            : at < 1.0 ? 1 : 1 - smooth01(CGFloat((at - 1.0) / 0.5))
-        let nx = gu.targetX - gu.dir * lunge * e
-        gs.walking = abs(nx - gu.x) > 0.3
-        if gs.walking { gs.walkPhase += dt * 18 }
-        gu.x = nx
+        guestLunge(gu, reach: punchReach(gs.charOverride ?? .zombie), e: lungeEnv(at, from: 0.5, hit: hit, hold: 1.0, back: 1.5), dt: dt)
         guard gu.once(10, at >= hit) else { return }
         gu.sqV -= 1.2
         let p = pt(hostHead.x + gu.dir * 34 * gSize, hostHead.y)
@@ -9648,6 +9842,236 @@ final class PetController: NSObject {
         placePanel(f.origin)
     }
 
+    /// Atılma eğrisi: `from`'a kadar yerinde, `hit`'te temas, `hold`'a kadar bekler, `back`'te yerine dönmüş olur
+    func lungeEnv(_ at: Double, from: Double, hit: Double, hold: Double, back: Double) -> CGFloat {
+        at < from ? 0 : at < hit ? smooth01(CGFloat((at - from) / (hit - from)))
+            : at < hold ? 1 : 1 - smooth01(CGFloat(min(1, (at - hold) / (back - hold))))
+    }
+
+    /// Misafiri yan yana durduğu yerden ev sahibine doğru `e` kadar götürür (1: merkezler arası `reach` pt × boyut)
+    func guestLunge(_ gu: Guest, reach: CGFloat, e: CGFloat, dt: CGFloat) {
+        let gs = gu.s
+        let hostX = gu.targetX - gu.dir * winSize().width * 0.62       // ev sahibinin durduğu yer (uçunca peşinden gitmesin)
+        let nx = gu.targetX - gu.dir * max(0, abs(gu.targetX - hostX) - reach * gSize) * e
+        gs.walking = abs(nx - gu.x) > 0.3
+        if gs.walking { gs.walkPhase += dt * 18 }
+        gu.x = nx
+    }
+
+    /// El hareketi zarfı: `up`'ta kalkmış, `down`'dan sonra iner (itiş yok: avuç sabit durur)
+    func steadyHand(_ at: Double, up: Double, down: Double) -> CGFloat {
+        at < up ? CGFloat(at / up) * 0.16 : at < down ? 0.16 : min(1, 0.86 + CGFloat((at - down) / 0.5) * 0.14)
+    }
+
+    /// Ev sahibinin yüzünün ortası (ekran); ev sahibi ziyaretteyse misafirin baktığı yer
+    func hostFace(_ fallback: CGPoint) -> CGPoint {
+        guard outgoing == nil else { return fallback }
+        let cf = charFX()
+        return world((cf.eyes[0].x + cf.eyes[1].x) / 2, (cf.eyes[0].y * 2 + cf.mouth.y) / 3)
+    }
+
+    /// Ev sahibi yerinden zıplar (korku, sevinç)
+    func hostHop(_ v: CGFloat) {
+        guard outgoing == nil, !state.dragging, !state.airborne else { return }
+        vy = v * max(0.35, gSize)
+        var f = petFrame
+        f.origin.y += 2
+        placePanel(f.origin)
+    }
+
+    /// Çak bir beşlik: ikisi de açık avucu kaldırır, misafir atılır, avuçlar ortada şaklar
+    func guestHighFive(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s, hit = 0.8
+        gs.gestureSide = gu.face
+        gs.gesture = at < 1.9 ? .open : nil
+        gs.gestureP = steadyHand(at, up: 0.4, down: 1.4)
+        guestLunge(gu, reach: highFiveReach(gs.charOverride ?? .zombie, gChar), e: lungeEnv(at, from: 0.35, hit: hit, hold: 1.2, back: 1.7), dt: dt)
+        if gu.once(11, at > 0.15) && outgoing == nil { startGesture(.open, side: gu.dir) }     // ev sahibi de avucunu kaldırır
+        guard gu.once(12, at >= hit) else { return }
+        let mid = pt((petWorld(gs, 455, 300).x + hostHead.x) / 2, hostHead.y + 20 * gSize)
+        wideGlyph("Şak!", at: mid, color: 0xFFB547, size: 18 * max(0.6, gSize), v: CGVector(dx: 0, dy: 60), life: 0.9)
+        burst(.spark, at: mid, count: 14, speed: 60...200, life: 0.4...0.8, size: 3...6, colors: [0xFFE36B, 0xFF9EE0, 0x8FFFF0, 0xFFFFFF])
+        gu.sqV += 1.4
+        if gu.lift == 0 { gu.vy = 420 * max(0.35, gSize) }
+        guard outgoing == nil else { return }
+        hostHop(420)
+        soothe(0.3)
+        flash = ("Çaaak! ✋", 0xFFE36B, now + 2)
+    }
+
+    /// Sarıl: misafir yanına sokulur, yakın kolunu ev sahibinin omzuna atar, ev sahibi de; birlikte sallanırlar
+    func guestHug(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s
+        let e = lungeEnv(at, from: 0.1, hit: 0.6, hold: 2.5, back: 3.0)
+        guestLunge(gu, reach: kHugReach, e: e, dt: dt)
+        let h = smooth01(CGFloat((at - 0.4) / 0.4)) * (1 - smooth01(CGFloat((at - 2.3) / 0.4)))
+        let sway = CGFloat(sin(at * 4.2)) * 5 * h
+        gs.hug = h; gs.hugSide = gu.face
+        gs.tilt = gu.face * 6 * h + sway
+        gs.mouth = 1.12
+        if outgoing == nil && !state.dragging {
+            state.hug = h; state.hugSide = gu.dir
+            if h > 0.05 { state.tilt = gu.dir * 6 * h + sway }
+        }
+        if h > 0.5 && now > gu.nextGlyph {
+            gu.nextGlyph = now + 0.3
+            let hostX = gu.targetX - gu.dir * winSize().width * 0.62
+            wideGlyph("♥", at: pt((gu.x + hostX) / 2, gu.ground + kFootPad + svgHeight(250)), color: [0xFF7CC0, 0xFF9EE0, 0xFF5A8A].randomElement()!,
+                      size: .random(in: 12...17), v: CGVector(dx: .random(in: -25...25), dy: .random(in: 45...70)), life: 1.3)
+        }
+        if gu.once(24, at > 0.9) && outgoing == nil {
+            soothe(0.6)
+            flash = (["Sarılmaya bayılırım 🤗", "Ne tatlısın 🥰", "Gel buraya 🤗"].randomElement()!, 0xFF9EE0, now + 2.4)
+        }
+    }
+
+    /// Hediye: misafir kutuyu ikisinin arasına bırakır, ev sahibi eğilip bakar, kapak fırlar, sürpriz çıkar
+    func guestGift(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s, g = max(0.6, gSize), openAt = 1.6
+        let hostX = gu.targetX - gu.dir * winSize().width * 0.62
+        let floorY = gu.ground + kFootPad, boxX = (gu.x + hostX) / 2
+        let x0 = gu.x - gu.dir * 40 * gSize, y0 = floorY + 70 * gSize
+        let u = CGFloat(min(1, at / 0.5))
+        var pr = VisitProp(kind: .gift, p: pt(x0 + (boxX - x0) * u, y0 + (floorY - y0) * u * u + 40 * g * 4 * u * (1 - u)))
+        pr.open = smooth01(CGFloat((at - openAt) / 0.4))
+        pr.alpha = 1 - smooth01(CGFloat((at - 2.7) / 0.6))
+        gu.prop = pr
+        gs.look = at < openAt ? CGPoint(x: gu.face * 0.5, y: 0.8) : CGPoint(x: gu.face * 0.9, y: 0.1)
+        if gu.once(13, at > 0.5) && outgoing == nil {
+            beginReaction(look: CGPoint(x: gu.dir * 0.4, y: 0.8), mouth: 1.15, for: openAt - 0.5)      // kutuya bakar
+        }
+        guard gu.once(14, at >= openAt) else { return }
+        let top = pt(boxX, floorY + 26 * g)
+        burst(.spark, at: top, count: 18, speed: 80...240, life: 0.6...1.1, size: 3...6,
+              colors: [0xFF7CC0, 0xFFD84A, 0x8FFFF0, 0xB8F04A, 0xC9B3FF], up: true, gravity: 260)
+        wideGlyph(["🍪", "🎈", "⭐", "🧁", "🍬", "🌸"].randomElement()!, at: top, color: 0xFFFFFF, size: 20 * g,
+                  v: CGVector(dx: 0, dy: 70), life: 1.6)
+        guard outgoing == nil else { return }
+        hostHop(520)
+        soothe(0.5)
+        flash = (["Teşekkürler! 🥰", "Bana mı?! 🥹", "Ne güzel! 🎁"].randomElement()!, 0xFF9EE0, now + 2.4)
+        for i in 0..<3 {
+            wideGlyph("♥", at: world(455 + CGFloat(i - 1) * 120, 200), color: 0xFF7CC0, size: 14,
+                      v: CGVector(dx: CGFloat(i - 1) * 30, dy: 60), life: 1.3)
+        }
+    }
+
+    /// Böö!: misafir sinsice gelir (ev sahibi öbür tarafa bakar), kollarını kaldırıp bağırır; ev sahibi panikle zıplar
+    func guestBoo(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s, k = max(0.6, gSize)
+        gs.rage = at < 1.0 ? 0.8 * smooth01(CGFloat(at / 0.12)) : max(0, gs.rage - dt * 3)   // kollar havada
+        guestLunge(gu, reach: 96, e: lungeEnv(at, from: 0, hit: 0.15, hold: 0.9, back: 1.3), dt: dt)
+        if gu.once(15) {
+            gu.sqV -= 2
+            if gu.lift == 0 { gu.vy = 500 * max(0.35, gSize) }
+            wideGlyph("BÖÖ!", at: petWorld(gs, 455 + gu.face * 150, 100), color: 0x7A3CFF, size: 22 * k,
+                      v: CGVector(dx: gu.face * 30, dy: 60), life: 1.2)
+            if outgoing == nil && !state.dragging {
+                endAct()
+                hostHop(1050)                                            // panikle zıplar (havada gözler büyür)
+                for side in [-1.0, 1.0] as [CGFloat] {
+                    var q = Particle(kind: .sweat, p: world(455 + side * 230, 260), v: CGVector(dx: side * 60, dy: 60),
+                                     life: 0.9, size: 2.6, color: 0x8FD3FF)
+                    q.gravity = 420
+                    add(q)
+                }
+                flash = ("AAAA! 😱", 0xB49CFF, now + 1.8)
+            }
+        }
+        if at > 1.0 && at < 2.4 && now > gu.nextGlyph {                   // misafir kıkırdar
+            gu.nextGlyph = now + 0.35
+            gu.sqV += 0.6
+            wideGlyph(["ha", "hi", "ha!"].randomElement()!, at: petWorld(gs, 455, 160), color: 0xFFE36B, size: 13 * k,
+                      v: CGVector(dx: .random(in: -20...20), dy: 45), life: 1)
+        }
+        if gu.once(16, at > 1.7) && outgoing == nil {
+            addAnger(0.15, reason: .poke)
+            flash = (["Korkuttun beni! 😤", "Kalbim yerinden çıktı! 😵"].randomElement()!, 0xFF8A4A, now + 2.2)
+        }
+    }
+
+    /// Pasta at: misafir pastayı kavisli fırlatır, ev sahibinin yüzüne yapışır; krema yavaşça akıp söner
+    func guestPie(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s, k = max(0.6, gSize), throwAt = 0.6, fly = 0.55
+        gs.gestureSide = gu.face
+        gs.gesture = at < throwAt + 0.4 ? .open : nil
+        gs.gestureP = steadyHand(at, up: 0.35, down: throwAt)
+        let hand = petWorld(gs, 455 + gu.face * 230, 380), face = hostFace(hostHead)
+        if at < throwAt {
+            gu.prop = VisitProp(kind: .pie, p: hand)
+        } else if at < throwAt + fly {
+            let u = CGFloat((at - throwAt) / fly)
+            gu.prop = VisitProp(kind: .pie, p: pt(hand.x + (face.x - hand.x) * u, hand.y + (face.y - hand.y) * u + 60 * k * 4 * u * (1 - u)),
+                                rot: -gu.dir * 360 * u)
+        } else {
+            gu.prop = nil
+        }
+        if gu.once(17, at >= throwAt + fly) {
+            burst(.drool, at: face, count: 8, speed: 40...140, life: 0.6...1.0, size: 3...6, colors: [0xFFF6E8, 0xFFFBF3], gravity: 320)
+            if outgoing == nil && !state.dragging {
+                state.pie = 1
+                sqV += 1.5; headV -= 150
+                flash = ("Pff! 🥧", 0xFFE6C0, now + 2)
+            }
+        }
+        if at > throwAt + fly + 0.2 && at < 2.8 && now > gu.nextGlyph {        // misafir güler
+            gu.nextGlyph = now + 0.35
+            gu.sqV += 0.6
+            wideGlyph(["ha", "hah", "ha!"].randomElement()!, at: petWorld(gs, 455, 160), color: 0xFFE36B, size: 13 * k,
+                      v: CGVector(dx: .random(in: -20...20), dy: 45), life: 1)
+        }
+        if gu.once(18, at > 2.0) && outgoing == nil {                            // silkelenir
+            headV += 160; sqV += 1
+            addAnger(0.1, reason: .poke)
+            flash = (["Hıh! 😤", "Kremalı kaldım! 😑"].randomElement()!, 0xFF8A4A, now + 2)
+        }
+    }
+
+    /// Dürt: misafir yaklaşır, işaret parmağıyla yanağını üç kez dürter; ev sahibi kıkırdar, üçüncüde sinirlenir
+    func guestPoke(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s, k = max(0.6, gSize)
+        let jabs = [0.75, 1.2, 1.65]
+        gs.gestureSide = gu.face
+        gs.gesture = at < 2.3 ? .point : nil
+        gs.gestureP = steadyHand(at, up: 0.4, down: 2.0)
+        var e = lungeEnv(at, from: 0.2, hit: 0.6, hold: 1.85, back: 2.3) * 0.85
+        for j in jabs { e = max(e, 0.85 + 0.15 * max(0, 1 - CGFloat(abs(at - j)) / 0.12)) }
+        guestLunge(gu, reach: punchReach(gs.charOverride ?? .zombie), e: e, dt: dt)
+        for (i, j) in jabs.enumerated() where gu.once(19 + i, at >= j) {
+            gu.sqV += 0.4
+            guard outgoing == nil, !state.dragging else { continue }
+            sqV += 1.1; headV += 70
+            state.tilt = -gu.dir * 10
+            wideGlyph(["hihi", "kıkır", "hi!"][i], at: world(455 - gu.dir * 150, 220), color: 0xFFB3DA, size: 13 * k,
+                      v: CGVector(dx: -gu.dir * 30, dy: 40), life: 1)
+            if i == 2 {
+                addAnger(0.25, reason: .poke)
+                flash = ("Yeter ama! 😤", 0xFF8A4A, now + 2)
+            }
+        }
+    }
+
+    /// Tokat: misafir açık avuçla atılır; ev sahibi yerinde bir tur döner, yanağında kızarık iz kalır
+    func guestSlap(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s, hit = 0.7
+        gs.anger = 0.6
+        gs.gestureSide = gu.face
+        gs.gesture = at < 1.7 ? .open : nil
+        gs.gestureP = steadyHand(at, up: 0.5, down: 1.1)
+        guestLunge(gu, reach: punchReach(gs.charOverride ?? .zombie), e: lungeEnv(at, from: 0.4, hit: hit, hold: 0.95, back: 1.4), dt: dt)
+        guard gu.once(22, at >= hit) else { return }
+        let p = pt(hostHead.x + gu.dir * 34 * gSize, hostHead.y)
+        wideGlyph("Şlak!", at: p, color: 0xFF5A3C, size: 18 * max(0.6, gSize), v: CGVector(dx: -gu.dir * 30, dy: 50), life: 0.9)
+        burst(.spark, at: p, count: 10, speed: 60...180, life: 0.3...0.6, size: 3...5, colors: [0xFFF3A0, 0xFFFFFF, 0xFF8A8A])
+        guard outgoing == nil, !state.dragging else { return }
+        endAct()
+        twirlStart = now; twirlDir = -gu.dir
+        state.slapMark = 1; state.slapSide = gu.dir
+        sqV -= 1.2; headV += 120
+        addAnger(0.2, reason: .poke)
+        flash = (["Ay! 😵", "Şlak! 💢", "Bu da neydi?! 😤"].randomElement()!, 0xFF5A3C, now + 2)
+    }
+
     func runGuestAct(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
         let gs = gu.s
         let head = petWorld(gs, 455, 260)
@@ -9655,9 +10079,18 @@ final class PetController: NSObject {
             flash = ("\(gu.from): " + gu.act.title + (gu.act.cute ? " 💕" : "!"), gu.act.cute ? 0xFF9EE0 : 0xFF5A3C, now + 2.4)
             if outgoing == nil { beginReaction(look: CGPoint(x: gu.dir * 0.9, y: 0.1), mouth: gu.act.cute ? 1.15 : 0.7, for: gu.actT) }
         }
-        if gu.act == .fist {
-            guestPunch(gu, at: at, dt: dt, hostHead: hostHead)
-        } else if let g = gu.act.gesture {
+        switch gu.act {
+        case .fist: guestPunch(gu, at: at, dt: dt, hostHead: hostHead); return
+        case .highFive: guestHighFive(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
+        case .gift: guestGift(gu, at: at, dt: dt, now: now); return
+        case .hug: guestHug(gu, at: at, dt: dt, now: now); return
+        case .boo: guestBoo(gu, at: at, dt: dt, now: now); return
+        case .pie: guestPie(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
+        case .poke: guestPoke(gu, at: at, dt: dt, now: now); return
+        case .slap: guestSlap(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
+        default: break
+        }
+        if let g = gu.act.gesture {
             gs.anger = 0.75
             gs.gestureSide = gu.face
             if at < 1.9 { gs.gesture = g; gs.gestureP = CGFloat(at / 1.9) } else { gs.gesture = nil }
@@ -9685,9 +10118,11 @@ final class PetController: NSObject {
                 gs.music = 1
                 gs.walking = true
                 gs.walkPhase += dt * 9
+                if gu.once(23) && outgoing == nil { danceUntil = now + gu.actT - at }      // ev sahibi de dansa katılır
                 if now > gu.nextGlyph {
                     gu.nextGlyph = now + 0.45
                     gu.sqV += 1.3; gu.headV += 90
+                    if outgoing == nil && !state.dragging { sqV += 1.0; headV += 60 }          // aynı ritimde
                     wideGlyph(Bool.random() ? "♪" : "♫", at: head, color: [0xFF9EE0, 0xFFE36B, 0x8FFFF0, 0xB8F04A].randomElement()!,
                               size: .random(in: 13...17), v: CGVector(dx: .random(in: -20...20), dy: .random(in: 40...60)))
                 }
@@ -9864,24 +10299,24 @@ final class PetController: NSObject {
     }
 
     /// İmlecin olduğu tarafa el hareketi çeker (ayıp hareketler kapalıysa yumruk sallar)
-    func startGesture(_ forced: PetGesture? = nil) {
+    func startGesture(_ forced: PetGesture? = nil, side: CGFloat? = nil) {
         let now = CACurrentMediaTime()
         var kind: PetGesture = .fist
         if let f = forced { kind = f } else if rudeOn {
             kind = [PetGesture.nah, .finger].filter { $0 != lastGesture }.randomElement() ?? .nah
         }
-        if kind != .fist && !rudeOn { kind = .fist }
+        if (kind == .nah || kind == .finger) && !rudeOn { kind = .fist }
         lastGesture = kind
         gestureStart = now
         state.gesture = kind
         state.gestureP = 0
-        state.gestureSide = NSEvent.mouseLocation.x >= petFrame.midX ? 1 : -1
+        state.gestureSide = side ?? (NSEvent.mouseLocation.x >= petFrame.midX ? 1 : -1)
         headV -= 90; brainV -= 160
         switch kind {
         case .nah: flash = (["Nah! 😝", "Al sana nah! 😜", "Nah yersin! 😝", "Bak bak, nah! 😛"].randomElement()!, 0xFF5A3C, now + 2)
         case .finger: flash = (["Al bunu! 🖕", "Hıh! 🖕😤", "Sana da! 🖕"].randomElement()!, 0xFF5A3C, now + 2)
         case .fist: flash = (["Gel gel! 👊", "Döverim ha! 👊", "Yaklaş da gör! 👊"].randomElement()!, 0xFF5A3C, now + 2)
-        case .open: break
+        case .open, .point: break
         }
     }
 
@@ -10314,6 +10749,10 @@ let kVisitService = "_dockpet._tcp"
 let kVisitPort: UInt16 = 47474
 /// Öfke nöbetinin süresi (sn)
 let kTantrum: Double = 2.6
+/// Sarılırken merkezler arası (1x pt): gövdeler birbirine değer
+let kHugReach: CGFloat = 74
+/// Çak bir beşlikte avuçlar buluşurken merkezler arası (1x pt): iki karakterin kol boyundan
+func highFiveReach(_ a: CharKind, _ b: CharKind) -> CGFloat { (punchReach(a) + punchReach(b)) / 2 + 18 }
 /// Yumruk anında misafirle ev sahibinin merkezleri arası (1x pt): uzanan yumruk yüze değer. Kısa kollular daha yakına girer.
 func punchReach(_ k: CharKind) -> CGFloat {
     switch k {
@@ -10325,20 +10764,46 @@ func punchReach(_ k: CharKind) -> CGFloat {
 }
 
 enum VisitAction: String, CaseIterable {
-    case nah, finger, fist, wave, heart, dance
+    // her karakterde ortak; panelde bu sırayla, gruplara bölünerek
+    case wave, heart, dance, highFive, hug, gift, boo, pie, poke, fist, slap, nah, finger
     /// Eski sürümlerin gönderebildiği fantastik hareketler (kaldırıldı): gelirse yumruk olarak oynanır
     static let legacy: Set<String> = ["volcano", "headThrow", "hulk", "laser", "tornado", "clones", "teleport", "fire"]
     var gesture: PetGesture? { PetGesture(rawValue: rawValue) }
     var rude: Bool { self == .nah || self == .finger }
-    var cute: Bool { self == .wave || self == .heart || self == .dance }
+    var group: String {
+        switch self {
+        case .wave, .heart, .dance, .highFive, .hug, .gift: return "Sevimli"
+        case .boo, .pie, .poke: return "Şaka"
+        case .fist, .slap, .nah, .finger: return "Kavga"
+        }
+    }
+    static let groups = ["Sevimli", "Şaka", "Kavga"]
+    var cute: Bool { group == "Sevimli" }
+    /// Bu hareketi bilmeyen eski sürümlere bunun yerine gönderilen (onlar bunu oynar)
+    var fallback: VisitAction {
+        switch self {
+        case .highFive: return .wave
+        case .gift, .hug: return .heart
+        case .boo, .poke: return .dance
+        case .pie, .slap: return .fist
+        default: return self
+        }
+    }
     var title: String {
         switch self {
-        case .nah: return "Nah"
-        case .finger: return "Orta parmak"
-        case .fist: return "Yumruk"
         case .wave: return "El salla"
         case .heart: return "Kalp at"
         case .dance: return "Dans et"
+        case .highFive: return "Çak bir beşlik"
+        case .hug: return "Sarıl"
+        case .gift: return "Hediye"
+        case .boo: return "Böö!"
+        case .pie: return "Pasta at"
+        case .poke: return "Dürt"
+        case .fist: return "Yumruk"
+        case .slap: return "Tokat"
+        case .nah: return "Nah"
+        case .finger: return "Orta parmak"
         }
     }
     var icon: String {
@@ -10346,19 +10811,27 @@ enum VisitAction: String, CaseIterable {
         case .wave: return "hand.wave.fill"
         case .heart: return "heart.fill"
         case .dance: return "music.note"
+        case .highFive: return "hands.clap.fill"
+        case .hug: return "figure.2.arms.open"
+        case .gift: return "gift.fill"
+        case .boo: return "theatermasks.fill"
+        case .pie: return "birthday.cake.fill"
+        case .poke: return "hand.point.right.fill"
+        case .slap: return "hand.raised.fingers.spread.fill"
         default: return HotkeyAction(rawValue: rawValue)?.icon ?? "sparkles"
         }
     }
-    var group: String { cute ? "Sevimli" : "El hareketleri" }
-    static let groups = ["El hareketleri", "Sevimli"]
+    /// Panel rengi: sevimli pembe, şaka sarı, kavga turuncu
+    var color: UInt32 { cute ? 0xFF9EE0 : (group == "Şaka" ? 0xFFD84A : 0xFF8A4A) }
     /// Karşı ekranda hareketin süresi (yürüme hariç)
     var actDuration: Double {
         switch self {
-        case .wave: return 2.4
+        case .wave, .highFive, .slap: return 2.4
         case .heart: return 2.6
-        case .dance: return 3.2
-        case .fist: return 2.8
-        default: return 2.3
+        case .dance, .pie, .hug: return 3.2
+        case .gift: return 3.4
+        case .boo, .poke, .fist: return 2.8
+        case .nah, .finger: return 2.3
         }
     }
 }
@@ -10375,6 +10848,7 @@ struct VisitMsg: Codable {
     var dur: Double? = nil        // ack: misafir ne kadar kalacak
     var reason: String? = nil     // no: neden
     var char: String? = nil       // visit: gelen karakter (CharKind); yoksa zombi
+    var move: String? = nil       // visit: eski sürümlerin bilmediği yeni hareket; onlar act'teki yedeği oynar
 }
 
 struct VisitPeer: Identifiable, Equatable {
@@ -10532,6 +11006,7 @@ struct GuestDraw {
     let name: String
     let text: String
     let showText: Bool
+    var prop: VisitProp? = nil
 }
 
 /// Karşıdan gelen misafir zombi: kenardan yürüyerek girer, hareketi yapar, koşarak çıkar
@@ -10553,6 +11028,7 @@ final class Guest {
     var sqV: CGFloat = 0, headV: CGFloat = 0, brainV: CGFloat = 0
     var fired: Set<Int> = []
     var nextGlyph: CFTimeInterval = 0
+    var prop: VisitProp?
     var total: Double { enterT + actT + exitT }
     var face: CGFloat { -dir }        // ev sahibine bakar
 
@@ -10572,7 +11048,7 @@ final class Guest {
         edgeX = dir < 0 ? screen.minX - w * 0.6 : screen.maxX + w * 0.6
         targetX = hostX + dir * w * 0.62
         let dist = abs(targetX - edgeX)
-        let v = max(150 * max(0.6, gSize), dist / 4.5)
+        let v = max(150 * max(0.6, gSize), dist / 4.5) * (act == .boo ? 0.6 : 1)     // böö: sinsice, yavaş
         enterT = Double(dist / v)
         exitT = Double(dist / (v * 1.8))
         actT = act.actDuration + (text.isEmpty ? 0 : max(0, 3.4 - act.actDuration))
@@ -10798,7 +11274,7 @@ struct VisitView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .foregroundStyle(a.cute ? hex(0xFF9EE0) : (a.gesture != nil ? hex(0xFF8A4A) : zGreen))
+            .foregroundStyle(hex(a.color))
             .opacity(off ? 0.4 : 1)
             .frame(maxWidth: .infinity)
             .frame(height: 46)
@@ -10841,6 +11317,7 @@ func drawGuest(_ g: inout GraphicsContext, size: CGSize, t: Double, gd: GuestDra
     var cg = g
     cg.translateBy(x: gs.origin.x - o.x, y: size.height - (gs.origin.y - o.y) - w.height)
     drawCharacter(&cg, size: w, t: t, s: gs)
+    if let pr = gd.prop { drawVisitProp(g, pr, size: size, o: o) }
 
     // isim etiketi: kafanın üstünde
     let topW = petWorld(gs, 455, charFX(gs.charOverride ?? .zombie).top)
