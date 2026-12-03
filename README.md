@@ -4,13 +4,13 @@ Dock'un üstünde yaşayan, sürükleyip istediğin yere koyabildiğin bir zombi
 
 ## Özellikler
 
-- **Etkileşim:** Zombiyi sürükle, fırlat, tıkla. Çok dürtersen sinirlenir ve fantastik "öfke patlaması" hareketleri yapar.
+- **Etkileşim:** Zombiyi sürükle, fırlat, tıkla. Çok dürtersen sinirlenir; öfkesi tavana vurunca yumruklarını sallayıp tepinir.
 - **Canlı davranış:** Boşta kendi kendine tuhaflıklar yapar; parçaları (eller, gözler, vb.) ayrı ayrı canlanır.
 - **Ziyaret:** Aynı yerel ağdaki bir arkadaşının DockPet'ine (Bonjour, `_dockpet._tcp`) bir hareket gönder; zombin gidip hareketi yapar ve geri döner.
 - **Zombiyi besle:** Dosya bırak, çiğneyip işler.
 - **Pano geçmişi, hatırlatıcılar, sohbet paneli.**
 - **Claude Code ve YouTube özetleri:** Claude Code (headless) bağlantısı ve hook'ları; YouTube özetleri için Antigravity CLI (`agy`, Gemini).
-- **Klavye kısayolları** (sistem çapında, izin gerektirmez): `⌃⌥R` rastgele patlama, `⌃⌥1…8` hareketler, `⌃⌥N` nah, `⌃⌥S` sakinleştir. Ayarlar → Kısayollar'dan değiştirilebilir.
+- **Klavye kısayolları** (sistem çapında, izin gerektirmez): `⌃⌥R` öfke nöbeti, `⌃⌥N` nah, `⌃⌥M` orta parmak, `⌃⌥Y` yumruk, `⌃⌥A` sinirlendir, `⌃⌥S` sakinleştir. Ayarlar → Kısayollar'dan değiştirilebilir.
 - **Ayarlar:** Boyut (0.1x–2x), "ayıp hareketler", "ziyaretçi kabul et", bilgisayar açılınca başlatma.
 
 ## Gereksinimler
