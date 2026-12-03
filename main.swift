@@ -3351,8 +3351,10 @@ enum EduardoArt {
     static let hoof = svgPath("M23 196 Q56 199 85 184 L79 211 L63 239 L52 220 L38 242 Z")
     static let leg = svgPath("M462 700 Q532 681 589 706 Q635 735 601 775 L617 792 L481 792 Q480 762 455 759 Z")
     static let tail = svgPath("M565 660 Q621 697 649 742 L704 755 L692 733 L751 779 L683 776 L694 763 L637 754 Q609 715 563 685 Z")
-    static let bib = svgPath("M282 455 Q454 548 628 455 Q638 553 565 617 L551 521 L527 558 L507 531 L466 565 L431 533 L402 558 L373 526 L352 548 L340 516 L325 616 Q279 557 282 455 Z")
-    static let mouth = svgPath("M330 478 Q455 512 580 478 Q564 558 455 588 Q351 557 330 478 Z")
+    // Üst sıra tek parçadır: uzun dış köpekdişleri ve ortada daha uzun olan üç kesici.
+    static let teeth = svgPath("M293 455 C337 484 400 512 461 512 C522 512 579 489 619 457 C646 512 625 577 570 650 L556 514 L539 556 L510 514 L470 568 L428 514 L388 554 L356 503 L340 650 C298 592 262 526 293 455 Z")
+    static let chin = svgPath("M300 466 Q455 514 615 468 L575 583 Q526 629 463 629 Q392 629 335 583 Z")
+    static let mouth = svgPath("M348 512 L557 512 Q568 607 460 621 Q352 611 348 512 Z")
     static let tuft = svgPath("M38 54 Q59 82 47 112 Q49 89 38 77 Z")
     static let brow = svgPath("M253 397 Q326 312 455 322 Q589 309 657 399 Q561 359 458 358 Q348 352 253 397 Z")
     static let skull = svgPath("M409 669 C411 613 499 611 502 669 Q505 690 478 698 L473 721 L462 708 L456 724 L448 708 L440 722 L433 698 Q406 692 409 669 Z")
@@ -3418,6 +3420,7 @@ func drawEduardo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         bands.fill(E.ridge, with: .color(hex(0xABAE82, 0.66)))
         bands.translateBy(x: -45, y: 65)
         bands.fill(E.ridge, with: .color(hex(0xABAE82, 0.55)))
+        horn.stroke(E.horn, with: .color(hex(0xA3A06C)), lineWidth: 8)        // açık boynuz açık zeminde kaybolmasın: kendi renginin koyusu
     }
     fill(g, E.body, E.fur, E.shadow)
     var belt = g
@@ -3430,11 +3433,18 @@ func drawEduardo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     fill(head, E.mask, E.rose, E.blush)
     let heat = angerTintAlpha(550, anger: s.anger, rage: s.rage)
     head.fill(E.mask, with: .color(hex(0xFF423E, Double(heat))))
-    let jaw = max(0.35, s.mouth)
-    var chin = head
-    chin.scale(1, jaw, around: pt(455, 482))
-    fill(chin, E.mouth, 0x9D567E, 0xE0A2CB)
-    fill(head, E.bib, E.ivory, 0xDFDFAD)
+    fill(head, E.chin, E.rose, E.blush)
+    head.fill(E.chin, with: .color(hex(0xFF423E, Double(heat))))
+    // Ortak ağız sinyalinde 1 dinlenme pozudur. Dişler sabit, yalnız ağız boşluğu açılır.
+    let expression = seg(s.mouth, 1.01, 1.30)
+    let startled = panic ? CGFloat(0.8) : tuck * 0.65
+    let opening = max(expression, startled, s.yawn, s.rage, 0.75 * smooth01(seg(s.anger, 0.24, 0.85)))
+    if opening > 0.01 {
+        var inside = head
+        inside.scale(1, opening, around: pt(455, 512))
+        fill(inside, E.mouth, 0x3A1A36, 0x5C2950)
+    }
+    fill(head, E.teeth, 0xF0F7CE, 0xE7EDBD)
     let blink = min(1, abs(CGFloat(t.truncatingRemainder(dividingBy: 4.6)) - 0.08) / 0.08)
     for side in [-1, 1] as [CGFloat] {
         let x = 455 + side * 103
@@ -3443,11 +3453,11 @@ func drawEduardo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
             head.stroke(lid, with: .color(hex(E.plum)), style: StrokeStyle(lineWidth: 9, lineCap: .round))
         } else {
             var eye = head
-            eye.scale(1, panic ? 1.1 : max(0.09, blink * (1 - max(s.squint, s.yawn) * 0.87 - s.bored * 0.23)), around: pt(x, 398))
+            eye.scale(1, panic ? 1.1 : max(0.09, blink * (1 - max(s.squint, s.yawn) * 0.87 - s.bored * 0.5)), around: pt(x, 398))
             fill(eye, ellipse(x, 398, 40, 42), E.ivory, 0xE4E5B9)
             let pupil = pt(x + s.look.x * 10, 402 + s.look.y * 11)
-            eye.fill(ellipse(pupil.x, pupil.y, 12, 17), with: .color(hex(E.plum)))
-            eye.fill(ellipse(pupil.x - 4, pupil.y - 6, 4, 5), with: .color(.white))
+            eye.fill(ellipse(pupil.x, pupil.y, 20, 22), with: .color(hex(E.plum)))
+            eye.fill(ellipse(pupil.x - 7, pupil.y - 8, 6, 7), with: .color(.white))
         }
     }
     var brow = head
@@ -3462,29 +3472,42 @@ func drawEduardo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         let shoulder = pt(455 + side * 195, 480)
         var angle = 3 + step * side * 14 + CGFloat(sin(t * 2.3)) * 2
         let salute = s.waving && side > 0
+        var reach: CGFloat = 1                                          // kolun boyu (el ayrı çizilir, ezilmez)
         if panic { angle = s.grab == nil ? 66 + CGFloat(sin(t * 12)) * 20 : side * s.hangLimb }
-        else if s.stomping && side > 0 { angle = 92 + CGFloat(sin(t * 15)) * 10 }
-        else if salute { angle = 112 + CGFloat(sin(t * 9)) * 13 }
-        else if s.stretching || s.posing || s.rage > 0.05 { angle = 111 + CGFloat(sin(t * 10 + Double(side))) * 9 }
-        else { angle += s.yawn * 83 + s.typing * (18 + 14 * CGFloat(sin(t * 17 + Double(side)))) + (side > 0 ? polish * 142 : 0) }
+        // kollar uzun, omuzlar geniş: kalkık kol kısalır ki güvenli alanda (x 80–830) kalsın
+        else if s.rage > 0.05 { angle = 140 + CGFloat(sin(t * 10 + Double(side))) * 9; reach = 0.68 }   // iki yumruk havada titrer
+        else if s.stomping && side > 0 { angle = 92 + CGFloat(sin(t * 15)) * 10; reach = 0.6 }        // uçta yumruk: daha kısa
+        else if salute { angle = 168; reach = 0.55 }                     // kısa ve içe kıvrık: avuç kafanın önünde, yüz hizasında
+        else if s.posing { angle = 96 + CGFloat(sin(t * 3)) * 3; reach = 0.68 }      // sabit V pozu
+        else if s.stretching { angle = 100 + CGFloat(sin(t * 2.2)) * 14; reach = 0.68 }  // yavaşça kalkıp iner
+        else {
+            angle += s.yawn * 83 + (side > 0 ? polish * 142 : 0)
+            reach *= 1 - 0.32 * s.yawn
+            angle += s.typing * (26 + 26 * max(0, CGFloat(sin(t * 17 + (side > 0 ? .pi : 0)))))      // klavyeye vurur gibi, sırayla
+        }
         let ge = s.gesture != nil && side == s.gestureSide ? gestureEnv(s.gestureP) : 0
         let hug = hugArm(s, side: side, panic: panic)
         angle += (87 - angle) * ge
-        angle += (kHugDeg - angle) * hug
+        // omuz göz hizasında: kHugDeg (100°) ve ×1,35 eli yandakinin gözüne götürür; 30° ve ×1,1 ile el, yandakinin omzuna iner
+        angle += (30 - angle) * hug
+        reach *= 1 + 0.1 * hug
         let wrap = side == s.hugSide ? 0 : s.embrace
         angle += (-68 - angle) * wrap
+        reach *= 1 + 0.38 * max(ge, wrap)
         var arm = g
         arm.translateBy(x: shoulder.x, y: shoulder.y); arm.scaleBy(x: side, y: 1)
         arm.rotate(by: .degrees(Double(-angle)))
-        arm.scaleBy(x: 1, y: 1 + 0.38 * max(ge, hug, wrap))
-        fill(arm, E.arm, E.fur, E.shadow)
-        arm.fill(E.tuft, with: .color(hex(E.shadow, 0.66)))
+        var limb = arm
+        limb.scaleBy(x: 1, y: reach)
+        fill(limb, E.arm, E.fur, E.shadow)
+        limb.fill(E.tuft, with: .color(hex(E.shadow, 0.66)))
         let hand = ge > 0.28 ? s.gesture : (salute || hug > 0.3 || wrap > 0.3 ? .open : (s.rage > 0.05 || (s.stomping && side > 0) ? .fist : nil))
         if let hand {
-            arm.translateBy(x: 54, y: 209); arm.rotate(by: .degrees(Double(angle)))
+            arm.translateBy(x: 54, y: 209 * reach)
+            arm.rotate(by: .degrees(Double(angle + (salute ? CGFloat(sin(t * 9)) * 14 : 0))))     // el sallarken bilekten
             arm.scaleBy(x: 0.85, y: 0.85)
             drawHand(arm, kind: hand, pal: .eduardo)
-        } else { fill(arm, E.hoof, E.plum, 0x291C2C) }
+        } else { fill(limb, E.hoof, E.plum, 0x291C2C) }
     }
 }
 
@@ -8455,7 +8478,9 @@ func renderPreviews(to dir: String) {
         ("visit_tantrum_komiser", .haydo, .komiser, { h, g in g.tantrumTime = 1.72; g.anger = 1; h.walking = true; h.walkPhase = 3.8; h.mouth = 1.3; return (245, nil) }),
         ("visit_highfive_eduardo", .eduardo, .fox, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(.eduardo, .fox), nil) }),
         ("visit_poke_eduardo", .eduardo, .aira, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 9; return (punchReach(.eduardo), nil) }),
-        ("visit_hug_eduardo", .pati, .eduardo, { h, g in h.hug = 1; h.hugSide = -1; g.hug = 1; g.hugSide = 1; return (kHugReach, nil) }),
+        ("visit_hug_eduardo", .pati, .eduardo, { h, g in h.hug = 1; h.hugSide = -1; g.hug = 1; g.hugSide = 1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_eduardo_komiser", .eduardo, .komiser, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
+        ("visit_hug_blob_eduardo", .blob, .eduardo, { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSide = -1; g.tilt = 6; h.tilt = -6; return (kHugReach, nil) }),
         ("visit_bearhug_mochi", .eduardo, .blob, { h, g in h.tilt = -4; g.embrace = 1; g.hug = 1; g.hugSide = 1; g.squint = 0.65; g.tilt = 10; return (59, nil) }),
         ("visit_bearhug_komiser", .eduardo, .komiser, { h, g in h.tilt = -4; g.embrace = 1; g.hug = 1; g.hugSide = 1; g.squint = 0.65; g.tilt = 10; return (59, nil) }),
         ("visit_hornbump_mochi", .eduardo, .blob, { h, g in g.tilt = 50; g.squint = 0.7; h.mouth = 1.3; h.headDY = -16; return (58, nil) }),
@@ -8502,6 +8527,7 @@ func renderPreviews(to dir: String) {
         gs.look = CGPoint(x: 0.9, y: 0.1)
         gs.mouth = 1.12
         let (dist, prop) = setup(host, gs)
+        gs.origin = pt(w * 0.55 - dist, 0)
         var spect: [PetState] = []
         if gk == .haydo, let tt = gs.tantrumTime {
             let face: CGFloat = 1, hostX = w * 0.55, gx = w * 0.55 - dist
@@ -9683,13 +9709,14 @@ final class PetController: NSObject {
             chompStart = now
             brainV -= 50
         }
-        if !state.dragging && !state.airborne && chompStart == nil && now > nextChomp && !sleeping && state.yawn < 0.01 && state.act == nil && state.anger < 0.25 {
+        if gChar != .eduardo && !state.dragging && !state.airborne && chompStart == nil && now > nextChomp && !sleeping && state.yawn < 0.01 && state.act == nil && state.anger < 0.25 {
             chomp(now)
         }
         if let c = chompStart {
             let t = now - c
             if t < 0.6 {
-                state.mouth = 1 - 0.62 * CGFloat(abs(sin(t / 0.3 * .pi)))
+                let bite = CGFloat(abs(sin(t / 0.3 * .pi)))
+                state.mouth = gChar == .eduardo ? 1 + 0.3 * bite : 1 - 0.62 * bite
             } else {
                 chompStart = nil
             }
