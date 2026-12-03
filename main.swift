@@ -8573,6 +8573,9 @@ func renderPreviews(to dir: String) {
         vm.selected = "p0"
         vm.status = ("Yola çıktı: Ali'nin MacBook'u 🏃", false)
         vm.recent = ["Ali", "Zeynep", "Mert", "Elif", "Can"]
+        vm.blocked = ["Mert", "Burak", "Selin", "Kaan", "Oğuz", "Ümit"]
+        vm.showRecent = true
+        vm.showBlocked = true
         let r = ImageRenderer(content: VisitView(m: vm).background(Color(white: 0.82)))
         r.scale = 2
         if let img = r.nsImage, let tiff = img.tiffRepresentation,
@@ -11339,6 +11342,9 @@ final class PetController: NSObject {
         visitModel.shown = false
         visitModel.showIP = false
         visitModel.showGIFs = false
+        visitModel.peerQuery = ""
+        visitModel.showRecent = false
+        visitModel.showBlocked = false
         if let m = visitMonitor { NSEvent.removeMonitor(m); visitMonitor = nil }
         if let m = visitKeyMonitor { NSEvent.removeMonitor(m); visitKeyMonitor = nil }
         visitModel.dropTarget = false
@@ -14097,6 +14103,9 @@ final class VisitModel: ObservableObject {
     @Published var ip = ""
     @Published var recent: [String] = []
     @Published var blocked: Set<String> = []
+    @Published var peerQuery = ""                  // "Kime?" listesinde arama
+    @Published var showRecent = false              // son gelenler listesi açık
+    @Published var showBlocked = false             // engellenenler listesi açık
     @Published var image: VisitImage?              // götürülecek resim/GIF
     @Published var file: VisitFile?                // ya da dosya
     @Published var youtube: String?                // ya da YouTube video kimliği
@@ -14718,7 +14727,7 @@ struct VisitView: View {
                         .lineLimit(2)
                 }
             }
-            if !m.recent.isEmpty { recentRow }
+            if !m.recent.isEmpty || !m.blocked.isEmpty { recentRow }
         }
     }
 
@@ -14839,9 +14848,36 @@ struct VisitView: View {
                 }
                 .padding(.leading, 4)
             }
-            // 4'ten çok kişi varsa liste kaydırılır: kart pencereye sığar, başlık kesilmez (4,5 satır görünür: devamı olduğu belli)
+            let q = searchFold(m.peerQuery.trimmingCharacters(in: .whitespaces))
+            let shown = q.isEmpty ? m.peers : m.peers.filter { searchFold($0.name).contains(q) }
+            if m.peers.count > 4 {                                  // liste kaydırılıyorsa arama çıkar
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.45))
+                    TextField("Mac ara", text: $m.peerQuery)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                    if !m.peerQuery.isEmpty {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.white.opacity(0.4))
+                            .onTapGesture { m.peerQuery = "" }
+                    }
+                }
+                .padding(.horizontal, 9)
+                .frame(height: 26)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.07)))
+                if shown.isEmpty {
+                    Text("Eşleşen Mac yok")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .padding(.leading, 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
             let rows = VStack(spacing: 4) {
-                ForEach(m.peers) { p in
+                ForEach(shown) { p in
                     Button { m.selected = p.id } label: {
                         HStack(spacing: 8) {
                             Image(systemName: p.isSelf ? "testtube.2" : (p.manual ? "network" : "laptopcomputer"))
@@ -14872,15 +14908,7 @@ struct VisitView: View {
                     .buttonStyle(PressStyle())
                 }
             }
-            if m.peers.count > 4 {
-                Group {
-                    if m.previewNoScroll { rows } else { ScrollView(.vertical, showsIndicators: true) { rows } }
-                }
-                .frame(height: 4 * 32 + 14, alignment: .top)
-                .clipped()
-            } else {
-                rows
-            }
+            scrollIfLong(shown.count, rows)
             if m.showIP {
                 HStack(spacing: 6) {
                     TextField("IP adresi, ör. 192.168.1.20", text: $m.ip)
@@ -14929,27 +14957,79 @@ struct VisitView: View {
         .disabled(off)
     }
 
+    /// 4'ten uzun liste kaydırılır: kart pencereye sığar, başlık kesilmez (4,5 satır görünür: devamı olduğu belli)
+    @ViewBuilder func scrollIfLong<V: View>(_ n: Int, _ rows: V) -> some View {
+        if n > 4 {
+            Group {
+                if m.previewNoScroll { rows } else { ScrollView(.vertical, showsIndicators: true) { rows } }
+            }
+            .frame(height: 4 * 32 + 14, alignment: .top)
+            .clipped()
+        } else {
+            rows
+        }
+    }
+
+    /// Son gelenler ve engellenenler: ayrı, açılıp kapanan listeler (varsayılan kapalı); satıra tıklamak engeller / engeli kaldırır
     var recentRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            section("Son gelenler · engellemek için tıkla")
-            HStack(spacing: 5) {
-                ForEach(m.recent, id: \.self) { n in
-                    let b = m.blocked.contains(n)
-                    Button { m.onBlock(n) } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: b ? "nosign" : "person.fill").font(.system(size: 9, weight: .bold))
-                            Text(n).font(.system(size: 10.5, weight: .semibold, design: .rounded)).lineLimit(1)
-                        }
-                        .foregroundStyle(b ? zRed : .white.opacity(0.75))
-                        .padding(.horizontal, 8)
-                        .frame(height: 22)
-                        .background(Capsule().fill(b ? zRed.opacity(0.15) : Color.white.opacity(0.07)))
-                    }
-                    .buttonStyle(PressStyle())
-                }
+        let recent = m.recent.filter { !m.blocked.contains($0) }
+        let blocked = m.blocked.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        return VStack(alignment: .leading, spacing: 4) {
+            if !recent.isEmpty {
+                foldHeader("Son gelenler", recent.count, open: $m.showRecent)
+                if m.showRecent { ForEach(recent, id: \.self) { nameRow($0, blocked: false) } }
+            }
+            if !blocked.isEmpty {
+                foldHeader("Engellenenler", blocked.count, open: $m.showBlocked)
+                if m.showBlocked { scrollIfLong(blocked.count, VStack(spacing: 4) { ForEach(blocked, id: \.self) { nameRow($0, blocked: true) } }) }
             }
         }
     }
+
+    func foldHeader(_ title: String, _ count: Int, open: Binding<Bool>) -> some View {
+        Button { open.wrappedValue.toggle() } label: {
+            HStack(spacing: 5) {
+                section("\(title) · \(count)")
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 8, weight: .heavy))
+                    .foregroundStyle(.white.opacity(0.4))
+                    .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
+                Spacer()
+            }
+            .frame(height: 18)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+    }
+
+    func nameRow(_ n: String, blocked b: Bool) -> some View {
+        Button { m.onBlock(n) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: b ? "nosign" : "person.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(b ? zRed : .white.opacity(0.6))
+                    .frame(width: 16)
+                Text(n)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(1)
+                Spacer()
+                Text(b ? "Engeli kaldır" : "Engelle")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundStyle(b ? zGreen : zRed.opacity(0.85))
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.05)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
+/// Arama için katlar: büyük/küçük harf, şapka ve ı/i farkı yok ("Işıl" = "ışıl" = "isil" = "ISIL")
+func searchFold(_ s: String) -> String {
+    s.lowercased(with: Locale(identifier: "tr_TR")).folding(options: .diacriticInsensitive, locale: nil).replacingOccurrences(of: "ı", with: "i")
 }
 
 // MARK: Misafir çizimi
@@ -15723,6 +15803,14 @@ enum DockPetApp {
         let delegate = AppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
+        // Menü çubuğu görünmez ama ⌘X/C/V/A/Z metin kutularına Düzen menüsü üzerinden ulaşır; menüsüz uygulamada hiçbiri çalışmaz
+        let edit = NSMenu(title: "Düzen")
+        for (t, a, k) in [("Geri Al", "undo:", "z"), ("Yinele", "redo:", "Z"), ("Kes", "cut:", "x"),
+                          ("Kopyala", "copy:", "c"), ("Yapıştır", "paste:", "v"), ("Tümünü Seç", "selectAll:", "a")] {
+            edit.addItem(withTitle: t, action: Selector(a), keyEquivalent: k)
+        }
+        app.mainMenu = NSMenu()
+        app.mainMenu?.addItem(withTitle: "Düzen", action: nil, keyEquivalent: "").submenu = edit
         app.run()
     }
 }
