@@ -6227,7 +6227,7 @@ func brainHit(_ p: CGPoint, size: CGSize, s: PetState) -> Bool {
 
 enum FileKind { case pdf, document, image, video, youtube, other }
 
-enum DropAction: Hashable { case summarize, extractText, ocr, shrink, toJPG, toPNG, toHEIC, videoShrink, toMP4, audioOnly, openLink }
+enum DropAction: Hashable { case summarize, extractText, ocr, shrink, toJPG, toPNG, toHEIC, videoShrink, toMP4, audioOnly, openLink, send }
 
 struct DropOutput: Identifiable {
     let id = UUID()
@@ -6687,7 +6687,12 @@ final class DropModel: ObservableObject {
     @Published var outputs: [DropOutput] = []
     @Published var error: String?
     @Published var copied = false
+    @Published var picking = false                 // "Gönder": kime gideceği seçiliyor
+    @Published var peers: [VisitPeer] = []
+    @Published var peerQuery = ""
+    var previewNoScroll = false                    // önizleme: ImageRenderer ScrollView içeriğini çizemez
     var onAction: (DropAction) -> Void = { _ in }
+    var onSend: (VisitPeer) -> Void = { _ in }
     var onCopyText: () -> Void = {}
     var onSaveText: () -> Void = {}
     var onReveal: (URL) -> Void = { _ in }
@@ -6698,9 +6703,12 @@ final class DropModel: ObservableObject {
         kind = urls.first.map(FileChef.kind) ?? .other
         screenshot = kind == .image && urls.first.map(FileChef.isScreenshot) == true
         busy = nil; progress = nil; resultText = nil; note = nil; outputs = []; error = nil; copied = false; title = nil
+        picking = false; peerQuery = ""
     }
 
-    var actions: [(DropAction, String, String)] {
+    var actions: [(DropAction, String, String)] { kindActions + [(.send, "Gönder", "paperplane.fill")] }   // her şey ziyarete hediye gidebilir
+
+    var kindActions: [(DropAction, String, String)] {
         switch kind {
         case .pdf, .document:
             return [(.summarize, "Özetle", "sparkles"), (.extractText, "Metni çıkar", "doc.plaintext")]
@@ -6783,12 +6791,28 @@ struct DropView: View {
             }
             if let t = m.resultText { result(t) }
             if !m.outputs.isEmpty { outputs }
-            if m.actions.isEmpty {
-                Text("Bunu nasıl yiyeceğimi bilmiyorum. PDF, doküman, resim ya da video bırak.")
-                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .fixedSize(horizontal: false, vertical: true)
+            if m.picking {
+                HStack {
+                    Text("KİME GÖNDEREYİM?")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .tracking(1.2)
+                        .foregroundStyle(.white.opacity(0.4))
+                    Spacer()
+                    Button("Vazgeç") { m.picking = false }
+                        .buttonStyle(PressStyle())
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.55))
+                }
+                .padding(.horizontal, 4)
+                .padding(.bottom, -4)
+                PeerPicker(peers: m.peers, query: $m.peerQuery, noScroll: m.previewNoScroll, onPick: m.onSend)
             } else {
+                if m.kindActions.isEmpty {
+                    Text("Bunu nasıl yiyeceğimi bilmiyorum ama birine gönderebilirim.")
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text("NE YAPAYIM?")
                     .font(.system(size: 9.5, weight: .bold, design: .rounded))
                     .tracking(1.2)
@@ -6797,11 +6821,12 @@ struct DropView: View {
                     .padding(.bottom, -4)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                     ForEach(m.actions, id: \.0) { a in
+                        let off = m.busy != nil && a.0 != .send              // özetlenirken de gönderilebilir
                         PillButton(icon: a.2, title: a.1) { m.onAction(a.0) }
+                            .disabled(off)
+                            .opacity(off ? 0.4 : 1)
                     }
                 }
-                .disabled(m.busy != nil)
-                .opacity(m.busy != nil ? 0.4 : 1)
             }
         }
         .padding(14)
@@ -8573,6 +8598,9 @@ func renderPreviews(to dir: String) {
         vm.selected = "p0"
         vm.status = ("Yola çıktı: Ali'nin MacBook'u 🏃", false)
         vm.recent = ["Ali", "Zeynep", "Mert", "Elif", "Can"]
+        vm.blocked = ["Mert", "Burak", "Selin", "Kaan", "Oğuz", "Ümit"]
+        vm.showRecent = true
+        vm.showBlocked = true
         let r = ImageRenderer(content: VisitView(m: vm).background(Color(white: 0.82)))
         r.scale = 2
         if let img = r.nsImage, let tiff = img.tiffRepresentation,
@@ -8635,6 +8663,20 @@ func renderPreviews(to dir: String) {
     d3.busy = "Videoyu küçültüyorum…"
     d3.progress = 0.42
     renderDrop("drop_video", d3)
+    let d4 = DropModel()                                   // "Gönder": kime gideceği seçiliyor (kalabalık ağ: arama + kaydırma)
+    d4.reset([URL(fileURLWithPath: "/tmp/sunum.key")])
+    d4.shown = true
+    d4.previewNoScroll = true
+    d4.picking = true
+    let port4 = NWEndpoint.Port(rawValue: kVisitPort)!
+    d4.peers = ["Ali", "Zeynep", "Mert", "Elif", "Can", "Deniz"].enumerated().map { i, n in
+        VisitPeer(id: "p\(i)", name: "\(n)'in MacBook'u", endpoint: .hostPort(host: NWEndpoint.Host("10.0.0.\(i + 2)"), port: port4), isSelf: false, manual: false)
+    }
+    renderDrop("drop_send", d4)
+    let d5 = DropModel()                                   // bilinmeyen dosya: yalnız Gönder
+    d5.reset([URL(fileURLWithPath: "/tmp/arsiv.zip")])
+    d5.shown = true
+    renderDrop("drop_other", d5)
     // pano paneli
     let cm = ClipModel()
     cm.shown = true
@@ -9089,6 +9131,7 @@ final class PetController: NSObject {
         visitNet.onPeers = { [weak self] peers in
             guard let self else { return }
             self.visitModel.peers = peers
+            self.dropModel.peers = peers
             if let sel = self.visitModel.selected, !peers.contains(where: { $0.id == sel }) { self.visitModel.selected = nil }
             let others = peers.filter { !$0.isSelf }
             if self.visitModel.selected == nil && others.count == 1 { self.visitModel.selected = others[0].id }
@@ -9200,6 +9243,7 @@ final class PetController: NSObject {
         clipTimer = ct
 
         dropModel.onAction = { [weak self] in self?.runDrop($0) }
+        dropModel.onSend = { [weak self] in self?.sendDropped(to: $0) }
         dropModel.onCopyText = { [weak self] in
             guard let self, let t = self.dropModel.resultText else { return }
             NSPasteboard.general.clearContents()
@@ -9354,6 +9398,8 @@ final class PetController: NSObject {
 
     /// Ekran saati çalışmıyorsa (pencere gizli) kareyi bu sürer
     @objc func idleTick() { if CACurrentMediaTime() - last > 0.09 { tick() } }
+    /// Karakter penceresi görünmezken (ekrandan çıktı, başka Mac'e gitti) ekran saati durur; misafir/efekt varsa kareyi efekt katmanı sürer
+    @objc func fxTick() { if !panel.occlusionState.contains(.visible) { tick() } }
 
     @objc func tick() {
         let now = CACurrentMediaTime()
@@ -9743,6 +9789,7 @@ final class PetController: NSObject {
             host.autoresizingMask = [.width, .height]
             p.contentView = host
             fxHost = host
+            host.displayLink(target: self, selector: #selector(fxTick)).add(to: .main, forMode: .common)
         }
         fxClock.running = true
         p.order(.below, relativeTo: panel.windowNumber)                // zombinin arkasında, her şeyin önünde
@@ -10645,6 +10692,7 @@ final class PetController: NSObject {
     }
 
     func runDrop(_ a: DropAction) {
+        if a == .send { dropModel.picking = true; return }
         guard dropModel.busy == nil, let first = dropModel.files.first else { return }
         let all = dropModel.files
         dropModel.error = nil
@@ -10691,6 +10739,7 @@ final class PetController: NSObject {
         let progress: (Double) -> Void = { p in DispatchQueue.main.async { m.progress = p } }
 
         switch a {
+        case .send: break                                   // yukarıda: kime gideceği seçilir
         case .summarize where dropModel.kind == .youtube:
             youtubeSummary(first)
         case .openLink:
@@ -11336,6 +11385,9 @@ final class PetController: NSObject {
         visitModel.shown = false
         visitModel.showIP = false
         visitModel.showGIFs = false
+        visitModel.peerQuery = ""
+        visitModel.showRecent = false
+        visitModel.showBlocked = false
         if let m = visitMonitor { NSEvent.removeMonitor(m); visitMonitor = nil }
         if let m = visitKeyMonitor { NSEvent.removeMonitor(m); visitKeyMonitor = nil }
         visitModel.dropTarget = false
@@ -11363,8 +11415,8 @@ final class PetController: NSObject {
     }
 
     /// Sürüklenen/yapıştırılan/seçilen resmi ziyarete ekler (gönderilebilir boyuta getirir)
-    func attachImage(_ data: Data, name: String) {
-        guard visitIsOpen else { return }
+    func attachImage(_ data: Data, name: String, direct: Bool = false) {
+        guard visitIsOpen || direct else { return }
         do {
             let im = try VisitImage.prepare(data, name: name)
             visitModel.clearAttachment()
@@ -11378,8 +11430,8 @@ final class PetController: NSObject {
 
     /// Resim olmayan dosya (en fazla 100 MB). Okunmaz: karşı taraf ⬇︎'ye basınca diskten akıtılır.
     /// Metin dosyalarında ilk 250 karakter önizleme olarak gider.
-    func attachFile(_ u: URL) {
-        guard visitIsOpen else { return }
+    func attachFile(_ u: URL, direct: Bool = false) {
+        guard visitIsOpen || direct else { return }
         var isDir: ObjCBool = false
         let size = FileChef.fileSize(u)
         guard FileManager.default.fileExists(atPath: u.path, isDirectory: &isDir), !isDir.boolValue,
@@ -11405,6 +11457,26 @@ final class PetController: NSObject {
         visitModel.file = VisitFile(name: VisitFile.clean(u.lastPathComponent), size: size, peek: peek, url: u)
         visitModel.status = nil
         brainV -= 140
+    }
+
+    /// Bırakılan dosya → "Gönder" → seçilen Mac'e hemen hediye olarak gider (ziyaret paneli açılmaz). Birden çok dosyada ilki gider.
+    func sendDropped(to peer: VisitPeer) {
+        guard let u = dropModel.files.first, outgoing == nil, !visitModel.sending else { return }
+        closeDrop()
+        visitModel.clearAttachment()
+        if dropModel.kind == .youtube {
+            visitModel.youtube = VisitGift.youtubeID(SummaryCache.key(u))
+        } else if dropModel.kind == .image, let d = try? Data(contentsOf: u) {
+            attachImage(d, name: u.lastPathComponent, direct: true)
+        } else {
+            attachFile(u, direct: true)
+        }
+        guard visitModel.hasAttachment else {
+            flash = (visitModel.status?.text ?? "Bunu gönderemem 😕", 0xFFB547, CACurrentMediaTime() + 2.6); return
+        }
+        visitModel.selected = peer.id
+        visitModel.text = ""
+        sendVisit(.gift)
     }
 
     /// Panodaki YouTube bağlantısının video kimliği
@@ -11640,7 +11712,7 @@ final class PetController: NSObject {
         let text = VisitNames.clean(visitModel.text, max: 60)
         let image = visitModel.image, file = visitModel.file, yt = visitModel.youtube
         let msg = VisitMsg(t: "visit", from: VisitNames.me, id: UUID().uuidString, act: act.fallback.rawValue,
-                           text: text.isEmpty ? nil : text, delay: exitT, char: gChar.rawValue,
+                           text: text.isEmpty ? nil : text, delay: peer.isSelf ? 0 : exitT, char: gChar.rawValue,
                            move: act.fallback == act ? nil : act.rawValue,
                            gif: image?.remote?.absoluteString, img: image?.remote == nil ? image?.data : nil,
                            fname: file?.name, fsize: file?.size, fid: file.flatMap { f in f.url.map { visitNet.offer($0, size: f.size) } },
@@ -11668,9 +11740,13 @@ final class PetController: NSObject {
             self.visitModel.clearAttachment(); self.visitModel.text = ""   // gönderilen mesaj alanda kalmasın
             self.closeVisit()
             self.endGesture()
-            self.outgoing = Outgoing(phase: 0, dir: dir, homeX: self.petFrame.minX, speed: speed,
-                                     awayUntil: now + exitT + dur, to: who, screen: scr, leaveBy: now + exitT + 1)
-            self.flash = ("\(who) yolundayım! 🏃", 0xB49CFF, now + 2)
+            if peer.isSelf {                                    // test: evdeki kalır, kopyası misafir gelir; ikili hareketler görünsün
+                self.flash = ("Kopyam geliyor 👀", 0xB49CFF, now + 2)
+            } else {
+                self.outgoing = Outgoing(phase: 0, dir: dir, homeX: self.petFrame.minX, speed: speed,
+                                         awayUntil: now + exitT + dur, to: who, screen: scr, leaveBy: now + exitT + 1)
+                self.flash = ("\(who) yolundayım! 🏃", 0xB49CFF, now + 2)
+            }
             self.sqV -= 1.5; self.brainV -= 250
         }
     }
@@ -14097,6 +14173,9 @@ final class VisitModel: ObservableObject {
     @Published var ip = ""
     @Published var recent: [String] = []
     @Published var blocked: Set<String> = []
+    @Published var peerQuery = ""                  // "Kime?" listesinde arama
+    @Published var showRecent = false              // son gelenler listesi açık
+    @Published var showBlocked = false             // engellenenler listesi açık
     @Published var image: VisitImage?              // götürülecek resim/GIF
     @Published var file: VisitFile?                // ya da dosya
     @Published var youtube: String?                // ya da YouTube video kimliği
@@ -14718,7 +14797,7 @@ struct VisitView: View {
                         .lineLimit(2)
                 }
             }
-            if !m.recent.isEmpty { recentRow }
+            if !m.recent.isEmpty || !m.blocked.isEmpty { recentRow }
         }
     }
 
@@ -14830,57 +14909,8 @@ struct VisitView: View {
 
     var peerList: some View {
         VStack(spacing: 4) {
-            if m.peers.filter({ !$0.isSelf }).isEmpty {
-                HStack(spacing: 6) {
-                    ProgressView().controlSize(.small).scaleEffect(0.7)
-                    Text("Aynı ağda DockPet açık bir Mac aranıyor…")
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.6))
-                }
-                .padding(.leading, 4)
-            }
-            // 4'ten çok kişi varsa liste kaydırılır: kart pencereye sığar, başlık kesilmez (4,5 satır görünür: devamı olduğu belli)
-            let rows = VStack(spacing: 4) {
-                ForEach(m.peers) { p in
-                    Button { m.selected = p.id } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: p.isSelf ? "testtube.2" : (p.manual ? "network" : "laptopcomputer"))
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(m.selected == p.id ? zGreen : .white.opacity(0.6))
-                                .frame(width: 16)
-                            Text(p.name)
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.white.opacity(p.isSelf ? 0.6 : 0.95))
-                                .lineLimit(1)
-                            Spacer()
-                            if p.manual {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundStyle(.white.opacity(0.4))
-                                    .onTapGesture { m.onRemoveIP(p.name) }
-                            }
-                            if m.selected == p.id {
-                                Image(systemName: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(zGreen)
-                            }
-                        }
-                        .padding(.horizontal, 9)
-                        .frame(height: 28)
-                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(m.selected == p.id ? zGreen.opacity(0.16) : Color.white.opacity(0.05)))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressStyle())
-                }
-            }
-            if m.peers.count > 4 {
-                Group {
-                    if m.previewNoScroll { rows } else { ScrollView(.vertical, showsIndicators: true) { rows } }
-                }
-                .frame(height: 4 * 32 + 14, alignment: .top)
-                .clipped()
-            } else {
-                rows
-            }
+            PeerPicker(peers: m.peers, query: $m.peerQuery, selected: m.selected, noScroll: m.previewNoScroll,
+                       onRemoveIP: m.onRemoveIP, onPick: { m.selected = $0.id })
             if m.showIP {
                 HStack(spacing: 6) {
                     TextField("IP adresi, ör. 192.168.1.20", text: $m.ip)
@@ -14929,27 +14959,164 @@ struct VisitView: View {
         .disabled(off)
     }
 
+    /// Son gelenler ve engellenenler: ayrı, açılıp kapanan listeler (varsayılan kapalı); satıra tıklamak engeller / engeli kaldırır
     var recentRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            section("Son gelenler · engellemek için tıkla")
+        let recent = m.recent.filter { !m.blocked.contains($0) }
+        let blocked = m.blocked.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        return VStack(alignment: .leading, spacing: 4) {
+            if !recent.isEmpty {
+                foldHeader("Son gelenler", recent.count, open: $m.showRecent)
+                if m.showRecent { ForEach(recent, id: \.self) { nameRow($0, blocked: false) } }
+            }
+            if !blocked.isEmpty {
+                foldHeader("Engellenenler", blocked.count, open: $m.showBlocked)
+                if m.showBlocked { scrollIfLong(blocked.count, noScroll: m.previewNoScroll, VStack(spacing: 4) { ForEach(blocked, id: \.self) { nameRow($0, blocked: true) } }) }
+            }
+        }
+    }
+
+    func foldHeader(_ title: String, _ count: Int, open: Binding<Bool>) -> some View {
+        Button { open.wrappedValue.toggle() } label: {
             HStack(spacing: 5) {
-                ForEach(m.recent, id: \.self) { n in
-                    let b = m.blocked.contains(n)
-                    Button { m.onBlock(n) } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: b ? "nosign" : "person.fill").font(.system(size: 9, weight: .bold))
-                            Text(n).font(.system(size: 10.5, weight: .semibold, design: .rounded)).lineLimit(1)
+                section("\(title) · \(count)")
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 8, weight: .heavy))
+                    .foregroundStyle(.white.opacity(0.4))
+                    .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
+                Spacer()
+            }
+            .frame(height: 18)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+    }
+
+    func nameRow(_ n: String, blocked b: Bool) -> some View {
+        Button { m.onBlock(n) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: b ? "nosign" : "person.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(b ? zRed : .white.opacity(0.6))
+                    .frame(width: 16)
+                Text(n)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(1)
+                Spacer()
+                Text(b ? "Engeli kaldır" : "Engelle")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundStyle(b ? zGreen : zRed.opacity(0.85))
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.05)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
+/// Mac listesi: 4'ten çoksa arama çıkar ve liste kayar; satıra tıklamak `onPick` (ziyaret ve dosya gönderme panelleri)
+struct PeerPicker: View {
+    let peers: [VisitPeer]
+    @Binding var query: String
+    var selected: String?
+    var noScroll = false                           // önizleme: ImageRenderer ScrollView içeriğini çizemez
+    var onRemoveIP: (String) -> Void = { _ in }    // elle eklenen IP'yi listeden siler
+    let onPick: (VisitPeer) -> Void
+
+    var body: some View {
+        VStack(spacing: 4) {
+            if peers.filter({ !$0.isSelf }).isEmpty {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small).scaleEffect(0.7)
+                    Text("Aynı ağda DockPet açık bir Mac aranıyor…")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+                .padding(.leading, 4)
+            }
+            let q = searchFold(query.trimmingCharacters(in: .whitespaces))
+            let shown = q.isEmpty ? peers : peers.filter { searchFold($0.name).contains(q) }
+            if peers.count > 4 {                                  // liste kaydırılıyorsa arama çıkar
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.45))
+                    TextField("Mac ara", text: $query)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                    if !query.isEmpty {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.white.opacity(0.4))
+                            .onTapGesture { query = "" }
+                    }
+                }
+                .padding(.horizontal, 9)
+                .frame(height: 26)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.07)))
+                if shown.isEmpty {
+                    Text("Eşleşen Mac yok")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .padding(.leading, 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            let rows = VStack(spacing: 4) {
+                ForEach(shown) { p in
+                    Button { onPick(p) } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: p.isSelf ? "testtube.2" : (p.manual ? "network" : "laptopcomputer"))
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(selected == p.id ? zGreen : .white.opacity(0.6))
+                                .frame(width: 16)
+                            Text(p.name)
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white.opacity(p.isSelf ? 0.6 : 0.95))
+                                .lineLimit(1)
+                            Spacer()
+                            if p.manual {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(.white.opacity(0.4))
+                                    .onTapGesture { onRemoveIP(p.name) }
+                            }
+                            if selected == p.id {
+                                Image(systemName: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(zGreen)
+                            }
                         }
-                        .foregroundStyle(b ? zRed : .white.opacity(0.75))
-                        .padding(.horizontal, 8)
-                        .frame(height: 22)
-                        .background(Capsule().fill(b ? zRed.opacity(0.15) : Color.white.opacity(0.07)))
+                        .padding(.horizontal, 9)
+                        .frame(height: 28)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(selected == p.id ? zGreen.opacity(0.16) : Color.white.opacity(0.05)))
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(PressStyle())
                 }
             }
+            scrollIfLong(shown.count, noScroll: noScroll, rows)
         }
     }
+}
+
+/// 4'ten uzun liste kaydırılır: kart pencereye sığar, başlık kesilmez (4,5 satır görünür: devamı olduğu belli)
+@ViewBuilder func scrollIfLong<V: View>(_ n: Int, noScroll: Bool, _ rows: V) -> some View {
+    if n > 4 {
+        Group {
+            if noScroll { rows } else { ScrollView(.vertical, showsIndicators: true) { rows } }
+        }
+        .frame(height: 4 * 32 + 14, alignment: .top)
+        .clipped()
+    } else {
+        rows
+    }
+}
+
+/// Arama için katlar: büyük/küçük harf, şapka ve ı/i farkı yok ("Işıl" = "ışıl" = "isil" = "ISIL")
+func searchFold(_ s: String) -> String {
+    s.lowercased(with: Locale(identifier: "tr_TR")).folding(options: .diacriticInsensitive, locale: nil).replacingOccurrences(of: "ı", with: "i")
 }
 
 // MARK: Misafir çizimi
@@ -15723,6 +15890,14 @@ enum DockPetApp {
         let delegate = AppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
+        // Menü çubuğu görünmez ama ⌘X/C/V/A/Z metin kutularına Düzen menüsü üzerinden ulaşır; menüsüz uygulamada hiçbiri çalışmaz
+        let edit = NSMenu(title: "Düzen")
+        for (t, a, k) in [("Geri Al", "undo:", "z"), ("Yinele", "redo:", "Z"), ("Kes", "cut:", "x"),
+                          ("Kopyala", "copy:", "c"), ("Yapıştır", "paste:", "v"), ("Tümünü Seç", "selectAll:", "a")] {
+            edit.addItem(withTitle: t, action: Selector(a), keyEquivalent: k)
+        }
+        app.mainMenu = NSMenu()
+        app.mainMenu?.addItem(withTitle: "Düzen", action: nil, keyEquivalent: "").submenu = edit
         app.run()
     }
 }

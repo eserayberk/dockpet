@@ -21,3 +21,7 @@ xcuserdata/
 # Araç önbellekleri
 .cache/
 .claude/
+
+# Derleme çıktıları: ./build.sh ve ./package.sh üretir; release'ler CI'da kaynaktan derlenir (release.yml)
+DockPet.app/
+dist/
