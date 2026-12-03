@@ -2676,8 +2676,11 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
         if hg > 0 { ag.scale(1 + 0.35 * hg, 1 + 0.35 * hg, around: sh) }
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
         let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp
+        // kalkık kol kısa kalırsa yanakların arkasında kaybolur: poz, gerinme, esneme ve nöbette uzar
+        let reach: CGFloat = panic ? 0 : max(s.posing || s.stretching ? 1 : 0, s.yawn, min(1, s.rage * 2))
         if waveHand { ag.scale(1.5, 1.5, around: sh) }
         else if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
+        else if reach > 0 { ag.scale(1 + 0.5 * reach, 1 + 0.5 * reach, around: sh) }
         let hand = pt(sh.x + side * 34, sh.y + 90)
         let fingers = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil))
         var arm = Path()
@@ -2894,10 +2897,10 @@ func drawFoxMouth(_ g: GraphicsContext, s: PetState, howl: CGFloat) {
 
 /// Pati paleti: krem tüy, turuncu tekir lekeler, pembe kulak içi ve tasma, altın zil, lila yün yumağı
 enum CK {
-    static let fur: UInt32 = 0xFFE2C2, furShade: UInt32 = 0xF2BB8C, ginger: UInt32 = 0xFFA24E, gingerDeep: UInt32 = 0xF0863A, edge: UInt32 = 0xDC9560
+    static let fur: UInt32 = 0xFFC08A, furShade: UInt32 = 0xF09A5C, ginger: UInt32 = 0xF07E34, gingerDeep: UInt32 = 0xD8641E, edge: UInt32 = 0xC9763E
     static let pink: UInt32 = 0xFFAFC4, nose: UInt32 = 0xFF7FA0, line: UInt32 = 0x6B3E2E, blush: UInt32 = 0xFF8FB0
     static let eyeTop: UInt32 = 0x2C1E4A, eyeLow: UInt32 = 0x6A5BD8, collar: UInt32 = 0xFF6FA8, bell: UInt32 = 0xFFD54A
-    static let yarn: UInt32 = 0xC9A8FF, yarnDeep: UInt32 = 0x9A72F0, glow: UInt32 = 0xFF9452
+    static let yarn: UInt32 = 0xC9A8FF, yarnDeep: UInt32 = 0x9A72F0, glow: UInt32 = 0xFF7A2A
 }
 
 /// Pati şekilleri (SVG koordinatı: ayak ortası 455,792)
@@ -6973,12 +6976,34 @@ func renderPreviews(to dir: String) {
     cases += [("aira_hang_head", hanging(.aira, 455, 130, 22, 40)), ("aira_hang_foot", hanging(.aira, 500, 780, -172, -160)),
               ("aira_hang_hand", hanging(.aira, 652, 696, -139, -120))]
 
+    // 11. bölüm: her karakterin zorunlu poz önizlemeleri; elle yazılmamış olanları tamamla
+    for k in CharKind.allCases where k != .zombie {
+        let x = k.rawValue
+        let std: [(String, (PetState) -> Void)] = [
+            ("walk", { $0.walking = true; $0.walkPhase = 1.3; $0.look = CGPoint(x: 1, y: 0.1) }),
+            ("land", { $0.squash = 0.18; $0.headDY = 16; $0.brainDY = -32; $0.brainTilt = 4 }),
+            ("yawn", { $0.bored = 1; $0.yawn = 1; $0.mouth = 1.3 }),
+            ("stretch", { $0.stretching = true }),
+            ("typing", { $0.typing = 1 }),
+            ("pose", { $0.posing = true; $0.mouth = 1.15 }),
+            ("dizzy", { $0.dizzy = 1 }),
+            ("finger", { $0.anger = 0.75; $0.gesture = .finger; $0.gestureP = 0.5; $0.gestureSide = -1; $0.mouth = 1.15 }),
+        ]
+        for (n, f) in std where !cases.contains(where: { $0.0 == "\(x)_\(n)" }) {
+            cases.append(("\(x)_\(n)", { gChar = k; f($0) }))
+        }
+        if !cases.contains(where: { $0.0 == "\(x)_hang_head" }) {
+            cases += [("\(x)_hang_head", hanging(k, 455, 130, 22, 40)), ("\(x)_hang_foot", hanging(k, 500, 780, -172, -160)),
+                      ("\(x)_hang_hand", hanging(k, 652, 696, -139, -120))]
+        }
+    }
+
     for (name, setup) in cases {
         let s = PetState()
         gSize = 1
         gChar = .zombie
         setup(s)
-        let r = ImageRenderer(content: PetStill(state: s, t: 1.0, backdrop: name.hasPrefix("blob") || name.hasPrefix("aira") || name.hasPrefix("komiser") || name.hasPrefix("pati") || name.hasPrefix("fox")))
+        let r = ImageRenderer(content: PetStill(state: s, t: 1.0, backdrop: CharKind.allCases.contains { $0 != .zombie && name.hasPrefix($0.rawValue + "_") }))
         r.scale = 3
         if let img = r.nsImage, let tiff = img.tiffRepresentation,
            let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
@@ -7183,7 +7208,7 @@ func renderPreviews(to dir: String) {
         }
     }
     gSize = 1
-    for kind in [CharKind.blob, .komiser, .pati, .fox] {
+    for kind in CharKind.allCases where kind != .zombie {
         let r = ImageRenderer(content: BlobSheet(kind: kind))
         r.scale = 2
         if let img = r.nsImage, let tiff = img.tiffRepresentation,
