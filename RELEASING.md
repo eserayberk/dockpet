@@ -13,7 +13,7 @@ git push origin v1.1
 1. Etiket push'lanınca `.github/workflows/release.yml` bir macOS makinesinde (`macos-26`, Xcode 26) çalışır.
 2. `./package.sh` Apple Silicon + Intel için `dist/DockPet.dmg`'yi derler. Uygulamanın sürümü etiketten gelir (`v1.1` → `1.1`).
 3. Aynı adla bir GitHub release'i açılır, DMG ona eklenir, sürüm notları commit'lerden otomatik yazılır.
-4. Kurulu DockPet'ler açıldıktan 30 sn sonra ve sonra 6 saatte bir son release'e bakar. Daha yeni bir sürüm varsa
+4. Kurulu DockPet'ler açıldıktan 30 sn sonra ve sonra 30 dakikada bir son release'e bakar. Daha yeni bir sürüm varsa
    DMG'yi indirir, kendini kapatır, yeni sürümü eskisinin yerine koyar ve yeniden açılır. Kimseye bir şey sorulmaz.
 
 İlerlemeyi GitHub'da **Actions** sekmesinden izleyebilirsin; birkaç dakika sürer.
