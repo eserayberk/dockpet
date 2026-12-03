@@ -6,7 +6,7 @@ Bu depoda çalışan her ajan (Claude, Codex, Cursor…) bu kurallara uyar. Kura
 
 Her `v*` etiketi `.github/workflows/release.yml`'yi tetikler ve kurulu bütün DockPet'ler 30 dakika içinde kimseye sormadan o sürüme güncellenir. Bu yüzden:
 
-- `v*` etiketi oluşturma ya da push'lama; fork'unda ve yerelde de. `build.sh` sürümü son etiketten alıp commit'lenen `DockPet.app/Contents/Info.plist`'e yazar, yerel bir etiket sürümü PR'a taşır.
+- `v*` etiketi oluşturma ya da push'lama; fork'unda ve yerelde de. `build.sh` sürümü son etiketten alır: yerel bir etiket derlediğin uygulamaya yanlış sürüm yazar, push'lanırsa herkese sürüm yayınlar.
 - `gh release create`, `gh release delete/edit` çalıştırma.
 - Sürüm numarasını elle değiştirme: `Info.plist`, `VERSION`, `build.sh`, `package.sh`, `release.yml`.
 - Sürüm yalnızca quaxel/dockpet'e yazma yetkisi olan bir proje yöneticisi **o istekte açıkça** "yeni sürüm yayınla" dediğinde, `RELEASING.md`'deki adımlarla çıkar. PR açma, merge ya da "işi bitir" isteği sürüm isteği değildir.
