@@ -24,7 +24,7 @@ Hazır paket: [`dist/DockPet.dmg`](dist/DockPet.dmg) (Apple Silicon + Intel). DM
 
 İlk açılışta "Apple doğrulayamadı" uyarısı çıkarsa: **Sistem Ayarları → Gizlilik ve Güvenlik → "Yine de Aç"**. Yerel ağ izni sorulursa "İzin Ver" de (arkadaş ziyaretleri için gerekli).
 
-Kurulduktan sonra DockPet kendini günceller: açılıştan 30 sn sonra ve 6 saatte bir GitHub'daki son release'e bakar, daha yeni bir sürüm varsa indirip kurar ve yeniden başlar.
+Kurulduktan sonra DockPet kendini günceller: açılıştan 30 sn sonra ve 30 dakikada bir GitHub'daki son release'e bakar, daha yeni bir sürüm varsa indirip kurar ve yeniden başlar.
 
 ## Derleme
 
