@@ -5231,10 +5231,11 @@ struct SettingsView: View {
                     Image(systemName: "arrow.counterclockwise").font(.system(size: 10, weight: .bold))
                     Text("Varsayılanlara dön").font(.system(size: 11, weight: .semibold, design: .rounded))
                 }
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(.white.opacity(0.9))
                 .padding(.horizontal, 10)
                 .frame(height: 24)
-                .background(Capsule().fill(.white.opacity(0.07)))
+                .background(Capsule().fill(.white.opacity(0.08)))
+                .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1))
             }
             .buttonStyle(PressStyle())
         }
@@ -5692,8 +5693,8 @@ struct ZSwitch: View {
     let isOn: Bool
     var body: some View {
         ZStack {
-            Capsule().fill(isOn ? zGreen : Color.white.opacity(0.14))
-            Capsule().strokeBorder(.white.opacity(isOn ? 0 : 0.12), lineWidth: 1)
+            Capsule().fill(isOn ? zGreen : Color.white.opacity(0.2))      // kapalıyken de anahtar olduğu belli olsun
+            Capsule().strokeBorder(.white.opacity(isOn ? 0 : 0.2), lineWidth: 1)
             Circle()
                 .fill(.white)
                 .shadow(color: .black.opacity(0.3), radius: 1.5, x: 0, y: 1)
@@ -5763,26 +5764,147 @@ struct ToggleRow: View {
 /// Önizleme çiziliyor (--render): ImageRenderer ScrollView içeriğini çizemez
 var gRenderingPreviews = false
 
-/// Panel içeriği pencereye sığmazsa kaydırılır: kart hiçbir zaman kesilmez
+/// Panel içeriği: sığarsa içeriği kadar uzar, sığmazsa kayar; kart hiçbir zaman kesilmez.
+/// Hep aynı ScrollView'dur (ViewThatFits gibi düz görünümle yeni bir ScrollView arasında geçiş yapmaz): bölüm açılınca
+/// kaydırma en başa dönmez, yazı kutusunun odağı kaybolmaz ve `ScrollViewReader` + `reveal` ile açılan bölüm görünür alana kaydırılır.
 struct FitOrScroll<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         if gRenderingPreviews {
             content
         } else {
-            ViewThatFits(in: .vertical) {
-                content
+            HugHeight {
                 ScrollView(.vertical, showsIndicators: true) { content }
+                    .scrollBounceBehavior(.basedOnSize)
             }
         }
     }
 }
 
+/// Tek alt görünümü ideal yüksekliğinde tutar (ScrollView için: içeriğinin yüksekliği), önerilen yükseklikten fazla değil
+struct HugHeight: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let s = subviews.first else { return .zero }
+        let ideal = s.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: ideal.width, height: min(ideal.height, proposal.height ?? .infinity))
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: b.origin, proposal: ProposedViewSize(b.size))
+    }
+}
+
+/// Yeni açılan bölümü görünür alana kaydırır: yeni satırlar yerleştikten sonra, en az kaydırmayla (zaten görünüyorsa kıpırdamaz)
+func reveal(_ id: String, _ proxy: ScrollViewProxy) {
+    DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(id) } }
+}
+
+/// Basınca küçülür, üstüne gelince hafifçe parlar: tıklanabilir olduğu belli olsun (devre dışıysa parlamaz).
+/// `glow: false`: etiketi AppKit görünümü olan butonlar (GIF ızgarası) için
 struct PressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: configuration.isPressed)
+    var glow = true
+    func makeBody(configuration: Configuration) -> some View { Pressable(configuration: configuration, glow: glow) }
+    private struct Pressable: View {
+        let configuration: Configuration
+        let glow: Bool
+        @Environment(\.isEnabled) private var enabled
+        @State private var hover = false
+        var body: some View {
+            configuration.label
+                .brightness(glow && hover && enabled ? 0.08 : 0)
+                .scaleEffect(configuration.isPressed ? 0.94 : 1)
+                .onHover { hover = $0 }
+                .animation(.easeOut(duration: 0.12), value: hover)
+                .animation(.spring(response: 0.2, dampingFraction: 0.6), value: configuration.isPressed)
+        }
+    }
+}
+
+/// Yazı kutusu: kartın içine gömülü koyu zemin, görünür kenar, odakta yeşil çerçeve, okunur yer tutucu.
+/// Kutunun her yerine tıklamak odaklar. `search`: büyüteç ve temizle düğmesi; `secure`: gizli (API anahtarı).
+struct ZField: View {
+    let placeholder: String
+    @Binding var text: String
+    var search = false
+    var secure = false
+    var mono = false
+    @FocusState private var focused: Bool
+    @State private var hover = false
+
+    var body: some View {
+        HStack(spacing: 7) {
+            if search {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(focused ? zGreen : .white.opacity(0.65))
+            }
+            Group {
+                if secure { SecureField("", text: $text) } else { TextField("", text: $text) }
+            }
+            .textFieldStyle(.plain)
+            .focused($focused)
+            .accessibilityLabel(placeholder)
+            .placeholder(placeholder, when: text.isEmpty)
+            .font(.system(size: 12, weight: .medium, design: mono && !text.isEmpty ? .monospaced : .rounded))
+            .foregroundStyle(.white)
+            if search && !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                }
+                .buttonStyle(PressStyle())
+                .help("Temizle")
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.black.opacity(focused ? 0.34 : 0.26)))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .strokeBorder(focused ? zGreen.opacity(0.85) : .white.opacity(hover ? 0.3 : 0.18), lineWidth: focused ? 1.5 : 1))
+        .contentShape(Rectangle())
+        .onTapGesture { focused = true }
+        .onHover { hover = $0 }
+        .animation(.easeOut(duration: 0.12), value: focused)
+        .animation(.easeOut(duration: 0.12), value: hover)
+    }
+}
+
+extension View {
+    /// Sistemin soluk yer tutucusu yerine okunur olanı (metin boşken; tıklamayı alttaki kutuya bırakır)
+    func placeholder(_ s: String, when empty: Bool) -> some View {
+        overlay(alignment: .leading) {
+            if empty { Text(s).foregroundStyle(.white.opacity(0.5)).lineLimit(1).allowsHitTesting(false) }
+        }
+    }
+}
+
+/// Küçük yazılı buton görünümü (Vazgeç, Ekle, Engelle…): renkli kapsül; `filled` ana eylem
+struct Chip: View {
+    let title: String
+    var icon: String? = nil
+    var color: Color = zGreen
+    var filled = false
+    var body: some View {
+        HStack(spacing: 4) {
+            if let icon { Image(systemName: icon).font(.system(size: 9, weight: .heavy)) }
+            Text(title).font(.system(size: 10.5, weight: .bold, design: .rounded)).lineLimit(1)
+        }
+        .foregroundStyle(filled ? hex(0x1E1A2E) : color)
+        .padding(.horizontal, 9)
+        .frame(height: 22)
+        .background(Capsule().fill(filled ? color : color.opacity(0.16)))
+        .fixedSize()
+        .contentShape(Capsule())
+    }
+}
+
+struct ChipButton: View {
+    let title: String
+    var icon: String? = nil
+    var color: Color = zGreen
+    var filled = false
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) { Chip(title: title, icon: icon, color: color, filled: filled) }
+            .buttonStyle(PressStyle())
     }
 }
 
@@ -5966,7 +6088,7 @@ struct ClipboardView: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            FitOrScroll { card }                                       // küçük ekranda kart kesilmez, kayar
+            card
             Tail()
                 .fill(hex(0x1E1A2E))
                 .frame(width: 20, height: 10)
@@ -6006,7 +6128,24 @@ struct ClipboardView: View {
                 }
                 CloseButton(action: m.onClose)
             }
+            FitOrScroll { list }                                       // küçük ekranda kart kesilmez, liste kayar
+        }
+        .padding(14)
+        .frame(width: kClipCardWidth)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(LinearGradient(colors: [hex(0x2F2949), hex(0x1E1A2E)], startPoint: .top, endPoint: .bottom))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [zPink.opacity(0.55), zPink.opacity(0.12)],
+                                             startPoint: .top, endPoint: .bottom), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.45), radius: 12, x: 0, y: 5)
+    }
 
+    var list: some View {
+        VStack(alignment: .leading, spacing: 10) {
             if m.items.isEmpty {
                 VStack(spacing: 6) {
                     Image(systemName: "doc.on.clipboard")
@@ -6036,18 +6175,6 @@ struct ClipboardView: View {
             .foregroundStyle(.white.opacity(0.38))
             .padding(.leading, 2)
         }
-        .padding(14)
-        .frame(width: kClipCardWidth)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(LinearGradient(colors: [hex(0x2F2949), hex(0x1E1A2E)], startPoint: .top, endPoint: .bottom))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(LinearGradient(colors: [zPink.opacity(0.55), zPink.opacity(0.12)],
-                                             startPoint: .top, endPoint: .bottom), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.45), radius: 12, x: 0, y: 5)
     }
 }
 
@@ -6769,7 +6896,7 @@ struct DropView: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            FitOrScroll { card }                                       // küçük ekranda kart kesilmez, kayar
+            card
             Tail()
                 .fill(hex(0x1E1A2E))
                 .frame(width: 20, height: 10)
@@ -6787,6 +6914,30 @@ struct DropView: View {
     var card: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
+            // küçük ekranda kart kesilmez, içerik kayar; "Gönder"le açılan Mac listesi görünür alana gelir
+            ScrollViewReader { proxy in
+                FitOrScroll { content }
+                    .onChange(of: m.picking) { _, v in if v { reveal("picker", proxy) } }
+            }
+        }
+        .padding(14)
+        .frame(width: kDropCardWidth)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(LinearGradient(colors: [hex(0x2F2949), hex(0x1E1A2E)], startPoint: .top, endPoint: .bottom))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [zGreen.opacity(0.55), zGreen.opacity(0.12)],
+                                             startPoint: .top, endPoint: .bottom), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.45), radius: 12, x: 0, y: 5)
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: m.busy)
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: m.outputs.count)
+    }
+
+    var content: some View {
+        VStack(alignment: .leading, spacing: 10) {
             if let b = m.busy {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack(spacing: 8) {
@@ -6815,20 +6966,19 @@ struct DropView: View {
             if let t = m.resultText { result(t) }
             if !m.outputs.isEmpty { outputs }
             if m.picking {
-                HStack {
-                    Text("KİME GÖNDEREYİM?")
-                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                        .tracking(1.2)
-                        .foregroundStyle(.white.opacity(0.4))
-                    Spacer()
-                    Button("Vazgeç") { m.picking = false }
-                        .buttonStyle(PressStyle())
-                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.55))
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("KİME GÖNDEREYİM?")
+                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                            .tracking(1.2)
+                            .foregroundStyle(.white.opacity(0.4))
+                        Spacer()
+                        ChipButton(title: "Vazgeç", icon: "xmark", color: .white) { m.picking = false }
+                    }
+                    .padding(.leading, 4)
+                    PeerPicker(peers: m.peers, query: $m.peerQuery, noScroll: m.previewNoScroll, onPick: m.onSend)
                 }
-                .padding(.horizontal, 4)
-                .padding(.bottom, -4)
-                PeerPicker(peers: m.peers, query: $m.peerQuery, noScroll: m.previewNoScroll, onPick: m.onSend)
+                .id("picker")
             } else {
                 if m.kindActions.isEmpty {
                     Text("Bunu nasıl yiyeceğimi bilmiyorum ama birine gönderebilirim.")
@@ -6852,20 +7002,6 @@ struct DropView: View {
                 }
             }
         }
-        .padding(14)
-        .frame(width: kDropCardWidth)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(LinearGradient(colors: [hex(0x2F2949), hex(0x1E1A2E)], startPoint: .top, endPoint: .bottom))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(LinearGradient(colors: [zGreen.opacity(0.55), zGreen.opacity(0.12)],
-                                             startPoint: .top, endPoint: .bottom), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.45), radius: 12, x: 0, y: 5)
-        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: m.busy)
-        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: m.outputs.count)
     }
 
     var header: some View {
@@ -7384,7 +7520,7 @@ struct ChatView: View {
                     }
                     .padding(.vertical, 2)
                 }
-                .frame(height: 300)
+                .frame(maxHeight: 300)                                  // kısa pencerede küçülür, yazı kutusu kesilmez
                 .onChange(of: m.messages) { _, msgs in
                     if let last = msgs.last { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(last.id, anchor: .bottom) } }
                 }
@@ -7395,8 +7531,10 @@ struct ChatView: View {
 
     var inputRow: some View {
         HStack(spacing: 8) {
-            TextField("Bir şey sor…", text: $m.input, axis: .vertical)
+            TextField("", text: $m.input, axis: .vertical)
                 .textFieldStyle(.plain)
+                .accessibilityLabel("Bir şey sor")
+                .placeholder("Bir şey sor…", when: m.input.isEmpty)
                 .font(.system(size: 12.5, weight: .medium, design: .rounded))
                 .foregroundStyle(.white)
                 .lineLimit(1...4)
@@ -7416,8 +7554,12 @@ struct ChatView: View {
         .padding(.leading, 12)
         .padding(.trailing, 5)
         .padding(.vertical, 5)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.black.opacity(0.25)))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(focused ? zClaude.opacity(0.6) : .white.opacity(0.1), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.black.opacity(focused ? 0.34 : 0.26)))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .strokeBorder(focused ? zClaude.opacity(0.85) : .white.opacity(0.18), lineWidth: focused ? 1.5 : 1))
+        .contentShape(Rectangle())
+        .onTapGesture { focused = true }                               // kutunun her yeri odaklar
+        .animation(.easeOut(duration: 0.12), value: focused)
     }
 
     func send() {
@@ -7551,30 +7693,10 @@ struct ClaudeRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             switch m.claudeStatus {
             case .ready:
-                Button(action: m.onClaudeModel) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 8.5, weight: .bold))
-                        Text(m.claudeModel).font(.system(size: 10.5, weight: .bold, design: .rounded))
-                    }
-                    .foregroundStyle(zClaude)
-                    .padding(.horizontal, 8)
-                    .frame(height: 22)
-                    .background(Capsule().fill(zClaude.opacity(0.14)))
-                    .fixedSize()
-                }
-                .buttonStyle(PressStyle())
-                .help("Modeli değiştir")
+                ChipButton(title: m.claudeModel, icon: "arrow.triangle.2.circlepath", color: zClaude, action: m.onClaudeModel)
+                    .help("Modeli değiştir")
             case .loggedOut:
-                Button(action: m.onClaudeLogin) {
-                    Text("Giriş yap")
-                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(hex(0x1E1A2E))
-                        .padding(.horizontal, 9)
-                        .frame(height: 22)
-                        .background(Capsule().fill(zClaude))
-                        .fixedSize()
-                }
-                .buttonStyle(PressStyle())
+                ChipButton(title: "Giriş yap", color: zClaude, filled: true, action: m.onClaudeLogin)
             case .checking:
                 ProgressView().controlSize(.small)
             case .notFound:
@@ -7629,16 +7751,7 @@ struct UpdateRow: View {
             case .checking, .installing:
                 ProgressView().controlSize(.small)
             default:
-                Button(action: m.onUpdate) {
-                    Text(isNew ? "Güncelle" : "Denetle")
-                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(isNew ? hex(0x1E1A2E) : zGreen)
-                        .padding(.horizontal, 9)
-                        .frame(height: 22)
-                        .background(Capsule().fill(isNew ? zGreen : zGreen.opacity(0.14)))
-                        .fixedSize()
-                }
-                .buttonStyle(PressStyle())
+                ChipButton(title: isNew ? "Güncelle" : "Denetle", filled: isNew, action: m.onUpdate)
             }
         }
         .padding(.horizontal, 8)
@@ -7866,9 +7979,9 @@ struct PasteKeyButton: View {
         } label: {
             Image(systemName: "doc.on.clipboard")
                 .font(.system(size: size * 0.42, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(.white.opacity(0.85))
                 .frame(width: size, height: size)
-                .background(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).fill(.white.opacity(0.07)))
+                .background(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).fill(.white.opacity(0.08)))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -7886,24 +7999,10 @@ struct KlipyRow: View {
             row
             if editing {
                 HStack(spacing: 6) {
-                    SecureField("API anahtarı", text: $input)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    ZField(placeholder: "API anahtarı", text: $input, secure: true, mono: true)
                         .onSubmit(save)
-                        .padding(.horizontal, 8)
-                        .frame(height: 24)
-                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.white.opacity(0.07)))
-                    PasteKeyButton { input = $0 }
-                    Button(action: save) {
-                        Text("Kaydet")
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(hex(0x1E1A2E))
-                            .padding(.horizontal, 9)
-                            .frame(height: 22)
-                            .background(Capsule().fill(zGreen))
-                            .fixedSize()
-                    }
-                    .buttonStyle(PressStyle())
+                    PasteKeyButton(size: 30) { input = $0 }
+                    ChipButton(title: "Kaydet", filled: true, action: save)
                 }
             }
         }
@@ -7918,18 +8017,6 @@ struct KlipyRow: View {
         userKey = k
         input = ""
         editing = false
-    }
-    private func pill(_ t: String, _ c: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(t)
-                .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                .foregroundStyle(c)
-                .padding(.horizontal, 9)
-                .frame(height: 22)
-                .background(Capsule().fill(c.opacity(0.14)))
-                .fixedSize()
-        }
-        .buttonStyle(PressStyle())
     }
     private var row: some View {
         HStack(spacing: 10) {
@@ -7951,12 +8038,12 @@ struct KlipyRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if editing {
-                pill("Vazgeç", .white.opacity(0.7)) { editing = false; input = "" }
+                ChipButton(title: "Vazgeç", color: .white) { editing = false; input = "" }
             } else {
-                pill(userKey.isEmpty ? "Gir" : "Değiştir", zGreen) { editing = true }
+                ChipButton(title: userKey.isEmpty ? "Gir" : "Değiştir") { editing = true }
                     .help("Kendi KLIPY anahtarını gir")
                 if !userKey.isEmpty {
-                    pill("Sil", zRed) { UserDefaults.standard.removeObject(forKey: "klipyKey") }
+                    ChipButton(title: "Sil", color: zRed) { UserDefaults.standard.removeObject(forKey: "klipyKey") }
                         .help("Anahtarı bu Mac'ten sil")
                 }
             }
@@ -8627,6 +8714,7 @@ func renderPreviews(to dir: String) {
         vm.blocked = ["Mert", "Burak", "Selin", "Kaan", "Oğuz", "Ümit"]
         vm.showRecent = true
         vm.showBlocked = true
+        vm.showIP = true
         let r = ImageRenderer(content: VisitView(m: vm).background(Color(white: 0.82)))
         r.scale = 2
         if let img = r.nsImage, let tiff = img.tiffRepresentation,
@@ -14425,9 +14513,9 @@ struct GifPickerView: View {
     }
     private var backButton: some View {
         Button(action: onBack) {
-            Image(systemName: "chevron.left").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+            Image(systemName: "chevron.left").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.85))
                 .frame(width: 30, height: 30)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.07)))
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.08)))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -14445,13 +14533,8 @@ struct GifPickerView: View {
                 .foregroundStyle(.white.opacity(0.6))
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 6) {
-                SecureField("API anahtarı", text: $p.keyInput)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                ZField(placeholder: "API anahtarı", text: $p.keyInput, secure: true, mono: true)
                     .onSubmit { p.saveKey() }
-                    .padding(.horizontal, 10)
-                    .frame(height: 30)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.07)))
                 PasteKeyButton(size: 30) { p.keyInput = $0 }
                 Button { p.saveKey() } label: {
                     Text("Kaydet")
@@ -14475,25 +14558,10 @@ struct GifPickerView: View {
     private var picker: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Button(action: onBack) {
-                    Image(systemName: "chevron.left").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.7))
-                        .frame(width: 30, height: 30)
-                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.07)))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(PressStyle())
-                .help("Geri")
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
-                    TextField("Search KLIPY", text: $p.query)                  // KLIPY şartı: yer tutucu metin bu olmalı
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .onChange(of: p.query) { _, _ in p.queryChanged() }
-                        .onSubmit { p.reload() }
-                }
-                .padding(.horizontal, 10)
-                .frame(height: 30)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.07)))
+                backButton
+                ZField(placeholder: "Search KLIPY", text: $p.query, search: true)   // KLIPY şartı: yer tutucu metin bu olmalı
+                    .onChange(of: p.query) { _, _ in p.queryChanged() }
+                    .onSubmit { p.reload() }
             }
             Text(p.query.trimmingCharacters(in: .whitespaces).isEmpty ? "TRENDLER" : "SONUÇLAR")
                 .font(.system(size: 9.5, weight: .heavy, design: .rounded))
@@ -14516,7 +14584,7 @@ struct GifPickerView: View {
                                 }
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(PressStyle())
+                        .buttonStyle(PressStyle(glow: false))                     // RemoteGIF AppKit görünümü: parlatma filtresi ona uygulanmaz
                         .disabled(p.picking != nil)
                         .help(g.title)
                         .onAppear { p.more(after: g) }
@@ -14533,7 +14601,7 @@ struct GifPickerView: View {
                 }
             }
             .scrollIndicators(.never)
-            .frame(height: 400)
+            .frame(maxHeight: 400)                                     // kısa pencerede küçülür, başlık ve arama kesilmez
             HStack {
                 Spacer()
                 Text("Powered by KLIPY")
@@ -14773,10 +14841,12 @@ struct VisitView: View {
             if m.showGIFs {
                 GifPickerView(p: m.gifs, onPick: m.onPickGIF, onBack: { m.showGIFs = false })
             } else {
-                // küçük ekranda / çok Mac varken kart pencereye sığmazsa kaydırılır
-                ViewThatFits(in: .vertical) {
-                    form
-                    ScrollView { form }.scrollIndicators(.never)
+                // küçük ekranda / çok Mac varken kart pencereye sığmazsa kaydırılır; açılan liste ve durum satırı görünür alana gelir
+                ScrollViewReader { proxy in
+                    FitOrScroll { form }
+                        .onChange(of: m.showRecent) { _, v in if v { reveal("recent", proxy) } }
+                        .onChange(of: m.showBlocked) { _, v in if v { reveal("blocked", proxy) } }
+                        .onChange(of: m.status?.text) { _, v in if v != nil { reveal("status", proxy) } }
                 }
             }
         }
@@ -14798,12 +14868,7 @@ struct VisitView: View {
             section("Kime?")
             peerList
             section("Mesaj (isteğe bağlı)")
-            TextField("Ör. Toplantıya gel!", text: $m.text)
-                .textFieldStyle(.plain)
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .padding(.horizontal, 10)
-                .frame(height: 30)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.07)))
+            ZField(placeholder: "Ör. Toplantıya gel!", text: $m.text)
                 .onChange(of: m.text) { _, v in if v.count > 60 { m.text = String(v.prefix(60)) } }
             section("Resim, GIF, dosya ya da YouTube (isteğe bağlı)")
             imageRow
@@ -14823,6 +14888,7 @@ struct VisitView: View {
                         .foregroundStyle(.white.opacity(0.8))
                         .lineLimit(2)
                 }
+                .id("status")
             }
             if !m.recent.isEmpty || !m.blocked.isEmpty { recentRow }
         }
@@ -14869,11 +14935,7 @@ struct VisitView: View {
                             .foregroundStyle(.white.opacity(0.45))
                     }
                     Spacer(minLength: 4)
-                    Button { m.clearAttachment() } label: {
-                        Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.5))
-                            .frame(width: 22, height: 22).contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressStyle())
+                    CloseButton(action: m.clearAttachment).help("Eki kaldır")
                 }
                 .padding(.horizontal, 8)
                 .frame(height: 52)
@@ -14899,12 +14961,12 @@ struct VisitView: View {
                     Text("Seç, sürükle ya da ⌘V")
                         .font(.system(size: 11, weight: .medium, design: .rounded))
                 }
-                .foregroundStyle(m.dropTarget ? zGreen : .white.opacity(0.55))
+                .foregroundStyle(m.dropTarget ? zGreen : .white.opacity(0.85))
                 .frame(maxWidth: .infinity)
                 .frame(height: 34)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(m.dropTarget ? zGreen.opacity(0.14) : .white.opacity(0.04)))
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(m.dropTarget ? zGreen.opacity(0.14) : .white.opacity(0.06)))
                 .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(m.dropTarget ? zGreen.opacity(0.8) : .white.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                    .strokeBorder(m.dropTarget ? zGreen.opacity(0.8) : .white.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
@@ -14940,27 +15002,13 @@ struct VisitView: View {
                        onRemoveIP: m.onRemoveIP, onPick: { m.selected = $0.id })
             if m.showIP {
                 HStack(spacing: 6) {
-                    TextField("IP adresi, ör. 192.168.1.20", text: $m.ip)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                        .padding(.horizontal, 9)
-                        .frame(height: 26)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.07)))
+                    ZField(placeholder: "IP adresi, ör. 192.168.1.20", text: $m.ip)
                         .onSubmit(m.onAddIP)
-                    Button("Ekle", action: m.onAddIP)
-                        .buttonStyle(PressStyle())
-                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(zGreen)
+                    ChipButton(title: "Ekle", icon: "plus", filled: true, action: m.onAddIP)
                 }
             } else {
-                Button { m.showIP = true } label: {
-                    Label("IP ile ekle", systemImage: "plus")
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.55))
-                }
-                .buttonStyle(PressStyle())
-                .padding(.leading, 4)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                ChipButton(title: "IP ile ekle", icon: "plus") { m.showIP = true }
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -14990,34 +15038,60 @@ struct VisitView: View {
     var recentRow: some View {
         let recent = m.recent.filter { !m.blocked.contains($0) }
         let blocked = m.blocked.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 6) {
             if !recent.isEmpty {
-                foldHeader("Son gelenler", recent.count, open: $m.showRecent)
-                if m.showRecent { ForEach(recent, id: \.self) { nameRow($0, blocked: false) } }
+                VStack(alignment: .leading, spacing: 4) {
+                    foldHeader("Son gelenler", recent.count, icon: "clock.arrow.circlepath", open: $m.showRecent)
+                    if m.showRecent { ForEach(recent, id: \.self) { nameRow($0, blocked: false) } }
+                }
+                .id("recent")
             }
             if !blocked.isEmpty {
-                foldHeader("Engellenenler", blocked.count, open: $m.showBlocked)
-                if m.showBlocked { scrollIfLong(blocked.count, noScroll: m.previewNoScroll, VStack(spacing: 4) { ForEach(blocked, id: \.self) { nameRow($0, blocked: true) } }) }
+                VStack(alignment: .leading, spacing: 4) {
+                    foldHeader("Engellenenler", blocked.count, icon: "nosign", open: $m.showBlocked)
+                    if m.showBlocked { scrollIfLong(blocked.count, noScroll: m.previewNoScroll, VStack(spacing: 4) { ForEach(blocked, id: \.self) { nameRow($0, blocked: true) } }) }
+                }
+                .id("blocked")
             }
         }
     }
 
-    func foldHeader(_ title: String, _ count: Int, open: Binding<Bool>) -> some View {
-        Button { open.wrappedValue.toggle() } label: {
-            HStack(spacing: 5) {
-                section("\(title) · \(count)")
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 8, weight: .heavy))
-                    .foregroundStyle(.white.opacity(0.4))
-                    .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
+    /// Açılır liste başlığı: düz etiket değil, buton (kenarlı, cümle düzeninde, sayı rozeti ve dönen ok)
+    func foldHeader(_ title: String, _ count: Int, icon: String, open: Binding<Bool>) -> some View {
+        let on = open.wrappedValue
+        return Button { open.wrappedValue.toggle() } label: {
+            HStack(spacing: 7) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .frame(width: 16)
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.92))
+                Text("\(count)")
+                    .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.8))
+                    .padding(.horizontal, 6)
+                    .frame(height: 16)
+                    .background(Capsule().fill(.white.opacity(0.12)))
                 Spacer()
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9.5, weight: .heavy))
+                    .foregroundStyle(on ? zGreen : .white.opacity(0.75))
+                    .rotationEffect(.degrees(on ? 0 : -90))
+                    .animation(.easeOut(duration: 0.15), value: on)
             }
-            .frame(height: 18)
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.03)))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.white.opacity(on ? 0.12 : 0.2), lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+        .accessibilityValue(on ? "Açık" : "Kapalı")
     }
 
+    /// Satırın tamamı buton; sağdaki kapsül ne olacağını söyler
     func nameRow(_ n: String, blocked b: Bool) -> some View {
         Button { m.onBlock(n) } label: {
             HStack(spacing: 8) {
@@ -15027,19 +15101,19 @@ struct VisitView: View {
                     .frame(width: 16)
                 Text(n)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(.white.opacity(0.92))
                     .lineLimit(1)
                 Spacer()
-                Text(b ? "Engeli kaldır" : "Engelle")
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .foregroundStyle(b ? zGreen : zRed.opacity(0.85))
+                Chip(title: b ? "Engeli kaldır" : "Engelle", color: b ? zGreen : zRed)
             }
-            .padding(.horizontal, 9)
-            .frame(height: 28)
+            .padding(.leading, 9)
+            .padding(.trailing, 3)
+            .frame(height: 28)                                     // scrollIfLong 28'lik satıra göre
             .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.05)))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+        .padding(.leading, 10)                                     // başlığın altında: listeye ait olduğu belli
     }
 }
 
@@ -15066,23 +15140,7 @@ struct PeerPicker: View {
             let q = searchFold(query.trimmingCharacters(in: .whitespaces))
             let shown = q.isEmpty ? peers : peers.filter { searchFold($0.name).contains(q) }
             if peers.count > 4 {                                  // liste kaydırılıyorsa arama çıkar
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.45))
-                    TextField("Mac ara", text: $query)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                    if !query.isEmpty {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.4))
-                            .onTapGesture { query = "" }
-                    }
-                }
-                .padding(.horizontal, 9)
-                .frame(height: 26)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.07)))
+                ZField(placeholder: "Mac ara", text: $query, search: true)
                 if shown.isEmpty {
                     Text("Eşleşen Mac yok")
                         .font(.system(size: 11, weight: .medium, design: .rounded))
@@ -15106,9 +15164,13 @@ struct PeerPicker: View {
                             Spacer()
                             if p.manual {
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundStyle(.white.opacity(0.4))
+                                    .font(.system(size: 8.5, weight: .bold))
+                                    .foregroundStyle(.white.opacity(0.75))
+                                    .frame(width: 18, height: 18)
+                                    .background(Circle().fill(.white.opacity(0.1)))
+                                    .contentShape(Circle())
                                     .onTapGesture { onRemoveIP(p.name) }
+                                    .help("Listeden çıkar")
                             }
                             if selected == p.id {
                                 Image(systemName: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(zGreen)
@@ -15442,7 +15504,7 @@ struct HotkeyRow: View {
                     .frame(minWidth: 54)
                     .frame(height: 22)
                     .background(Capsule().fill(recording ? zGreen.opacity(pulse ? 1 : 0.65) : Color.white.opacity(hover ? 0.14 : 0.08)))
-                    .overlay(Capsule().strokeBorder(row.failed ? zRed : Color.white.opacity(0.08), lineWidth: row.failed ? 1.5 : 1))
+                    .overlay(Capsule().strokeBorder(row.failed ? zRed : Color.white.opacity(0.18), lineWidth: row.failed ? 1.5 : 1))   // tuş başlığı: tıklanır
             }
             .buttonStyle(PressStyle())
             .onHover { hover = $0 }
