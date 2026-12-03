@@ -20,7 +20,10 @@ xcuserdata/
 
 # Araç önbellekleri
 .cache/
-.claude/
+# .claude/ yerel kalır (worktrees, ayarlar); yalnız paylaşılan skill ve ajan tanımları izlenir
+.claude/*
+!.claude/skills/
+!.claude/agents/
 
 # Derleme çıktıları: ./build.sh ve ./package.sh üretir; release'ler CI'da kaynaktan derlenir (release.yml)
 DockPet.app/
