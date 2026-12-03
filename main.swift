@@ -10957,13 +10957,30 @@ enum Updater {
             try? fm.removeItem(at: new)
             return false
         }
-        // biz kapanınca: eskiyi kenara al, yeniyi yerine koy (olmazsa eskiyi geri koy), aç
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", #"while kill -0 $0 2>/dev/null; do sleep 0.2; done; rm -rf "$2.old"; mv "$1" "$2.old" && { mv "$2" "$1" || mv "$2.old" "$1"; }; rm -rf "$2.old" "$2"; open "$1""#,
-                       String(getpid()), app.path, new.path]
+        p.arguments = ["-c", relaunchScript, String(getpid()), app.path, new.path]
         return (try? p.run()) != nil
     }
+
+    /// Biz kapanınca ($0 = pid): eskiyi ($1) kenara alır, yeniyi ($2) yerine koyar, olmazsa eskiyi geri koyar.
+    /// Eski kopya yalnız yer değiştirme başarılıysa silinir. Sonra uygulamayı açar ve gerçekten açıldığını görene
+    /// kadar 3 kez dener (eskiden tek bir `open` tutmazsa uygulama kapalı kalıyordu). İz: ~/Library/Logs/DockPet-update.log
+    static let relaunchScript = #"""
+        log() { echo "$(date '+%F %T') $*" >> "$HOME/Library/Logs/DockPet-update.log"; }
+        while kill -0 $0 2>/dev/null; do sleep 0.2; done
+        rm -rf "$2.old"
+        if mv "$1" "$2.old"; then
+          if mv "$2" "$1"; then rm -rf "$2.old"; log "kuruldu: $1"
+          else mv "$2.old" "$1" && log "yeni sürüm yerine konamadı, eskisi geri kondu"; fi
+        else log "eski sürüm kenara alınamadı"; fi
+        rm -rf "$2"
+        for i in 1 2 3; do
+          open -n "$1" || log "open hata verdi ($i)"
+          for j in 1 2 3 4 5 6 7 8 9 10; do sleep 1; pgrep -f "$1/Contents/MacOS/" >/dev/null && exit 0; done
+          log "uygulama açılmadı ($i)"
+        done
+        """#
 
     private static func run(_ exe: String, _ args: [String]) -> Bool {
         let p = Process()
