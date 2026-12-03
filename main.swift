@@ -1052,7 +1052,7 @@ func charFX(_ k: CharKind = gChar) -> CharFX {
                       pop: kpt(455, 196), toss: kpt(455, 196), tossR: 18, lava: kpt(455, 236), eyes: [kpt(400, 372), kpt(510, 372)],
                       mouth: kpt(455, 438), mouthW: 40, steamX: (kpt(275, 0).x, kpt(635, 0).x), steamY: kpt(0, 340).y...kpt(0, 390).y,
                       top: kpt(0, 150).y,
-                      lavaColors: [0xFF3348, 0x3FA9FF, 0xFFFFFF, 0xFFD23F], flame: [0x3FA9FF, 0x5CF0FF, 0xFFFFFF, 0xFF3348],
+                      lavaColors: [0xFF3348, 0x3FA9FF, 0x5CF0FF, 0xFFD23F], flame: [0x3FA9FF, 0x5CF0FF, 0xFFFFFF, 0xFF3348],
                       scorch: 0x3FA9FF, hand: .komiser)
     case .zombie:
         return CharFX(motes: [0xB8F04A, 0xE6F55A, 0x7FE36B, 0x9BE04A], accent: 0xF76AA3, drool: [0x9BE04A, 0xB8F04A, 0xE83F7C],
@@ -2223,7 +2223,7 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         } else if s.yawn > 0.01 {
             deg = deg * (1 - s.yawn) + s.yawn * (66 + CGFloat(sin(t * 3)) * 4)
         } else if s.waving && side > 0 {
-            deg = 72 + CGFloat(sin(t * 9)) * 22
+            deg = 115 + CGFloat(sin(t * 9)) * 20                          // açık avuç yüz hizasında sallansın
         } else if s.typing > 0.05 {
             deg = s.typing * (8 + 26 * max(0, CGFloat(sin(t * 17 + (side > 0 ? .pi : 0)))))
         } else if s.walking {
@@ -2234,11 +2234,12 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         if ge > 0 { deg = deg * (1 - ge) + ge * (92 + 7 * gPump) }
         ag.rotate(deg * -side, around: sh)
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
-        if s.waving && side > 0 && !panic && ge < 0.01 { ag.scale(1.2, 1.2, around: sh) }
+        let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp
+        if waveHand { ag.scale(1.5, 1.5, around: sh) }
         else if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         if s.hulk > 0.01 { ag.scale(1 + 0.35 * s.hulk, 1 + 0.35 * s.hulk, around: sh) }
         let hand = pt(sh.x + side * 30, sh.y + 112)
-        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : nil)
+        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : (waveHand ? .open : nil))
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -2250,9 +2251,9 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         } else if let kind = fingers {
             var hgc = ag
             hgc.translateBy(x: hand.x, y: hand.y)
-            hgc.rotate(by: .degrees(Double(deg * side)))
+            hgc.rotate(by: .degrees(Double(deg * side + (waveHand ? CGFloat(sin(t * 9)) * 14 : 0))))   // bilekten sallanır
             let pop = ge > 0 ? easeOutBack(seg(ge, 0.3, 0.75)) * (1 + 0.16 * gPump) : 1
-            let hk: CGFloat = (ge > 0 ? 0.75 : 0.6) * pop
+            let hk: CGFloat = (ge > 0 ? 0.75 : (waveHand ? 0.78 : 0.6)) * pop
             hgc.scaleBy(x: side * hk, y: hk)
             hands.append((hgc, kind))
         }
