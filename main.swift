@@ -1226,7 +1226,7 @@ func drawCharacter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetSt
 func moveTransform(_ g: inout GraphicsContext, t: Double, s: PetState) {
     let quake = CGFloat(sin(t * 53)) * max(0, s.anger - 0.5) * 2.2 + CGFloat(sin(t * 71)) * s.rage * 2.6
     g.translateBy(x: quake, y: 0)
-    g.scaleBy(x: 1 + 0.12 * s.rage, y: 1 + 0.015 * s.rage)   // nöbette yana şişer; boyu neredeyse uzamaz ki tepe güvenli alanda (y ≥ 60) kalsın
+    g.scaleBy(x: 1 + 0.12 * s.rage, y: 1 + 0.015 * s.rage)   // nöbette yana şişer; boyu neredeyse uzamaz ki uzun karakterin tepesi yükselmesin
 }
 
 /// 💢 öfke damarı: alnın köşesinde zonklar (sinirliyken)
@@ -3539,7 +3539,7 @@ func drawEduardo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         let salute = s.waving && side > 0
         var reach: CGFloat = 1                                          // kolun boyu (el ayrı çizilir, ezilmez)
         if panic { angle = s.grab == nil ? 66 + CGFloat(sin(t * 12)) * 20 : side * s.hangLimb }
-        // kollar uzun, omuzlar geniş: kalkık kol kısalır ki güvenli alanda (x 80–830) kalsın
+        // kollar uzun, omuzlar geniş: kalkık kol kısalır ki silüet dar kalsın
         else if s.rage > 0.05 { angle = 140 + CGFloat(sin(t * 10 + Double(side))) * 9; reach = 0.68 }   // iki yumruk havada titrer
         else if s.stomping && side > 0 { angle = 92 + CGFloat(sin(t * 15)) * 10; reach = 0.6 }        // uçta yumruk: daha kısa
         else if salute { angle = 168; reach = 0.55 }                     // kısa ve içe kıvrık: avuç kafanın önünde, yüz hizasında
