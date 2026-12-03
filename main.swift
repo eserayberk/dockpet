@@ -5479,7 +5479,7 @@ struct CharacterPanel: View {
             }
             .buttonStyle(PressStyle())
             if CharKind.allCases.count > 9 && !m.previewNoScroll {
-                ScrollView(.vertical, showsIndicators: true) { grid }.frame(height: 3 * 113 + 16)
+                LaneScroll { grid }.frame(height: 3 * 113 + 16)
             } else {
                 grid
             }
@@ -5774,10 +5774,26 @@ struct FitOrScroll<Content: View>: View {
             content
         } else {
             HugHeight {
-                ScrollView(.vertical, showsIndicators: true) { content }
+                LaneScroll(outset: kScrollLane) { content }            // çubuk kartın sağ kenar boşluğunda
                     .scrollBounceBehavior(.basedOnSize)
             }
         }
+    }
+}
+
+/// Kaydırma çubuğunun şeridi: macOS'un üste binen çubuğu (dinlenirken ~7 pt, kenardan ~3 pt içeride) içeriği örtmesin
+let kScrollLane: CGFloat = 12
+
+/// Dikey ScrollView; çubuğun kendi şeridi var, içeriğin üstüne binmez.
+/// `outset`: ScrollView dıştaki kenar boşluğuna o kadar taşar, içerik aynı kadar içeri çekilir: içeriğin genişliği ve
+/// sol/sağ hizası değişmez, çubuk boşlukta durur (kartın 14 pt boşluğu). 0: içerik şerit kadar daralır
+/// (kartın içindeki listeler: çubukları dıştaki kartın çubuğuyla aynı sütuna düşmez).
+struct LaneScroll<Content: View>: View {
+    var outset: CGFloat = 0
+    @ViewBuilder let content: Content
+    var body: some View {
+        ScrollView(.vertical, showsIndicators: true) { content.padding(.trailing, kScrollLane) }
+            .padding(.trailing, -outset)
     }
 }
 
@@ -6163,7 +6179,7 @@ struct ClipboardView: View {
             } else if CGFloat(m.items.count) * (kClipRowH + 4) <= kClipListMax {
                 rows
             } else {
-                ScrollView(.vertical, showsIndicators: true) { rows }
+                LaneScroll { rows }                                    // kartın içindeki liste: çubuk kendi şeridinde
                     .frame(height: kClipListMax)
             }
 
@@ -7058,7 +7074,7 @@ struct DropView: View {
                 if t.count < 420 {
                     Bubble.Lines(text: t).frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    ScrollView { Bubble.Lines(text: t).frame(maxWidth: .infinity, alignment: .leading) }
+                    LaneScroll(outset: 10) { Bubble.Lines(text: t).frame(maxWidth: .infinity, alignment: .leading) }   // çubuk kutunun 10 pt boşluğunda
                         .defaultScrollAnchor(.top)
                         .frame(height: 230)
                 }
@@ -7511,7 +7527,7 @@ struct ChatView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             ScrollViewReader { proxy in
-                ScrollView(.vertical, showsIndicators: true) {
+                LaneScroll(outset: kScrollLane) {                      // çubuk kartın sağ kenar boşluğunda, balonların üstünde değil
                     VStack(spacing: 8) {
                         ForEach(m.messages) { msg in
                             Bubble(msg: msg, typing: m.busy && msg.id == m.messages.last?.id && !msg.user)
@@ -8691,12 +8707,15 @@ func renderPreviews(to dir: String) {
                           ("visit_gift_txt", AnyView(GiftView(gift: .file(VisitFile(name: "notlar.txt", size: 1_200,
                               peek: "Toplantı notları\n- Yeni sürüm cuma çıkıyor\n- Ziyaret paneline dosya ve YouTube eklendi\n- Testler: 50 MB, 100 MB, txt önizleme")),
                               from: "Ali", dl: { let d = GiftDownload(); d.progress = 0.42; return d }(), onOpen: {}, onSave: {}, onClose: {})))] {
+            let savedChar = gChar
+            if name == "visit_image_empty" { gChar = .bidik }          // Mac seçilmemiş (sönük butonlar) + uzun özel hareket adları
             let r = ImageRenderer(content: v.background(Color(white: 0.82)))
             r.scale = 2
             if let img = r.nsImage, let tiff = img.tiffRepresentation,
                let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
                 try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
             }
+            gChar = savedChar
         }
     }
     do {
@@ -15018,16 +15037,18 @@ struct VisitView: View {
         return Button { m.onSend(a) } label: {
             VStack(spacing: 3) {
                 Image(systemName: a.icon).font(.system(size: 13, weight: .bold))
-                Text(a.title)
+                Text(a.title)                                          // uzun ad küçülmez, iki satıra iner
                     .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.9)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(hex(a.color))
-            .opacity(off ? 0.4 : 1)
+            // Mac seçilmeden: renksiz ve sönük ama okunur (renkli yazıyı %40'a indirmek okunmuyordu)
+            .foregroundStyle(off ? Color.white.opacity(0.5) : hex(a.color))
             .frame(maxWidth: .infinity)
             .frame(height: 46)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.06)))
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(off ? 0.04 : 0.06)))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -15194,7 +15215,7 @@ struct PeerPicker: View {
 @ViewBuilder func scrollIfLong<V: View>(_ n: Int, noScroll: Bool, _ rows: V) -> some View {
     if n > 4 {
         Group {
-            if noScroll { rows } else { ScrollView(.vertical, showsIndicators: true) { rows } }
+            if noScroll { rows } else { LaneScroll { rows } }          // kartın içindeki liste: çubuk kendi şeridinde, dıştaki çubukla çakışmaz
         }
         .frame(height: 4 * 32 + 14, alignment: .top)
         .clipped()
