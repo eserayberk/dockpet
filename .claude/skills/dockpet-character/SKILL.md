@@ -69,23 +69,37 @@ token estimate (about 17k tokens; real tokenizers count Turkish and code higher,
 Give the artist the brief and, later, feedback. Nothing else: no file paths, no repo access, no tools, no summaries of
 the brief. The point is that the artist works from the brief alone, so the same loop works with a local model.
 
+**Small Claude model through the CLI** (the closest stand-in for a local model; use it to test the loop):
+
+```bash
+python3 .claude/skills/dockpet-character/scripts/ask_llm.py --claude haiku --brief <dir>/brief.md --out <dir>/reply-1.md
+python3 .claude/skills/dockpet-character/scripts/ask_llm.py --claude haiku --brief <dir>/brief.md \
+  --feedback <dir>/feedback-1.md --previous <dir>/reply-1.md --out <dir>/reply-2.md
+```
+
+It runs `claude -p` from an empty folder with no tools, settings, skills or MCP, with the brief as the system prompt.
+Don't run `claude -p --agent dockpet-character-artist` from the repo instead: that session loads CLAUDE.md, AGENTS.md,
+auto-memory, hooks and the repo's file map and git status, so the artist no longer works from the brief alone.
+
 **Claude subagent.** Read `brief.md` and call the Agent tool with `subagent_type: "dockpet-character-artist"` and the
 brief's full text, unchanged, as the prompt. Save the returned text as `reply-1.md`. For feedback rounds, continue the
 same agent with SendMessage and send only the feedback (it still has the brief). If it can't be continued, start a new
-one with the brief followed by `# Feedback` and the feedback file.
+one with the brief followed by `# Feedback` and the feedback file. A subagent also receives CLAUDE.md, memory and the
+working directory, so it is not a clean test of the brief; prefer `ask_llm.py --claude` when that matters.
 
 **Local LLM.** Set the server and model, then:
 
 ```bash
 export DOCKPET_LLM_URL=http://127.0.0.1:11434/v1 DOCKPET_LLM_MODEL=qwen2.5-coder:32b   # optional: DOCKPET_LLM_KEY, DOCKPET_LLM_TEMPERATURE (0.2)
 python3 .claude/skills/dockpet-character/scripts/ask_llm.py --brief <dir>/brief.md --out <dir>/reply-1.md
-python3 .claude/skills/dockpet-character/scripts/ask_llm.py --brief <dir>/brief.md --feedback <dir>/feedback-1.md --out <dir>/reply-2.md
+python3 .claude/skills/dockpet-character/scripts/ask_llm.py --brief <dir>/brief.md --feedback <dir>/feedback-1.md \
+  --previous <dir>/reply-1.md --out <dir>/reply-2.md
 ```
 
 The model needs a context window of at least ~32k tokens: Ollama cuts long prompts silently (raise
 `OLLAMA_CONTEXT_LENGTH` or `num_ctx`), LM Studio needs the context length set when loading. `ask_llm.py` warns when
-the server read far fewer prompt tokens than the brief has, or when the reply was cut off. Each call is stateless, so a
-local-model feedback file must include the artist's previous blocks (step 8).
+the server read far fewer prompt tokens than the brief has, or when the reply was cut off. Each call is stateless, so
+feedback rounds pass `--previous` with the artist's last reply; `ask_llm.py` appends it under `# Your previous reply`.
 
 ## 4. Parse
 
@@ -119,10 +133,17 @@ grep -n '\.eduardo\b\|eduardo_\|Eduardo' main.swift
 | `ClaudeCLI.chatSystem` persona | `meta.json` `persona` |
 | Two special `VisitAction`s (owner, title, icon, actDuration, fallback, `guestX` + its `runGuestAct` line, host mark) | `meta.json` `visits`, art bible §9 |
 | Dizzy stars in `renderScene` | only if the stars sit wrong for this head (§10) |
-| `renderPreviews` | copy the `eduardo_*` entries (states, quirks), the `visit_*_eduardo` entries and add one per special visit |
+| `renderPreviews` | add `x_idle`, `x_look`, `x_drag`, `x_wave`, `x_hover`, `x_bored`, `x_sleep`, `x_angry`, `x_nah`, `x_rage`, one per quirk at its key moment, `visit_punch_x` (punch list), `visit_highfive_x_…`, `visit_poke_x`, `visit_hug_x_…` (guest and host), and each special visit on two hosts (Mochi, Komiser). Copy the `bidik_*`/`eduardo_*` lines. The rest is generated for every `CharKind`: `x_walk`, `x_land`, `x_yawn`, `x_stretch`, `x_typing`, `x_pose`, `x_dizzy`, `x_finger`, `x_hang_*`, `x_designs`, `visit_pie_x`, `visit_slap_x` |
 
-If you change anything inside the art block (a typo, a missing cast), tell the artist in the next feedback so its next
-full reply keeps the fix.
+The three parts the artist rewrites every round (drawing section, `charFX` case, `HandPal` line) go in with one command;
+it inserts them the first time and replaces them in place on later rounds:
+
+```bash
+python3 .claude/skills/dockpet-character/scripts/integrate.py --case <case> --title <Name> --blocks <dir>/blocks-N
+```
+
+Everything else in the table is done once, by hand. If you change anything inside the art block (a typo, a missing
+cast), tell the artist in the next feedback so its next full reply keeps the fix.
 
 ## 6. Build
 
@@ -140,13 +161,15 @@ output contract again. Don't rewrite its drawing to make it compile.
 DockPet.app/Contents/MacOS/DockPet --render .claude/character-work/<case>/previews-N
 ```
 
-This renders PNGs and exits; it does not start the pet. Open every preview art bible §11 lists for the character with
+Render into a new, empty folder each round. This renders all ~380 PNGs in a few seconds and exits; it does not start
+the pet. Open every preview art bible §11 lists for the character with
 the Read tool and look at it. Then go through the §12 checklist item by item and write down each failure with a number.
 
 Measure instead of guessing. Positions are easiest to compute from the code: an arm tip is
 `(shoulder.x + side * L * sin a, shoulder.y + L * cos a)` with `L = armLength * reach` in SVG units
 (angle `a` from hanging down, y grows downwards, `side` -1 on the left).
 Single-character previews are 720 x 690 px (3x); pixel to SVG: `x = 455 + (px - 360) / 0.465`, `y = 792 - (618 - py) / 0.465`.
+Visit previews are 1800 x 760 px (2x) with both characters near the middle; crop them before you look.
 
 ## 8. Feedback and iteration
 
@@ -166,8 +189,10 @@ Round 2 feedback. Fix these, keep everything else as it is, and reply with the c
    after the face plate.
 ```
 
-For a local model, append `# Your previous reply` with its last art, charFX, handPal and JSON blocks, because each
-call is stateless. Save each round as `feedback-N.md`, then go back to step 3. If the same item fails three rounds in a
+A weak artist applies feedback literally, wrong numbers included: check every value you prescribe against the art bible
+(§3's 40-unit minimum, the safe area) before you send it. Give replacement code lines or paths where you can.
+With `ask_llm.py`, pass `--previous` with its last reply (each call is stateless). Save each round as `feedback-N.md`,
+then go back to step 3. If the same item fails three rounds in a
 row, make that one change yourself and say so in the PR.
 
 ## 9. Pull request

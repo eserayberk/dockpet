@@ -204,6 +204,10 @@ Start from this. It compiles as it is once the orchestrator adds your three quir
 the §6 skeleton transform, the §5 layer order, §7 state reactions, §8 hand gestures and hug arm.
 Replace the placeholder palette, shapes and numbers with your character, rename the quirk cases, and add your own parts.
 Keep the skeleton transform, the arm logic and "hands last" unless the concept forces a change (say why in a comment).
+Every term in the leg and arm loops answers an art bible §7 state (walk, tapping/stomping, rage, panic, hanging, wave,
+pose, stretch, yawn, typing, gesture, hug). When you change the shapes, keep all of them; a dropped term is a failed preview.
+Re-aim the angles for your proportions. The arm tip is (shoulder.x + side × L × sin a, shoulder.y + L × cos a) with
+L = armLength × reach: for wave, gesture and hug, check that it lands where §7/§8 say and inside the §3 safe area.
 
 ```swift
 // MARK: art
@@ -298,8 +302,8 @@ func draw__T__(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         }
         let ge: CGFloat = !panic && s.gesture != nil && side == s.gestureSide ? gestureEnv(s.gestureP) : 0
         let hg = hugArm(s, side: side, panic: panic)
-        angle += (92 - angle) * ge                      // hand gesture: ~55 for long arms, ~92 for short arms (§8.3)
-        angle += (kHugDeg - angle) * hg                 // hug: arm over the partner's shoulder (§8.4)
+        angle += (92 - angle) * ge                      // hand gesture (§8.3): pick the angle that puts the tip at eye height, x <= 790
+        angle += (kHugDeg - angle) * hg                 // hug (§8.4): tip on the partner's shoulder, ~y 560; shoulders below the eyes need less
         reach *= 1 + 0.4 * ge + 0.35 * hg
         var arm = g
         arm.translateBy(x: shoulder.x, y: shoulder.y); arm.scaleBy(x: side, y: 1)   // left arm = mirrored right arm
@@ -338,9 +342,10 @@ func draw__T__(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
             head.stroke(lid, with: .color(hex(A.deep)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
         } else {
             var eye = head
-            let open: CGFloat = panic ? 1.15 : max(0.09, blink * (1 - max(s.squint, s.yawn) * 0.87 - s.bored * 0.5))
+            let open: CGFloat = panic ? 1 : max(0.09, blink * (1 - max(s.squint, s.yawn) * 0.87 - s.bored * 0.5))
+            let big: CGFloat = panic ? 1.3 : 1                                    // panic: the whites grow into rings (§6)
             eye.scale(1, open, around: pt(x, y))
-            eye.fill(ellipse(x, y, 40, 44), with: .color(.white))
+            eye.fill(ellipse(x, y, 40 * big, 44 * big), with: .color(.white))
             let pupil = pt(x + s.look.x * 12, y + 4 + s.look.y * 12)
             eye.fill(ellipse(pupil.x, pupil.y, 21, 23), with: .color(hex(A.deep)))
             eye.fill(ellipse(pupil.x - 7, pupil.y - 8, 6, 7), with: .color(.white))
@@ -360,7 +365,7 @@ func draw__T__(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     mouth.closeSubpath()
     fill(head, mouth, 0x8A2A48, 0x5A1730)
     if s.mouth > 0.6 { head.fill(ellipse(455, 470 + depth * 0.72, half * 0.45, depth * 0.2), with: .color(hex(0xFF7F9C))) }
-    drawAngerVein(head, at: pt(560, 300), t: t, anger: s.anger)
+    drawAngerVein(head, at: pt(560, 300), t: t, anger: s.anger)               // on visible forehead: not where the object (drawn next) covers it
 
     // Clickable object ("brain", §3/§5): bounces with s.brainDY / s.brainTilt; 3-6 % bigger with a glowing rim on hover
     var brain = head
@@ -368,8 +373,8 @@ func draw__T__(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     brain.rotate(s.brainTilt + q1 * 8, around: pt(455, 230))
     if s.brainHover {
         brain.scale(1.05, 1.05, around: pt(455, 230))
-        var halo = brain; halo.addFilter(.blur(radius: 14))
-        halo.fill(A.brain, with: .color(hex(0xFFE36B, 0.8)))
+        var halo = brain; halo.scale(1.12, 1.12, around: pt(455, 160)); halo.addFilter(.blur(radius: 12))   // bigger than the object, or it hides the rim
+        halo.fill(A.brain, with: .color(hex(0xFFE36B, 0.9)))
     }
     fill(brain, A.brain, A.accent, A.accentShade)
     brain.stroke(A.brain, with: .color(hex(A.accentShade)), lineWidth: 8)
