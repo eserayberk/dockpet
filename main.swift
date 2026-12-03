@@ -4323,6 +4323,7 @@ func particleExtent(_ q: Particle) -> CGFloat {
     case .drool, .sweat: return q.size * 2.4 + 2                       // hızla uzar
     case .spark: return q.size * 2.5 + 2
     case .zzz: return q.size * 1.6 * max(1, CGFloat(q.glyph.count) * 0.6) + 4     // yazı genişliği
+    case .shot: return 30 * max(0.6, gSize)                            // ziyaret nesnesi çizimi (drawVisitProp), dönerek
     }
 }
 
