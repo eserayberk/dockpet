@@ -145,6 +145,8 @@ final class PetState {
     var mark: CGFloat = 0
     var swarm: CGFloat = 0         // ziyaret: başında dönen sinekler
     var hugSide: CGFloat = 1
+    var tickle: CGFloat = 0        // ziyaret: burnun önünde sallanan tilki kuyruğu
+    var tickleSide: CGFloat = 1
     var guest: GuestDraw?          // başka Mac'ten gelen misafir zombi (tam ekran katmanında)
     var wideOrigin: CGPoint = .zero // tam ekran katmanının ekran konumu
     var gesture: PetGesture?       // sinirliyken çektiği el hareketi
@@ -4308,8 +4310,20 @@ func sparkle(_ c: CGPoint, _ r: CGFloat, rot: CGFloat) -> Path {
 
 /// Parçacık pet penceresine tamamen sığıyor mu (sığmayanın dışarıdaki kısmını tam ekran katmanı çizer)
 func fitsPetWindow(_ q: Particle, _ s: PetState) -> Bool {
-    let e = q.size * 3 + 6                       // en geniş çizim: zerre ışıltısı (3 × boyut) + sallanma
+    let e = particleExtent(q)
     return CGRect(origin: s.origin, size: winSize()).insetBy(dx: e, dy: e).contains(q.p)
+}
+
+/// Parçacığın merkezden en uzak çizildiği yer (drawParticles'taki çizimle aynı)
+func particleExtent(_ q: Particle) -> CGFloat {
+    switch q.kind {
+    case .mote: return q.size * 3 + 6                                  // ışıltı halkası
+    case .bubble: return q.size * 1.2 + 2
+    case .dust: return q.size * 1.8 + 2
+    case .drool, .sweat: return q.size * 2.4 + 2                       // hızla uzar
+    case .spark: return q.size * 2.5 + 2
+    case .zzz: return q.size * 1.6 * max(1, CGFloat(q.glyph.count) * 0.6) + 4     // yazı genişliği
+    }
 }
 
 /// spill: tam ekran katmanında, pet penceresinden taşan (geniş olmayan) parçacıklar
@@ -4471,10 +4485,14 @@ final class FxPanel: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
+/// Tam ekran katmanının saati: gizliyken durur (her açılışta katmanı baştan kurmak ~90 ms donduruyordu)
+final class FxClock: ObservableObject { @Published var running = false }
+
 struct FxView: View {
     let state: PetState
+    @ObservedObject var clock: FxClock
     var body: some View {
-        TimelineView(.animation) { tl in
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !clock.running)) { tl in      // parçacıklar için 60 fps yeter
             Canvas { g, size in
                 drawScreenFx(&g, size: size, t: tl.date.timeIntervalSinceReferenceDate, s: state)
             }
@@ -4510,7 +4528,7 @@ func drawPetBody(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState, fro
     if s.frozen > 0.01 {                                             // ziyaret: "Dur!" ile buz mavisine döner
         body.addFilter(.colorMatrix(tintMatrix(0xBFE4FF, 0.9 * s.frozen)))
     } else if s.tint > 0.01 {                                        // ziyaret: yeşile çalar / pembeleşir
-        body.addFilter(.colorMatrix(tintMatrix(s.tintColor, 0.75 * min(1, s.tint * 1.4))))
+        body.addFilter(.colorMatrix(tintMatrix(s.tintColor, 0.75 * smooth01(s.tint * 3))))   // ~2,3 sn tam, sonra hızla söner
     }
     drawCharacter(&body, size: size, t: t, s: s)
     drawFaceMarks(hung, size: size, t: t, s: s)
@@ -4538,7 +4556,7 @@ let kHugDeg: CGFloat = 100
 /// Ev sahibinin yüzüne yapışan pasta kreması ve yanaktaki tokat izi: karakterin yüz çapalarından (charFX: gözler, ağız),
 /// gövdeyle birlikte ezilip eğilir. Her karakterde ortak.
 func drawFaceMarks(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState) {
-    guard s.pie > 0.01 || s.slapMark > 0.01 || s.mark > 0.01 || s.swarm > 0.01 else { return }
+    guard s.pie > 0.01 || s.slapMark > 0.01 || s.mark > 0.01 || s.swarm > 0.01 || s.tickle > 0.01 else { return }
     let cf = charFX(s.charOverride ?? gChar)
     var g = g
     g.translateBy(x: size.width / 2, y: size.height - kFootPad)
@@ -4587,6 +4605,15 @@ func drawFaceMarks(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState) {
         pg.fill(ellipse(c.x + rx * 0.31, c.y - ry * 0.6, span * 0.04, span * 0.035), with: .color(.white.opacity(0.8)))
     }
     if s.mark > 0.01 { drawHostMark(g, t: t, s: s, cf: cf) }
+    if s.tickle > 0.01 {                                                   // gıdıklayan tilki kuyruğu: beyaz ucu burna doğru sallanır
+        var tg = g
+        tg.opacity = Double(min(1, s.tickle * 3))
+        tg.translateBy(x: 455 + s.tickleSide * span * 0.42, y: (e0.y + m.y) / 2 + span * 0.05)
+        tg.rotate(by: .degrees(Double(sin(t * 11)) * 28 + (s.tickleSide > 0 ? 0 : 180)))
+        let l = span * 0.55
+        tg.fill(ellipse(l * 0.1, 0, l * 0.55, l * 0.22), with: .color(hex(0xFF8A2E)))
+        tg.fill(ellipse(-l * 0.38, 0, l * 0.24, l * 0.17), with: .color(hex(0xFFF6EA)))
+    }
     if s.swarm > 0.01 {                                                    // başında dönen sinekler
         var fg = g
         fg.opacity = Double(min(1, s.swarm * 3))
@@ -8741,6 +8768,7 @@ final class PetController: NSObject {
     let state = PetState()
     let panel: NSPanel
     var timer: Timer?
+    var displayLink: CADisplayLink?
     var last = CACurrentMediaTime()
 
     // fizik
@@ -8959,6 +8987,8 @@ final class PetController: NSObject {
     // patlama hareketleri
     // tam ekran efekt katmanı
     var fxPanel: FxPanel?
+    let fxClock = FxClock()
+    var fxHost: NSView?
     var statusItem: NSStatusItem?
     var hideItem: NSMenuItem?
     var petHidden = false                     // menü çubuğundan / ayarlardan gizlendi
@@ -9179,7 +9209,12 @@ final class PetController: NSObject {
         dropModel.onReveal = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
         dropModel.onClose = { [weak self] in self?.closeDrop() }
 
-        let t = Timer(timeInterval: 1.0 / 60.0, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
+        // kare ekran tazelemesine bağlı: hareket her karede bir adım ilerler (60 Hz zamanlayıcı 120 Hz ekranda düzensiz adım atıyordu)
+        let link = container.displayLink(target: self, selector: #selector(tick))
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+        // pencere ekranda değilken (gizli) ekran saati durur: hatırlatıcılar vb. yavaş tempoda sürsün
+        let t = Timer(timeInterval: 0.1, target: self, selector: #selector(idleTick), userInfo: nil, repeats: true)
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -9271,13 +9306,20 @@ final class PetController: NSObject {
 
     /// Karakterin ışıltısız gövde maskesi (pencere pikselleri; y aşağı). İmleç pencerenin üstündeyken en fazla 8 kez/sn çizilir.
     var hitMask: (alpha: [UInt8], w: Int, h: Int, at: CFTimeInterval)?
+    var lastMaskMouse = NSPoint.zero
 
     /// İmleç karakterin kendisinin (gövde, kafa, kollar, kuyruk) üstünde mi? Işıltı ve boşluk sayılmaz; 3 pt pay var.
     @MainActor func petPixelHit(_ m: NSPoint) -> Bool {
         let fr = panel.frame
         guard fr.contains(m) else { return false }
+        if state.airborne || thrown { return true }                     // uçarken yakalanabilsin; maske çizmekle uğraşma
         let now = CACurrentMediaTime()
-        if hitMask.map({ now - $0.at > 0.12 }) ?? true { hitMask = renderHitMask(size: fr.size, now: now) }
+        // imleç kıpırdamadıysa eski maske yeter (pet yürürken maske pencereyle birlikte gider); kıpırdadıysa en fazla 8 kez/sn
+        let moved = hypot(m.x - lastMaskMouse.x, m.y - lastMaskMouse.y) > 1
+        if hitMask.map({ now - $0.at > (moved ? 0.12 : 0.6) }) ?? true {
+            hitMask = renderHitMask(size: fr.size, now: now)
+            lastMaskMouse = m
+        }
         guard let hm = hitMask else { return true }                      // çizilemezse eskisi gibi tüm pencere
         let x = Int(m.x - fr.minX), y = Int(fr.maxY - m.y)
         for dy in [-3, 0, 3] {
@@ -9308,6 +9350,9 @@ final class PetController: NSObject {
         guard let base = ctx.data else { return nil }
         return (Array(UnsafeBufferPointer(start: base.assumingMemoryBound(to: UInt8.self), count: w * h)), w, h, now)
     }
+
+    /// Ekran saati çalışmıyorsa (pencere gizli) kareyi bu sürer
+    @objc func idleTick() { if CACurrentMediaTime() - last > 0.09 { tick() } }
 
     @objc func tick() {
         let now = CACurrentMediaTime()
@@ -9460,6 +9505,7 @@ final class PetController: NSObject {
         state.frozen = max(0, state.frozen - dt / 0.6)
         state.mark = max(0, state.mark - dt / 3.2)
         state.swarm = max(0, state.swarm - dt / 5)
+        state.tickle = max(0, state.tickle - dt * 3)
         if state.dizzy > 0.3 {
             state.look = CGPoint(x: cos(now * 9) * 0.9, y: sin(now * 9) * 0.7)          // gözler fırıl fırıl
         } else if let l = actLook ?? (now < reactUntil ? reactLook : nil) {
@@ -9690,18 +9736,22 @@ final class PetController: NSObject {
         state.wideOrigin = scr.frame.origin
         guard !fxShown else { return }
         fxShown = true
-        let host = NSHostingView(rootView: FxView(state: state))       // gizliyken çizim döngüsü hiç çalışmasın
-        host.frame = NSRect(origin: .zero, size: scr.frame.size)
-        host.autoresizingMask = [.width, .height]
-        p.contentView = host
+        if fxHost == nil {                                              // bir kez kurulur; gizliyken saati durur
+            let host = NSHostingView(rootView: FxView(state: state, clock: fxClock))
+            host.frame = NSRect(origin: .zero, size: scr.frame.size)
+            host.autoresizingMask = [.width, .height]
+            p.contentView = host
+            fxHost = host
+        }
+        fxClock.running = true
         p.order(.below, relativeTo: panel.windowNumber)                // zombinin arkasında, her şeyin önünde
     }
 
     func hideFxLayer() {
         guard fxShown, let p = fxPanel else { return }
         fxShown = false
+        fxClock.running = false
         p.orderOut(nil)
-        p.contentView = nil
     }
 
     func burst(_ kind: Particle.Kind, at c: CGPoint, count: Int, speed: ClosedRange<CGFloat>, life: ClosedRange<CGFloat>,
@@ -10937,7 +10987,7 @@ final class PetController: NSObject {
     }
 
     func fallAsleep(away: Bool) {
-        guard !sleeping else { return }
+        guard !sleeping, guest == nil else { return }                     // misafir karşısındayken uyumaz
         let now = CACurrentMediaTime()
         if walkingNow { saveX() }
         sleeping = true
@@ -12122,11 +12172,11 @@ final class PetController: NSObject {
         gu.sqV += 1.6
         wideGlyph("Hamm!", at: hostHead, color: 0x9BE04A, size: 16 * max(0.6, gSize), v: CGVector(dx: 0, dy: 50), life: 1)
         guard outgoing == nil, !state.dragging else { return }
-        state.tint = 1; state.tintColor = 0x7FD13B
+        if gChar != .zombie { state.tint = 1; state.tintColor = 0x7FD13B }      // zombi zaten yeşil
         state.markKind = .bite; state.mark = 1
         sqV -= 1.5; headV -= 160; state.tilt = -gu.dir * 12
         addAnger(0.1, reason: .poke)
-        flash = ("Iyy! Zombileşiyorum! 🧟", 0x9BE04A, now + 2.4)
+        flash = gChar == .zombie ? ("Ben zaten zombiyim! 😅", 0x9BE04A, now + 2.4) : ("Iyy! Zombileşiyorum! 🧟", 0x9BE04A, now + 2.4)
     }
 
     /// Zombi · Sinek bırak: sineklerini ev sahibine üfler; sinekler başında döner, kollarını sallayıp kovalar
@@ -12333,12 +12383,14 @@ final class PetController: NSObject {
     func guestTickle(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
         let face = hostFace(hostHead)
         guestLunge(gu, reach: 110, e: lungeEnv(at, from: 0.1, hit: 0.5, hold: 2.0, back: 2.5), dt: dt)
-        if at > 0.4 && at < 1.9 {
+        // ev sahibi buradaysa kuyruk onun katmanında (yüzün önünde) çizilir; misafir katmanı onun arkasında kalırdı
+        if at > 0.4 && at < 1.9 && outgoing != nil {
             gu.prop = VisitProp(kind: .tail, p: pt(face.x + gu.dir * 26 * gSize, face.y - 6 * gSize), rot: CGFloat(sin(at * 11)) * 28 + (gu.dir > 0 ? 180 : 0))
         } else {
             gu.prop = nil
         }
         guard outgoing == nil, !state.dragging else { return }
+        if at > 0.4 && at < 1.9 { state.tickle = 1; state.tickleSide = gu.dir }
         if at > 0.4 && at < 1.9 { state.squint = 0.5 + 0.3 * CGFloat(sin(at * 9)) }
         if gu.once(52, at > 0.9) {
             wideGlyph("hihi", at: world(455 - gu.dir * 150, 220), color: 0xFFB3DA, size: 13 * max(0.6, gSize), v: CGVector(dx: -gu.dir * 30, dy: 40), life: 1)
@@ -13005,7 +13057,7 @@ final class PetController: NSObject {
             // boşta, meşgul değilken ara ara bir tuhaflık
             let free = moodOn && !sleeping && !state.dragging && !state.airborne && !menuIsOpen && !settingsIsOpen && !clipIsOpen
                 && !dropIsOpen && !chatIsOpen && activeReminder == nil && claudeWaiting.isEmpty && dropModel.busy == nil
-                && !chatModel.busy && state.yawn < 0.01 && !state.dropHover && anger < 0.25 && rageStart == nil && outgoing == nil
+                && !chatModel.busy && state.yawn < 0.01 && !state.dropHover && anger < 0.25 && rageStart == nil && outgoing == nil && guest == nil
             if !free { nextAct = max(nextAct, now + 12) }
             if free && now > nextAct {
                 nextAct = now + .random(in: 50...110)
