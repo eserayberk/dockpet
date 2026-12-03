@@ -6905,7 +6905,7 @@ final class PetController: NSObject {
 
     /// Karakterin olduğu ekranı kaplayan, tıklamaları geçiren şeffaf katman; efekt bitince kapanır
     func showFxLayer() {
-        let scr = currentScreen(for: panel.frame)                     // gerçek pencere hep karakterin ekranında (placePanel)
+        let scr = currentScreen(for: panel.frame)
         let p: FxPanel
         if let e = fxPanel { p = e } else {
             p = FxPanel(contentRect: scr.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
