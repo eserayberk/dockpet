@@ -11870,8 +11870,11 @@ final class PetController: NSObject {
     /// Misafir zombinin bir karesi: yürüyerek gelir, hareketi yapar, koşarak gider
     func updateGuest(now: CFTimeInterval, dt: CGFloat) {
         guard let gu = guest else { if state.guest != nil { state.guest = nil }; return }
-        let t = now - gu.startAt
+        var t = now - gu.startAt
         guard t >= 0 else { return }                                   // gönderenin zombisi daha ekranından çıkmadı
+        // ev sahibi başka ziyarete gitmiş: misafir yanına varınca dönmesini bekler, hareket (ve hediye) dönünce başlar
+        let waiting = t >= gu.enterT && !gu.fired.contains(1) && outgoing != nil
+        if waiting { gu.startAt = now - gu.enterT; t = gu.enterT }
         let gs = gu.s
         let w = winSize().width
         let k = max(0.6, gSize)
@@ -11899,7 +11902,11 @@ final class PetController: NSObject {
 
         let hostHead = outgoing == nil ? world(455, 330) : pt(gu.targetX - gu.dir * w * 0.62, gu.ground + kFootPad + svgHeight(330))
 
-        if t < gu.enterT {
+        if waiting {
+            gs.walking = false
+            gs.look = CGPoint(x: gu.face * CGFloat(0.5 + 0.4 * sin(now * 1.3)), y: 0.15)   // etrafa bakınır
+            if Int(now * 2) != Int((now - Double(dt)) * 2) { gu.sqV += 0.6 }             // ayağını vurur
+        } else if t < gu.enterT {
             // kenardan yürüyerek gelir
             let u = CGFloat(t / gu.enterT)
             gu.x = gu.edgeX + (gu.targetX - gu.edgeX) * u
@@ -11951,8 +11958,8 @@ final class PetController: NSObject {
         gs.mouth += (mt - gs.mouth) * min(1, dt * 10)
 
         gs.origin = pt(gu.x - w / 2, gu.ground + gu.lift)
-        let showText = t >= gu.enterT - 0.4 && t < gu.enterT + gu.actT + 0.4
-        state.guest = GuestDraw(s: gs, name: gu.from, text: gu.text, showText: showText, prop: gu.prop,
+        let showText = waiting || (t >= gu.enterT - 0.4 && t < gu.enterT + gu.actT + 0.4)
+        state.guest = GuestDraw(s: gs, name: gu.from, text: waiting ? "Evde yok… bekliyorum ⏳" : gu.text, showText: showText, prop: gu.prop,
                                 spectators: gs.tantrumTime == nil ? [] : gu.spectators)
         _ = k
     }
@@ -14096,7 +14103,7 @@ final class Guest {
     let hostStartX: CGFloat
     let ground: CGFloat               // pencere alt kenarı (ekran koordinatı)
     let screen: CGRect
-    let startAt: CFTimeInterval
+    var startAt: CFTimeInterval       // ev sahibi evde değilse bekleme süresince ileri kayar
     let enterT: Double, actT: Double, exitT: Double
     var x: CGFloat
     var exitFromX: CGFloat
