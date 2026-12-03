@@ -3968,6 +3968,7 @@ struct SettingsView: View {
         VStack(spacing: 4) {
             ClaudeRow(m: m)
             YouTubeRow(text: m.ytStatus)
+            KlipyRow()
             ToggleRow(icon: "terminal", title: "Claude Code", subtitle: "Bitince zıplar, bekleyince sallar",
                       isOn: m.claude, index: 0, shown: m.shown, action: m.onClaude)
             ToggleRow(icon: "brain.head.profile", title: "Pano geçmişi", subtitle: "Beynine tıkla, son 20 kopya",
@@ -6565,6 +6566,114 @@ enum YouTube {
     }
 }
 
+/// Anahtar kutuları için: panodaki metni yapıştırır (LSUIElement uygulamada Düzen menüsü yok, ⌘V metin kutusuna gitmeyebilir)
+struct PasteKeyButton: View {
+    var size: CGFloat = 24
+    let onPaste: (String) -> Void
+    var body: some View {
+        Button {
+            if let t = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty { onPaste(t) }
+        } label: {
+            Image(systemName: "doc.on.clipboard")
+                .font(.system(size: size * 0.42, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.7))
+                .frame(width: size, height: size)
+                .background(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).fill(.white.opacity(0.07)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .help("Panodan yapıştır")
+    }
+}
+
+/// GIF araması: girilen KLIPY anahtarını gösterir / siler
+struct KlipyRow: View {
+    @AppStorage("klipyKey") private var userKey = ""
+    @State private var editing = false
+    @State private var input = ""
+    var body: some View {
+        VStack(spacing: 6) {
+            row
+            if editing {
+                HStack(spacing: 6) {
+                    SecureField("API anahtarı", text: $input)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .onSubmit(save)
+                        .padding(.horizontal, 8)
+                        .frame(height: 24)
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.white.opacity(0.07)))
+                    PasteKeyButton { input = $0 }
+                    Button(action: save) {
+                        Text("Kaydet")
+                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                            .foregroundStyle(hex(0x1E1A2E))
+                            .padding(.horizontal, 9)
+                            .frame(height: 22)
+                            .background(Capsule().fill(zGreen))
+                            .fixedSize()
+                    }
+                    .buttonStyle(PressStyle())
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.035)))
+    }
+    private func save() {
+        let k = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !k.isEmpty, k.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return }
+        userKey = k
+        input = ""
+        editing = false
+    }
+    private func pill(_ t: String, _ c: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(t)
+                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                .foregroundStyle(c)
+                .padding(.horizontal, 9)
+                .frame(height: 22)
+                .background(Capsule().fill(c.opacity(0.14)))
+                .fixedSize()
+        }
+        .buttonStyle(PressStyle())
+    }
+    private var row: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Circle().fill(zGreen.opacity(0.14))
+                Text("GIF").font(.system(size: 9, weight: .heavy, design: .rounded)).foregroundStyle(zGreen)
+            }
+            .frame(width: 30, height: 30)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("KLIPY anahtarı")
+                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(!userKey.isEmpty ? "Anahtarın: …\(userKey.suffix(4))" : "Girilmedi, GIF butonunda da sorulur")
+                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if editing {
+                pill("Vazgeç", .white.opacity(0.7)) { editing = false; input = "" }
+            } else {
+                pill(userKey.isEmpty ? "Gir" : "Değiştir", zGreen) { editing = true }
+                    .help("Kendi KLIPY anahtarını gir")
+                if !userKey.isEmpty {
+                    pill("Sil", zRed) { UserDefaults.standard.removeObject(forKey: "klipyKey") }
+                        .help("Anahtarı bu Mac'ten sil")
+                }
+            }
+        }
+    }
+}
+
 struct YouTubeRow: View {
     let text: String
     var body: some View {
@@ -6900,6 +7009,17 @@ func renderPreviews(to dir: String) {
         if let img = r.nsImage, let tiff = img.tiffRepresentation,
            let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
             try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("screen_rage.png"))
+        }
+    }
+    do {   // GIF seçici: anahtar yokken sorulan form
+        let gp = GifPicker()
+        gp.hasKey = false
+        let r = ImageRenderer(content: GifPickerView(p: gp, onPick: { _ in }, onBack: {})
+            .padding(16).frame(width: 296).background(Color(white: 0.12)).environment(\.colorScheme, .dark))
+        r.scale = 2
+        if let img = r.nsImage, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+           let png = rep.representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("gif_key_form.png"))
         }
     }
     gChar = .zombie
@@ -7549,6 +7669,7 @@ final class PetController: NSObject {
         visitModel.onClose = { [weak self] in self?.closeVisit() }
         visitModel.onPickImage = { [weak self] in self?.pickVisitImage() }
         visitModel.onPasteImage = { [weak self] in _ = self?.pasteVisitImage(strict: false) }
+        visitModel.onPickGIF = { [weak self] g in self?.pickGIF(g) }
         visitModel.onAddIP = { [weak self] in
             guard let self else { return }
             let ip = self.visitModel.ip.trimmingCharacters(in: .whitespaces)
@@ -9705,7 +9826,10 @@ final class PetController: NSObject {
         host.model = visitModel
         host.onImage = { [weak self] d, n in self?.attachImage(d, name: n) }
         p.contentView = host
-        p.onCancel = { [weak self] in self?.closeVisit() }
+        p.onCancel = { [weak self] in
+            guard let self else { return }
+            if self.visitModel.showGIFs { self.visitModel.showGIFs = false } else { self.closeVisit() }   // Esc: önce seçiciden geri
+        }
         visitPanel = p
         positionVisit()
         p.orderFrontRegardless()
@@ -9730,6 +9854,7 @@ final class PetController: NSObject {
         visitIsOpen = false
         visitModel.shown = false
         visitModel.showIP = false
+        visitModel.showGIFs = false
         if let m = visitMonitor { NSEvent.removeMonitor(m); visitMonitor = nil }
         if let m = visitKeyMonitor { NSEvent.removeMonitor(m); visitKeyMonitor = nil }
         visitModel.dropTarget = false
@@ -9801,6 +9926,27 @@ final class PetController: NSObject {
         return true
     }
 
+    /// KLIPY'den seçilen GIF: önizleme için belleğe yüklenir, karşıya adresi gider
+    func pickGIF(_ g: Klipy.Gif) {
+        let m = visitModel
+        guard m.gifs.picking == nil else { return }
+        m.gifs.picking = g.slug
+        Klipy.load(g.full) { [weak self] d in
+            m.gifs.picking = nil
+            guard let self, self.visitIsOpen else { return }
+            guard let d, var im = VisitImage.validate(d, name: g.title, max: kKlipyGIFMax) else {
+                m.status = ("GIF yüklenemedi 😕", true); m.showGIFs = false; return
+            }
+            im.remote = g.full
+            im.slug = g.slug
+            im.query = m.gifs.query.trimmingCharacters(in: .whitespaces)
+            m.image = im
+            m.status = nil
+            m.showGIFs = false
+            self.brainV -= 140
+        }
+    }
+
     func pickVisitImage() {
         let op = NSOpenPanel()
         op.allowedContentTypes = [.image]
@@ -9821,13 +9967,17 @@ final class PetController: NSObject {
     /// Misafirin bıraktığı resim: polaroid gibi başının üstünde durur; tıklayınca açılır, ⬇︎ İndirilenler'e kaydeder
     func showGift(_ im: VisitImage, from: String, at p: CGPoint, screen: CGRect) {
         giftPanel?.orderOut(nil)
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("DockPet-Gelen", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let tmp = dir.appendingPathComponent(UUID().uuidString + "." + im.ext)
-        try? im.data.write(to: tmp)
+        var open = im.remote                                           // KLIPY GIF'i: kopyası tutulmaz, adresi açılır
+        if open == nil {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("DockPet-Gelen", isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let tmp = dir.appendingPathComponent(UUID().uuidString + "." + im.ext)
+            try? im.data.write(to: tmp)
+            open = tmp
+        }
         let view = GiftView(image: im, from: from,
-                            onOpen: { NSWorkspace.shared.open(tmp) },
-                            onSave: { [weak self] in self?.saveGift(im, from: from) },
+                            onOpen: { if let open { NSWorkspace.shared.open(open) } },
+                            onSave: im.remote == nil ? { [weak self] in self?.saveGift(im, from: from) } : nil,
                             onClose: { [weak self] in self?.giftPanel?.orderOut(nil); self?.giftPanel = nil },
                             onDrag: { [weak self] active in self?.dragGift(active) })
         let host = NSHostingView(rootView: view)
@@ -9898,11 +10048,12 @@ final class PetController: NSObject {
         let image = visitModel.image
         let msg = VisitMsg(t: "visit", from: VisitNames.me, id: UUID().uuidString, act: act.fallback.rawValue,
                            text: text.isEmpty ? nil : text, delay: exitT, char: gChar.rawValue,
-                           move: act.fallback == act ? nil : act.rawValue, img: image?.data)
+                           move: act.fallback == act ? nil : act.rawValue,
+                           gif: image?.remote?.absoluteString, img: image?.remote == nil ? image?.data : nil)
         let who = peer.isSelf ? "Bu Mac" : peer.name
         visitModel.sending = true
         visitModel.status = (image == nil ? "\(who) bağlanıyor…" : "\(who) resim götürülüyor… 🎁", false)
-        visitNet.send(msg, to: peer.endpoint, timeout: image == nil ? 2.5 : 20) { [weak self] r in
+        visitNet.send(msg, to: peer.endpoint, timeout: msg.img == nil ? 2.5 : 20) { [weak self] r in
             guard let self else { return }
             self.visitModel.sending = false
             let now = CACurrentMediaTime()
@@ -9916,6 +10067,7 @@ final class PetController: NSObject {
             }
             guard self.outgoing == nil, !self.state.dragging else { return }
             self.visitModel.status = ("Yola çıktı: \(who) 🏃", false)
+            if let slug = image?.slug { Klipy.share(slug, q: image?.query ?? "") }
             self.visitModel.image = nil
             self.closeVisit()
             self.endGesture()
@@ -9980,6 +10132,11 @@ final class PetController: NSObject {
         guard guest == nil else { return VisitMsg(t: "no", reason: "Şu an başka bir misafiri var, birazdan dene") }
         if let last = lastVisitFrom[from], now - last < 8 { return VisitMsg(t: "no", reason: "Biraz bekle, daha yeni geldin 😅") }
         var image: VisitImage?
+        var gifURL: URL?
+        if let s = m.gif {
+            guard let u = URL(string: s), Klipy.isMedia(u) else { return VisitMsg(t: "no", reason: "GIF adresi kabul edilmedi") }
+            gifURL = u
+        }
         if let d = m.img {
             image = VisitImage.validate(d, name: from)
             guard image != nil else { return VisitMsg(t: "no", reason: "Resmi kabul edemedim (PNG/JPEG/GIF, en fazla 3 MB)") }
@@ -9998,6 +10155,17 @@ final class PetController: NSObject {
         let g = Guest(act: act, from: from, text: VisitNames.clean(m.text ?? "", max: 60), hostX: homeMidX,
                       ground: ground, screen: scr, delay: m.delay ?? 0, char: CharKind(rawValue: m.char ?? "") ?? .zombie, shakeOnly: shakeOnly, image: image)
         guest = g
+        if let u = gifURL {
+            // KLIPY GIF'i doğrudan KLIPY'den yüklenir; misafir hareketine başlamadan gelirse o bırakır, sonra gelirse hemen gösterilir
+            Klipy.load(u) { [weak self, weak g] d in
+                guard let self, let d, var im = VisitImage.validate(d, name: from, max: kKlipyGIFMax) else { return }
+                im.remote = u
+                if let g, self.guest === g, !g.fired.contains(1) { g.image = im; return }
+                let f = self.petFrame
+                self.showGift(im, from: from, at: pt(f.midX, f.minY + kFootPad + svgHeight(charFX().top) + 8),
+                              screen: self.currentScreen(for: f).frame)
+            }
+        }
         return VisitMsg(t: "ack", dur: g.total + 0.3)
     }
 
@@ -11186,6 +11354,7 @@ struct VisitMsg: Codable {
     var reason: String? = nil     // no: neden
     var char: String? = nil       // visit: gelen karakter (CharKind); yoksa zombi
     var move: String? = nil       // visit: eski sürümlerin bilmediği yeni hareket; onlar act'teki yedeği oynar
+    var gif: String? = nil        // visit: KLIPY GIF adresi (alıcı doğrudan KLIPY'den yükler; yalnız static*.klipy.com)
     var img: Data? = nil          // visit: götürülen resim/GIF (JSON'da base64); karşı taraf VisitImage.validate ile doğrular
 }
 
@@ -11198,11 +11367,14 @@ struct VisitImage: Equatable {
     let ext: String               // gif | png | jpeg
     let name: String
     let px: CGSize
+    var remote: URL? = nil        // KLIPY GIF'i: karşıya dosya değil bu adres gider (KLIPY şartı: kopyası dağıtılmaz)
+    var slug: String? = nil       // KLIPY paylaşım bildirimi için
+    var query = ""
     var isGIF: Bool { ext == "gif" }
 
     /// Yalnızca PNG/JPEG/GIF, en fazla 3 MB, 4096 px ve 600 kare; ilk kare gerçekten açılabilmeli
-    static func validate(_ data: Data, name: String) -> VisitImage? {
-        guard !data.isEmpty, data.count <= kVisitImageMax,
+    static func validate(_ data: Data, name: String, max: Int = kVisitImageMax) -> VisitImage? {
+        guard !data.isEmpty, data.count <= max,
               let src = CGImageSourceCreateWithData(data as CFData, nil), let type = CGImageSourceGetType(src) as String?,
               let ext = [UTType.gif.identifier: "gif", UTType.png.identifier: "png", UTType.jpeg.identifier: "jpeg"][type] else { return nil }
         let n = CGImageSourceGetCount(src)
@@ -11437,7 +11609,7 @@ final class Guest {
     let act: VisitAction
     let from: String
     let text: String
-    let image: VisitImage?            // götürdüğü resim: hareket başlarken bırakır
+    var image: VisitImage?            // götürdüğü resim: hareket başlarken bırakır
     let dir: CGFloat                  // geldiği kenar: -1 sol, +1 sağ (ev sahibinin o tarafında durur)
     let edgeX: CGFloat
     let targetX: CGFloat
@@ -11507,6 +11679,9 @@ final class VisitModel: ObservableObject {
     @Published var blocked: Set<String> = []
     @Published var image: VisitImage?              // götürülecek resim/GIF
     @Published var dropTarget = false
+    @Published var showGIFs = false               // GIF seçici açık
+    let gifs = GifPicker()
+    var onPickGIF: (Klipy.Gif) -> Void = { _ in }
     var onSend: (VisitAction) -> Void = { _ in }
     var onPickImage: () -> Void = {}
     var onPasteImage: () -> Void = {}
@@ -11520,6 +11695,323 @@ let kVisitCardWidth: CGFloat = 310
 /// Ekranın kullanılabilir yüksekliğini aşmaz (küçük ekranda kart kaydırılır)
 func visitWindowSize(_ screen: NSScreen? = nil) -> CGSize {
     CGSize(width: kVisitCardWidth + kCardPad * 2, height: min(760, (screen ?? NSScreen.main)?.visibleFrame.height ?? 760))
+}
+
+// MARK: - KLIPY GIF araması
+
+/// KLIPY GIF API (Tenor kapandı). Şartlar (docs.klipy.com/integration-requirements, /attribution):
+/// arama kutusunda "Search KLIPY"; sonuçlar verildiği sırada; medya doğrudan KLIPY adresinden yüklenir,
+/// kopyası saklanmaz ya da dosya olarak başkasına gönderilmez (karşıya adresi gider); istekler kullanıcının Mac'inden.
+let kKlipyGIFMax = 20 * 1024 * 1024
+
+enum Klipy {
+    /// Uygulamaya anahtar gömülmez: her kullanıcı kendi anahtarını girer, yalnız bu Mac'te (UserDefaults) saklanır
+    static var key: String? {
+        UserDefaults.standard.string(forKey: "klipyKey").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
+    }
+    static let badKey = "API anahtarı geçersiz 🔑"
+    /// Kullanıcıya özel sabit, anonim kimlik (KLIPY kişiselleştirme için ister)
+    static var customerID: String {
+        if let s = UserDefaults.standard.string(forKey: "klipyCustomer") { return s }
+        let s = UUID().uuidString
+        UserDefaults.standard.set(s, forKey: "klipyCustomer")
+        return s
+    }
+
+    struct Gif: Identifiable, Equatable {
+        let slug: String
+        let title: String
+        let preview: URL          // ızgarada (sm)
+        let full: URL             // gönderilen (md)
+        var id: String { slug }
+    }
+
+    /// Yalnızca KLIPY'nin medya sunucuları: karşıdan gelen adres de bununla denetlenir (rastgele adres yükletilmesin)
+    static func isMedia(_ u: URL) -> Bool {
+        guard u.scheme == "https", let h = u.host?.lowercased(), u.absoluteString.count < 1024 else { return false }
+        return h.range(of: #"^static\d*\.klipy\.com$"#, options: .regularExpression) != nil
+    }
+
+    static func parse(_ o: [String: Any]) -> Gif? {
+        // reklamlar panelden kapalı; yine de gelirse çizilemeyen türler (ad vb.) atlanır
+        guard (o["type"] as? String ?? "gif") == "gif", let slug = o["slug"] as? String, let f = o["file"] as? [String: Any] else { return nil }
+        func gif(_ size: String) -> URL? {
+            guard let g = (f[size] as? [String: Any])?["gif"] as? [String: Any], let s = g["url"] as? String,
+                  let u = URL(string: s), isMedia(u) else { return nil }
+            return u
+        }
+        guard let full = gif("md") ?? gif("sm") ?? gif("hd"), let prev = gif("sm") ?? gif("xs") ?? gif("md") else { return nil }   // xs hücrede bulanık kalıyor
+        return Gif(slug: slug, title: (o["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "GIF", preview: prev, full: full)
+    }
+
+    /// Trendler (q boş) ya da arama; 24'lük sayfalar
+    static func page(q: String, page: Int, done: @escaping (Result<(items: [Gif], hasNext: Bool), ChefError>) -> Void) {
+        guard let key, var c = URLComponents(string: "https://api.klipy.com/api/v1/\(key)/gifs/\(q.isEmpty ? "trending" : "search")") else {
+            done(.failure(ChefError(msg: "KLIPY anahtarı yok"))); return
+        }
+        c.queryItems = [.init(name: "page", value: "\(page)"), .init(name: "per_page", value: "24"),
+                        .init(name: "customer_id", value: customerID), .init(name: "locale", value: "tr"),
+                        .init(name: "content_filter", value: "medium"), .init(name: "format_filter", value: "gif")]
+            + (q.isEmpty ? [] : [.init(name: "q", value: q)])
+        guard let url = c.url else { return }
+        URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 12)) { d, r, e in
+            let code = (r as? HTTPURLResponse)?.statusCode ?? 0
+            let res: Result<(items: [Gif], hasNext: Bool), ChefError>
+            if [401, 403, 404].contains(code) {                       // KLIPY yanlış anahtara 404 dönüyor
+                res = .failure(ChefError(msg: badKey))
+            } else if code == 429 {
+                res = .failure(ChefError(msg: "KLIPY sınırına ulaşıldı, biraz sonra dene ⏳"))
+            } else if let d, (200..<300).contains(code), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                      let pg = j["data"] as? [String: Any], let arr = pg["data"] as? [[String: Any]] {
+                res = .success((arr.compactMap(parse), pg["has_next"] as? Bool ?? false))
+            } else {
+                res = .failure(ChefError(msg: e == nil ? "GIF'ler alınamadı 😕" : "KLIPY'ye ulaşamadım (internet?)"))
+            }
+            DispatchQueue.main.async { done(res) }
+        }.resume()
+    }
+
+    /// Medyayı doğrudan KLIPY'den yükler (yalnız bellekte; diske yazılmaz)
+    static func load(_ u: URL, done: @escaping (Data?) -> Void) {
+        guard isMedia(u) else { done(nil); return }
+        URLSession.shared.dataTask(with: URLRequest(url: u, timeoutInterval: 15)) { d, r, _ in
+            let ok = ((r as? HTTPURLResponse).map { (200..<300).contains($0.statusCode) } ?? false) && (d?.count ?? 0) <= kKlipyGIFMax
+            DispatchQueue.main.async { done(ok ? d : nil) }
+        }.resume()
+    }
+
+    /// Paylaşım bildirimi (KLIPY'nin önerdiği; sonuçların kişiselleşmesi için)
+    static func share(_ slug: String, q: String) {
+        guard let key, let s = slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let u = URL(string: "https://api.klipy.com/api/v1/\(key)/gifs/share/\(s)") else { return }
+        var r = URLRequest(url: u, timeoutInterval: 10)
+        r.httpMethod = "POST"
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.httpBody = try? JSONSerialization.data(withJSONObject: ["customer_id": customerID, "q": q])
+        URLSession.shared.dataTask(with: r).resume()
+    }
+}
+
+/// GIF seçici durumu: yazınca 0,45 sn bekleyip arar, kaydırdıkça sonraki sayfayı ister
+final class GifPicker: ObservableObject {
+    @Published var query = ""
+    @Published var items: [Klipy.Gif] = []
+    @Published var loading = false
+    @Published var error: String?
+    @Published var picking: String?          // seçilen GIF yükleniyor (slug)
+    @Published var hasKey = Klipy.key != nil
+    @Published var keyInput = ""
+    private var page = 1, hasNext = false, gen = 0
+    private var pending: DispatchWorkItem?
+
+    func open() { if hasKey && items.isEmpty && !loading { reload() } }
+    func saveKey() {
+        let k = keyInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !k.isEmpty, k.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else {
+            error = Klipy.badKey; return
+        }
+        UserDefaults.standard.set(k, forKey: "klipyKey")
+        keyInput = ""
+        hasKey = true
+        reload()
+    }
+    func queryChanged() {
+        pending?.cancel()
+        let w = DispatchWorkItem { [weak self] in self?.reload() }
+        pending = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: w)
+    }
+    func reload() {
+        pending?.cancel()
+        page = 1
+        items = []
+        hasNext = false
+        fetch()
+    }
+    func more(after g: Klipy.Gif) {
+        guard g == items.last, hasNext, !loading else { return }
+        page += 1
+        fetch()
+    }
+    private func fetch() {
+        gen += 1
+        let my = gen, q = query.trimmingCharacters(in: .whitespaces)
+        loading = true
+        error = nil
+        Klipy.page(q: q, page: page) { [weak self] r in
+            guard let self, my == self.gen else { return }             // eski aramanın cevabı
+            self.loading = false
+            switch r {
+            case .success(let p):
+                self.items += p.items
+                self.hasNext = p.hasNext
+                if self.items.isEmpty { self.error = q.isEmpty ? "GIF bulunamadı" : "“\(q)” için GIF yok 🤷" }
+            case .failure(let e):
+                self.error = e.msg
+                if e.msg == Klipy.badKey {                              // yanlış anahtar: unut, tekrar sor
+                    UserDefaults.standard.removeObject(forKey: "klipyKey")
+                    self.hasKey = false
+                }
+            }
+        }
+    }
+}
+
+/// Uzaktaki GIF'i yükleyip oynatır (ızgara; yalnız bellekte önbellek)
+struct RemoteGIF: NSViewRepresentable {
+    let url: URL
+    static let cache = NSCache<NSURL, NSImage>()
+    final class Coordinator { var url: URL? }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeNSView(context: Context) -> NSImageView {
+        let v = NSImageView()
+        v.animates = true
+        v.imageScaling = .scaleProportionallyUpOrDown
+        v.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        v.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        return v
+    }
+    func updateNSView(_ v: NSImageView, context: Context) {
+        guard context.coordinator.url != url else { return }
+        context.coordinator.url = url
+        if let im = Self.cache.object(forKey: url as NSURL) { v.image = im; return }
+        v.image = nil
+        let c = context.coordinator, u = url
+        Klipy.load(u) { d in
+            guard let d, let im = NSImage(data: d) else { return }
+            Self.cache.setObject(im, forKey: u as NSURL)
+            if c.url == u { v.image = im }                               // hücre bu arada başka GIF'e geçmediyse
+        }
+    }
+}
+
+struct GifPickerView: View {
+    @ObservedObject var p: GifPicker
+    let onPick: (Klipy.Gif) -> Void
+    let onBack: () -> Void
+    var body: some View {
+        if p.hasKey { picker } else { keyForm }
+    }
+    private var backButton: some View {
+        Button(action: onBack) {
+            Image(systemName: "chevron.left").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                .frame(width: 30, height: 30)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.07)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .help("Geri")
+    }
+    /// Anahtar yoksa: bir kez sorulur, bu Mac'te saklanır
+    private var keyForm: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                backButton
+                Text("KLIPY API anahtarı").font(.system(size: 13, weight: .bold, design: .rounded))
+            }
+            Text("GIF aramak için ücretsiz bir KLIPY anahtarı gerekli. Bir kez girmen yeterli.")
+                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(0.6))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                SecureField("API anahtarı", text: $p.keyInput)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .onSubmit { p.saveKey() }
+                    .padding(.horizontal, 10)
+                    .frame(height: 30)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.07)))
+                PasteKeyButton(size: 30) { p.keyInput = $0 }
+                Button { p.saveKey() } label: {
+                    Text("Kaydet")
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 12)
+                        .frame(height: 30)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(zGreen))
+                }
+                .buttonStyle(PressStyle())
+                .disabled(p.keyInput.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            if let e = p.error {
+                Text(e).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(.orange)
+            }
+            Link("Anahtar al: partner.klipy.com", destination: URL(string: "https://partner.klipy.com/")!)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(zGreen)
+        }
+    }
+    private var picker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Button(action: onBack) {
+                    Image(systemName: "chevron.left").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+                        .frame(width: 30, height: 30)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.07)))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .help("Geri")
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+                    TextField("Search KLIPY", text: $p.query)                  // KLIPY şartı: yer tutucu metin bu olmalı
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .onChange(of: p.query) { _, _ in p.queryChanged() }
+                        .onSubmit { p.reload() }
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 30)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.07)))
+            }
+            Text(p.query.trimmingCharacters(in: .whitespaces).isEmpty ? "TRENDLER" : "SONUÇLAR")
+                .font(.system(size: 9.5, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white.opacity(0.4))
+                .padding(.leading, 3)
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                    ForEach(p.items) { g in
+                        Button { onPick(g) } label: {
+                            RemoteGIF(url: g.preview)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 84)
+                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.06)))
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay {
+                                    if p.picking == g.slug {
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.black.opacity(0.45))
+                                        ProgressView().controlSize(.small)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressStyle())
+                        .disabled(p.picking != nil)
+                        .help(g.title)
+                        .onAppear { p.more(after: g) }
+                    }
+                }
+                if p.loading {
+                    ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(10)
+                } else if let e = p.error {
+                    Text(e)
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .frame(maxWidth: .infinity)
+                        .padding(14)
+                }
+            }
+            .scrollIndicators(.never)
+            .frame(height: 400)
+            HStack {
+                Spacer()
+                Text("Powered by KLIPY")
+                    .font(.system(size: 9.5, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.4))
+            }
+        }
+        .onAppear { p.open() }
+    }
 }
 
 /// Ziyaret paneli: kartın tamamına resim/GIF bırakılabilir (pano senkron okunur, ⌘V ile aynı okuyucu)
@@ -11580,7 +12072,7 @@ struct GiftView: View {
     let image: VisitImage
     let from: String
     let onOpen: () -> Void
-    let onSave: () -> Void
+    let onSave: (() -> Void)?            // KLIPY GIF'lerinde yok (kopyası saklanamaz)
     let onClose: () -> Void
     var onDrag: (Bool) -> Void = { _ in }     // true: sürükleniyor, false: bırakıldı
     @State private var shown = false
@@ -11601,10 +12093,14 @@ struct GiftView: View {
                     .foregroundStyle(hex(0x2E2A40))
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                Button(action: onSave) {
-                    Image(systemName: "arrow.down.circle.fill").font(.system(size: 15)).foregroundStyle(hex(0x6B5CE7))
+                if let onSave {
+                    Button(action: onSave) {
+                        Image(systemName: "arrow.down.circle.fill").font(.system(size: 15)).foregroundStyle(hex(0x6B5CE7))
+                    }
+                    .buttonStyle(PressStyle()).help("İndirilenler'e kaydet")
+                } else {
+                    Text("KLIPY").font(.system(size: 8.5, weight: .heavy, design: .rounded)).foregroundStyle(hex(0x2E2A40, 0.4))
                 }
-                .buttonStyle(PressStyle()).help("İndirilenler'e kaydet")
                 Button(action: onClose) {
                     Image(systemName: "xmark.circle.fill").font(.system(size: 15)).foregroundStyle(hex(0x2E2A40, 0.35))
                 }
@@ -11665,10 +12161,14 @@ struct VisitView: View {
                 Spacer()
                 CloseButton(action: m.onClose)
             }
-            // küçük ekranda / çok Mac varken kart pencereye sığmazsa kaydırılır
-            ViewThatFits(in: .vertical) {
-                form
-                ScrollView { form }.scrollIndicators(.never)
+            if m.showGIFs {
+                GifPickerView(p: m.gifs, onPick: m.onPickGIF, onBack: { m.showGIFs = false })
+            } else {
+                // küçük ekranda / çok Mac varken kart pencereye sığmazsa kaydırılır
+                ViewThatFits(in: .vertical) {
+                    form
+                    ScrollView { form }.scrollIndicators(.never)
+                }
             }
         }
         .padding(14)
@@ -11765,7 +12265,7 @@ struct VisitView: View {
             Button(action: m.onPickImage) {
                 HStack(spacing: 6) {
                     Image(systemName: "photo.on.rectangle.angled").font(.system(size: 12, weight: .semibold))
-                    Text("Seç, sürükle ya da ⌘V ile yapıştır")
+                    Text("Seç, sürükle ya da ⌘V")
                         .font(.system(size: 11, weight: .medium, design: .rounded))
                 }
                 .foregroundStyle(m.dropTarget ? zGreen : .white.opacity(0.55))
@@ -11777,6 +12277,18 @@ struct VisitView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
+            do {
+                Button { m.gifs.hasKey = Klipy.key != nil; m.showGIFs = true } label: {   // anahtar ayarlardan silinmiş olabilir
+                    Text("GIF")
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .foregroundStyle(zGreen)
+                        .frame(width: 34, height: 34)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.07)))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .help("GIF ara (KLIPY)")
+            }
             Button(action: m.onPasteImage) {
                 Image(systemName: "doc.on.clipboard")
                     .font(.system(size: 12, weight: .semibold))
