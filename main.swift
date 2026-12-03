@@ -1068,7 +1068,7 @@ func charFX(_ k: CharKind = gChar) -> CharFX {
                       pop: kpt(455, 196), toss: kpt(455, 196), tossR: 18, lava: kpt(455, 236), eyes: [kpt(400, 372), kpt(510, 372)],
                       mouth: kpt(455, 438), mouthW: 40, steamX: (kpt(275, 0).x, kpt(635, 0).x), steamY: kpt(0, 340).y...kpt(0, 390).y,
                       top: kpt(0, 150).y,
-                      lavaColors: [0xFF3348, 0x3FA9FF, 0xFFFFFF, 0xFFD23F], flame: [0x3FA9FF, 0x5CF0FF, 0xFFFFFF, 0xFF3348],
+                      lavaColors: [0xFF3348, 0x3FA9FF, 0x5CF0FF, 0xFFD23F], flame: [0x3FA9FF, 0x5CF0FF, 0xFFFFFF, 0xFF3348],
                       scorch: 0x3FA9FF, hand: .komiser)
     case .fox:
         return CharFX(motes: [0xFFB04A, 0xFFD38A, 0xFFF1D6, 0xFF8A3D], accent: 0x9BCB5A, drool: [0xFF9A4A, 0xFFD38A, 0xFF7F8F],
@@ -2248,7 +2248,7 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         } else if s.yawn > 0.01 {
             deg = deg * (1 - s.yawn) + s.yawn * (66 + CGFloat(sin(t * 3)) * 4)
         } else if s.waving && side > 0 {
-            deg = 72 + CGFloat(sin(t * 9)) * 22
+            deg = 115 + CGFloat(sin(t * 9)) * 20                          // açık avuç yüz hizasında sallansın
         } else if s.typing > 0.05 {
             deg = s.typing * (8 + 26 * max(0, CGFloat(sin(t * 17 + (side > 0 ? .pi : 0)))))
         } else if s.walking {
@@ -2259,11 +2259,12 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         if ge > 0 { deg = deg * (1 - ge) + ge * (92 + 7 * gPump) }
         ag.rotate(deg * -side, around: sh)
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
-        if s.waving && side > 0 && !panic && ge < 0.01 { ag.scale(1.2, 1.2, around: sh) }
+        let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp
+        if waveHand { ag.scale(1.5, 1.5, around: sh) }
         else if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         if s.hulk > 0.01 { ag.scale(1 + 0.35 * s.hulk, 1 + 0.35 * s.hulk, around: sh) }
         let hand = pt(sh.x + side * 30, sh.y + 112)
-        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : nil)
+        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : (waveHand ? .open : nil))
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -2275,9 +2276,9 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         } else if let kind = fingers {
             var hgc = ag
             hgc.translateBy(x: hand.x, y: hand.y)
-            hgc.rotate(by: .degrees(Double(deg * side)))
+            hgc.rotate(by: .degrees(Double(deg * side + (waveHand ? CGFloat(sin(t * 9)) * 14 : 0))))   // bilekten sallanır
             let pop = ge > 0 ? easeOutBack(seg(ge, 0.3, 0.75)) * (1 + 0.16 * gPump) : 1
-            let hk: CGFloat = (ge > 0 ? 0.75 : 0.6) * pop
+            let hk: CGFloat = (ge > 0 ? 0.75 : (waveHand ? 0.78 : 0.6)) * pop
             hgc.scaleBy(x: side * hk, y: hk)
             hands.append((hgc, kind))
         }
@@ -4169,6 +4170,7 @@ final class SettingsModel: ObservableObject {
     @Published var recording: HotkeyAction?
     @Published var hotkeyNote: (text: String, bad: Bool)?
     @Published var character: CharKind = gChar
+    @Published var picking = false             // karakter paneli açık
     @Published var claude = false
     @Published var remOn: [ReminderKind: Bool] = [:]
     @Published var remMin: [ReminderKind: Int] = [:]
@@ -4257,17 +4259,22 @@ struct SettingsView: View {
     var card: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            tabBar
-            Group {
-                switch m.tab {
-                case .general: generalTab
-                case .assistant: assistantTab
-                case .reminders: remindersTab
-                case .shortcuts: shortcutsTab
+            if m.picking {
+                CharacterPanel(m: m)
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 14)), removal: .opacity))
+            } else {
+                tabBar
+                Group {
+                    switch m.tab {
+                    case .general: generalTab
+                    case .assistant: assistantTab
+                    case .reminders: remindersTab
+                    case .shortcuts: shortcutsTab
+                    }
                 }
+                .id(m.tab)
+                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity))
             }
-            .id(m.tab)
-            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity))
             Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
             HStack(spacing: 8) {
                 PillButton(icon: "arrow.up", title: "Zıpla", action: m.onJump)
@@ -4288,6 +4295,7 @@ struct SettingsView: View {
         )
         .shadow(color: .black.opacity(0.45), radius: 12, x: 0, y: 5)
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: m.tab)
+        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: m.picking)
     }
 
     var header: some View {
@@ -4545,16 +4553,93 @@ struct SizeRow: View {
     }
 }
 
-/// Karakter seçici: canlı küçük önizlemeler
+/// Genel sekmesindeki karakter satırı: seçili karakteri gösterir, tıklayınca karakter paneli açılır
 struct CharacterRow: View {
     @ObservedObject var m: SettingsModel
+    @State private var hover = false
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(CharKind.allCases, id: \.self) { k in CharChip(kind: k, selected: m.character == k) { m.onCharacter(k) } }
+        Button { m.picking = true } label: {
+            HStack(spacing: 10) {
+                CharThumb(kind: m.character)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Karakter")
+                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text("\(m.character.title) · \(CharKind.allCases.count) karakter")
+                        .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white.opacity(hover ? 0.8 : 0.45))
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(hover ? 0.08 : 0.035)))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(PressStyle())
+        .onHover { hover = $0 }
         .opacity(m.shown ? 1 : 0)
         .offset(y: m.shown ? 0 : 8)
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: m.shown)
+    }
+}
+
+/// Seçili karakterin yuvarlak içinde küçük, durağan hâli
+struct CharThumb: View {
+    let kind: CharKind
+    var body: some View {
+        Canvas { g, _ in
+            let saved = gSize
+            gSize = 1
+            let s = PetState()
+            s.charOverride = kind
+            s.noGlow = true
+            renderScene(&g, size: CGSize(width: kWinW, height: kWinH), t: 1, s: s)
+            gSize = saved
+        }
+        .frame(width: kWinW, height: kWinH)
+        .scaleEffect(0.24, anchor: .bottom)
+        .frame(width: 30, height: 36, alignment: .bottom)
+        .frame(width: 30, height: 30, alignment: .top)                    // ayak payı dışarıda kalsın
+        .background(zGreen.opacity(0.18))
+        .clipShape(Circle())
+    }
+}
+
+/// Karakter paneli: bütün karakterler 3 sütunlu ızgarada; 9'dan fazlası kaydırılır
+struct CharacterPanel: View {
+    @ObservedObject var m: SettingsModel
+    var body: some View {
+        let grid = LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+            ForEach(CharKind.allCases, id: \.self) { k in CharChip(kind: k, selected: m.character == k) { m.onCharacter(k) } }
+        }
+        VStack(alignment: .leading, spacing: 10) {
+            Button { m.picking = false } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold))
+                    Text("Karakterler").font(.system(size: 13, weight: .bold, design: .rounded))
+                    Text("\(CharKind.allCases.count)")
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .padding(.horizontal, 6)
+                        .frame(height: 17)
+                        .background(Capsule().fill(.white.opacity(0.08)))
+                    Spacer()
+                }
+                .foregroundStyle(.white)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            if CharKind.allCases.count > 9 && !m.previewNoScroll {
+                ScrollView(.vertical, showsIndicators: true) { grid }.frame(height: 3 * 113 + 16)
+            } else {
+                grid
+            }
+        }
     }
 }
 
@@ -4577,8 +4662,8 @@ struct CharChip: View {
                         gSize = saved
                     }
                     .frame(width: kWinW, height: kWinH)
-                    .scaleEffect(0.26, anchor: .bottom)
-                    .frame(width: 38, height: 46, alignment: .bottom)          // altı karakter ayarlar paneline sığsın (264 pt)
+                    .scaleEffect(0.5, anchor: .bottom)
+                    .frame(width: 80, height: 84, alignment: .bottom)
                     .clipped()
                 }
                 Text(kind.title)
@@ -7241,7 +7326,9 @@ func renderPreviews(to dir: String) {
     gChar = .zombie
     // ziyaret: misafir zombi (isim etiketi + mesaj balonu) ev sahibinin yanında
     for (name, act, kind) in [("visit_guest_nah", VisitAction.nah, CharKind.zombie), ("visit_guest_heart", .heart, .zombie),
-                              ("visit_guest_aira_nah", .nah, .aira), ("visit_guest_blob_heart", .heart, .blob)] {
+                              ("visit_guest_aira_nah", .nah, .aira), ("visit_guest_blob_heart", .heart, .blob),
+                              ("visit_punch_zombie", .fist, .zombie), ("visit_punch_blob", .fist, .blob),
+                              ("visit_punch_aira", .fist, .aira), ("visit_punch_komiser", .fist, .komiser)] {
         gSize = 1
         let w: CGFloat = 900, h: CGFloat = 380
         let host = PetState()
@@ -7251,8 +7338,10 @@ func renderPreviews(to dir: String) {
         host.mouth = 0.7
         let gs = PetState()
         gs.charOverride = kind
-        gs.origin = pt(w * 0.55 - kWinW * 0.62, 0)
-        if act == .nah {
+        gs.origin = pt(w * 0.55 - (act == .fist ? punchReach(kind) : kWinW * 0.62), 0)   // yumruk: vuruş anı
+        if act == .fist {
+            gs.anger = 0.75; gs.gesture = .fist; gs.gestureP = 0.257; gs.gestureSide = 1; gs.mouth = 1.15
+        } else if act == .nah {
             gs.anger = 0.75; gs.gesture = .nah; gs.gestureP = 0.5; gs.gestureSide = 1; gs.mouth = 1.15
         } else {
             gs.mouth = 1.15
@@ -7263,7 +7352,7 @@ func renderPreviews(to dir: String) {
             }
         }
         gs.look = CGPoint(x: 0.9, y: 0.1)
-        host.guest = GuestDraw(s: gs, name: "Mustafa", text: act == .nah ? "Toplantıya gel!" : "Kolay gelsin 💕", showText: true)
+        host.guest = GuestDraw(s: gs, name: "Mustafa", text: act == .nah ? "Toplantıya gel!" : "Kolay gelsin 💕", showText: act != .fist)
         let ox = host.origin.x
         let r = ImageRenderer(content: ZStack(alignment: .bottomLeading) {
             Canvas { g, size in drawScreenFx(&g, size: size, t: 1, s: host) }.frame(width: w, height: h)
@@ -7422,6 +7511,16 @@ func renderPreviews(to dir: String) {
         }
     }
     m.tab = savedTab
+    m.picking = true
+    m.character = .aira
+    let rc = ImageRenderer(content: SettingsView(m: m).background(Color(white: 0.82)))
+    rc.scale = 3
+    if let img = rc.nsImage, let tiff = img.tiffRepresentation,
+       let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
+        try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("settings_characters.png"))
+    }
+    m.picking = false
+    m.character = gChar
 }
 
 // MARK: - Fare olaylarını yakalayan kap görünüm
@@ -7534,6 +7633,7 @@ final class PetController: NSObject {
     var vx: CGFloat = 0                        // fırlatma: yatay hız
     var thrown = false                         // fırlatıldı, henüz durmadı
     var wallHits = 0
+    var punchSpin: CGFloat = 0                 // misafirin yumruğuyla uçuyor: sabit yönde tek takla (°/sn), inince başı döner
     var dizzyUntil: CFTimeInterval = 0
     var lastBonk: CFTimeInterval = 0
 
@@ -8086,7 +8186,7 @@ final class PetController: NSObject {
             }
             // havadayken takla
             if thrown && f.origin.y > ground + 0.5 {
-                state.spin += vx * 0.45 * dt
+                state.spin += (punchSpin != 0 ? punchSpin : vx * 0.45) * dt   // duvardan sekince yön değişmesin
             }
 
             if f.origin.y > ground + 0.5 || vy > 0 {
@@ -8096,7 +8196,8 @@ final class PetController: NSObject {
                 if f.origin.y <= ground && vy <= 0 {                      // zemin altından başlayan zıplama hemen inmesin
                     f.origin.y = ground
                     let impact = -vy
-                    if thrown && impact > 900 || wallHits >= 2 {
+                    if thrown && impact > 900 || wallHits >= 2 || punchSpin != 0 {
+                        punchSpin = 0
                         dizzyUntil = now + 2.6; flash = ("Başım döndü 😵‍💫", 0xFFE36B, now + 2.4)
                         addAnger(0.28, reason: .thrown)
                     } else if thrown && impact > 500 {
@@ -8492,7 +8593,7 @@ final class PetController: NSObject {
     }
 
     func updateWalk(now: CFTimeInterval, dt: CGFloat, f: inout NSRect, screen: NSScreen) {
-        guard walkMode, !sleeping, outgoing == nil, state.act == nil, anger < 0.55, rageStart == nil, !menuIsOpen, !settingsIsOpen, !dropIsOpen, !chatIsOpen, dropModel.busy == nil else { state.walking = false; walkingNow = false; return }
+        guard walkMode, !sleeping, outgoing == nil, guest == nil, state.act == nil, anger < 0.55, rageStart == nil, !menuIsOpen, !settingsIsOpen, !dropIsOpen, !chatIsOpen, dropModel.busy == nil else { state.walking = false; walkingNow = false; return }
         if now >= nextSwitch {
             walkingNow.toggle()
             nextSwitch = now + (walkingNow ? .random(in: 2...5) : .random(in: 2...6))
@@ -8544,6 +8645,7 @@ final class PetController: NSObject {
             vy = 0
             vx = 0
             thrown = false
+            punchSpin = 0
             dragSamples = []
             shakeSign = 0
             state.spin = 0
@@ -8809,7 +8911,7 @@ final class PetController: NSObject {
         syncSettings()
         settings.shown = false
 
-        // her tabı ölç; pencere en uzununa göre, kart alta (zombiye) yaslı
+        // her tabı ve karakter panelini ölç; pencere en uzununa göre, kart alta (zombiye) yaslı
         let current = settings.tab
         var tallest: CGFloat = 0
         for t in SettingsTab.allCases {
@@ -8817,6 +8919,9 @@ final class PetController: NSObject {
             tallest = max(tallest, NSHostingView(rootView: SettingsView(m: settings)).fittingSize.height)
         }
         settings.tab = current
+        settings.picking = true
+        tallest = max(tallest, NSHostingView(rootView: SettingsView(m: settings)).fittingSize.height)
+        settings.picking = false
         let host = NSHostingView(rootView: SettingsView(m: settings, fixedHeight: tallest))
         let size = CGSize(width: kCardWidth + kCardPad * 2, height: tallest)
         let p = KeyPanel(contentRect: NSRect(origin: .zero, size: size),
@@ -10181,6 +10286,41 @@ final class PetController: NSObject {
         _ = k
     }
 
+    /// Yumruk: misafir yan yana durduğu yerden kolunu kurar, atılıp yumruğu ev sahibinin yüzüne indirir ve yerine döner.
+    /// Ev sahibi ters yöne takla atarak uçar, inince başı döner.
+    func guestPunch(_ gu: Guest, at: Double, dt: CGFloat, hostHead: CGPoint) {
+        let gs = gu.s, hit = 0.75
+        gs.anger = 0.75
+        gs.gestureSide = gu.face
+        gs.gesture = at < 2.0 ? .fist : nil
+        // kol kalkar (0→0.18), atılışta itişin tepesine (0.257) varır, bekler, iner (0.86→1)
+        gs.gestureP = at < 0.55 ? CGFloat(at / 0.55) * 0.18
+            : at < hit ? 0.18 + CGFloat((at - 0.55) / (hit - 0.55)) * 0.077
+            : at < 1.3 ? 0.257 : min(1, 0.86 + CGFloat((at - 1.3) / 0.7) * 0.14)
+        let hostX = gu.targetX - gu.dir * winSize().width * 0.62       // ev sahibinin durduğu yer (uçunca peşinden gitmesin)
+        let lunge = max(0, abs(gu.targetX - hostX) - punchReach(gs.charOverride ?? .zombie) * gSize)
+        let e: CGFloat = at < 0.5 ? 0 : at < hit ? smooth01(CGFloat((at - 0.5) / (hit - 0.5)))
+            : at < 1.0 ? 1 : 1 - smooth01(CGFloat((at - 1.0) / 0.5))
+        let nx = gu.targetX - gu.dir * lunge * e
+        gs.walking = abs(nx - gu.x) > 0.3
+        if gs.walking { gs.walkPhase += dt * 18 }
+        gu.x = nx
+        guard gu.once(10, at >= hit) else { return }
+        gu.sqV -= 1.2
+        let p = pt(hostHead.x + gu.dir * 34 * gSize, hostHead.y)
+        wideGlyph("💥", at: p, color: 0xFFB547, size: 26 * max(0.6, gSize), v: CGVector(dx: -gu.dir * 30, dy: 40), life: 0.8)
+        guard outgoing == nil, !state.dragging else { return }
+        bonk(side: gu.dir, speed: 1300, at: p)
+        endAct()
+        let k = max(0.35, gSize)
+        vx = -gu.dir * 560 * k                                   // misafirin ters yönüne
+        vy = 950 * k
+        thrown = true; punchSpin = vx < 0 ? -345 : 345; wallHits = 0
+        var f = petFrame
+        f.origin.y += 2
+        placePanel(f.origin)
+    }
+
     func runGuestAct(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
         let gs = gu.s
         let w = winSize().width
@@ -10189,7 +10329,9 @@ final class PetController: NSObject {
             flash = ("\(gu.from): " + gu.act.title + (gu.act.cute ? " 💕" : "!"), gu.act.cute ? 0xFF9EE0 : 0xFF5A3C, now + 2.4)
             if outgoing == nil { beginReaction(look: CGPoint(x: gu.dir * 0.9, y: 0.1), mouth: gu.act.cute ? 1.15 : 0.7, for: gu.actT) }
         }
-        if let g = gu.act.gesture {
+        if gu.act == .fist {
+            guestPunch(gu, at: at, dt: dt, hostHead: hostHead)
+        } else if let g = gu.act.gesture {
             gs.anger = 0.75
             gs.gestureSide = gu.face
             if at < 1.9 { gs.gesture = g; gs.gestureP = CGFloat(at / 1.9) } else { gs.gesture = nil }
@@ -10864,6 +11006,8 @@ final class PetController: NSObject {
 
 let kVisitService = "_dockpet._tcp"
 let kVisitPort: UInt16 = 47474
+/// Yumruk anında misafirle ev sahibinin merkezleri arası (1x pt): uzanan yumruk yüze değer. Aira'nın kolları kısa.
+func punchReach(_ k: CharKind) -> CGFloat { k == .aira ? 82 : 100 }
 
 enum VisitAction: String, CaseIterable {
     case nah, finger, fist, volcano, headThrow, hulk, laser, tornado, clones, teleport, fire, wave, heart, dance
@@ -10906,6 +11050,7 @@ enum VisitAction: String, CaseIterable {
         case .wave: return 2.4
         case .heart: return 2.6
         case .dance: return 3.2
+        case .fist: return 2.8
         default: return 2.3
         }
     }
@@ -11115,7 +11260,10 @@ final class Guest {
         self.ground = ground
         self.screen = screen
         let w = winSize().width
-        dir = (hostX - screen.minX) > (screen.maxX - hostX) ? -1 : 1
+        let roomL = hostX - screen.minX, roomR = screen.maxX - hostX
+        var d: CGFloat = roomL > roomR ? -1 : 1                     // geniş taraftan gelir
+        if act == .fist && min(roomL, roomR) > w { d = -d }         // yumrukta dar taraftan: ev sahibi geniş tarafa uçsun
+        dir = d
         edgeX = dir < 0 ? screen.minX - w * 0.6 : screen.maxX + w * 0.6
         targetX = hostX + dir * w * 0.62
         let dist = abs(targetX - edgeX)
@@ -11927,13 +12075,30 @@ enum Updater {
             try? fm.removeItem(at: new)
             return false
         }
-        // biz kapanınca: eskiyi kenara al, yeniyi yerine koy (olmazsa eskiyi geri koy), aç
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", #"while kill -0 $0 2>/dev/null; do sleep 0.2; done; rm -rf "$2.old"; mv "$1" "$2.old" && { mv "$2" "$1" || mv "$2.old" "$1"; }; rm -rf "$2.old" "$2"; open "$1""#,
-                       String(getpid()), app.path, new.path]
+        p.arguments = ["-c", relaunchScript, String(getpid()), app.path, new.path]
         return (try? p.run()) != nil
     }
+
+    /// Biz kapanınca ($0 = pid): eskiyi ($1) kenara alır, yeniyi ($2) yerine koyar, olmazsa eskiyi geri koyar.
+    /// Eski kopya yalnız yer değiştirme başarılıysa silinir. Sonra uygulamayı açar ve gerçekten açıldığını görene
+    /// kadar 3 kez dener (eskiden tek bir `open` tutmazsa uygulama kapalı kalıyordu). İz: ~/Library/Logs/DockPet-update.log
+    static let relaunchScript = #"""
+        log() { echo "$(date '+%F %T') $*" >> "$HOME/Library/Logs/DockPet-update.log"; }
+        while kill -0 $0 2>/dev/null; do sleep 0.2; done
+        rm -rf "$2.old"
+        if mv "$1" "$2.old"; then
+          if mv "$2" "$1"; then rm -rf "$2.old"; log "kuruldu: $1"
+          else mv "$2.old" "$1" && log "yeni sürüm yerine konamadı, eskisi geri kondu"; fi
+        else log "eski sürüm kenara alınamadı"; fi
+        rm -rf "$2"
+        for i in 1 2 3; do
+          open -n "$1" || log "open hata verdi ($i)"
+          for j in 1 2 3 4 5 6 7 8 9 10; do sleep 1; pgrep -f "$1/Contents/MacOS/" >/dev/null && exit 0; done
+          log "uygulama açılmadı ($i)"
+        done
+        """#
 
     private static func run(_ exe: String, _ args: [String]) -> Bool {
         let p = Process()
