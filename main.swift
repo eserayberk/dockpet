@@ -11686,7 +11686,7 @@ final class PetController: NSObject {
             guard self.outgoing == nil, !self.state.dragging else { return }
             self.visitModel.status = ("Yola çıktı: \(who) 🏃", false)
             if let slug = image?.slug { Klipy.share(slug, q: image?.query ?? "") }
-            self.visitModel.clearAttachment()
+            self.visitModel.clearAttachment(); self.visitModel.text = ""   // gönderilen mesaj alanda kalmasın
             self.closeVisit()
             self.endGesture()
             self.outgoing = Outgoing(phase: 0, dir: dir, homeX: self.petFrame.minX, speed: speed,
