@@ -46,13 +46,15 @@ Koordinatlar SVG birimindedir: **ayakların ortası x = 455, zemin y = 792**, y 
 | Çapa | Ayak ortası (455, 792) | Karakter bu noktaya oturtulur, ezilme buradan ölçeklenir |
 | Boy | 650–720 birim (kafa ya da tepedeki obje dahil) | Balonlar, menü ve ipuçları bu ölçeğe göre ayarlı |
 | Genişlik | ≤ 760 birim | Ekran kenarında ve yan yana duruşta sığsın |
-| Güvenli alan | x 80–830, y 60–792 (kollar kalkıkken de) | Pencere sınırı x −319…1229, y −537…947; dışı kesilir |
+| Pencere | Her pozda (el hareketi, zıplama, ezilme, tuhaflık dahil) çizim ışıltısıyla birlikte x −319…1229, y −537…947 içinde | Karakter penceresi bu kadar; dışı kesilir. Tutulup sallanırken gövde tam ekran katmanında çizilir, orada sınır yok. |
 | Taban | Düz, en az 250 birim geniş | Dar ya da sivri taban sallanıyormuş gibi durur |
 | Kafa/yüz bölgesi | Boyun en az %45'i | Dock üstünde ifade okunsun |
 | Çizgi kalınlığı | En az 8 birim (1×'te ~1,2 pt) | İnce çizgi 1×'te kaybolur |
 | İfade taşıyan şekil | En az 40 birim (göz bebeği, ağız, kaş) | 0,5×'te bile okunsun |
 | Tıklanan obje ("beyin") | Görünür, ayrı renkli, en az 300 × 120 birim | Pano geçmişini açar; küçükse tıklanmaz |
 | Simetri | Kollar, gözler, kulaklar x = 455'e göre aynalı | Tüm hareketler iki tarafı aynı açıyla oynatır |
+
+Pencereyi ölçmek için pozu ışıltısıyla şeffaf zeminde çiz, saydam olmayan piksellerin kutusunu SVG birimine çevir.
 
 Tuval şablonu (zombinin ölçüleriyle). Kesikli çizgiler kodun eskiden sabit kabul ettiği yükseklikler, renkli noktalar parçaların döndüğü noktalardır:
 
@@ -266,7 +268,7 @@ Ayarlardaki karakter paneli, ziyaret paneli ve ziyaret önizlemeleri `CharKind.a
 - Karakter eklerken bu belgeye karaktere özel tablo ya da değer yazmak: değerler kodda durur.
 
 **Son kontrol** (hepsi işaretlenmeden karakter eklenmez):
-- [ ] Ayak ortası (455, 792); boy 650–720 birim; taban düz ve ≥ 250 birim; kollar kalkıkken güvenli alanda.
+- [ ] Ayak ortası (455, 792); boy 650–720 birim; taban düz ve ≥ 250 birim; her poz ışıltısıyla pencerenin içinde (x −319…1229, y −537…947).
 - [ ] Önden çizim; kollar, gözler x = 455'e göre aynalı.
 - [ ] Siyah kontur yok; çizgiler ≥ 8, ifade şekilleri ≥ 40 birim.
 - [ ] Işıltı doygun; açık parçaların koyu kenarı var; yüz koyu zeminde de okunuyor; yer gölgesi yumuşak.

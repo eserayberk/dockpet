@@ -182,8 +182,8 @@ the rule instead.
 ```markdown
 Round 2 feedback. Fix these, keep everything else as it is, and reply with the complete output contract again.
 
-1. dikenli_wave.png: the raised right arm tip reaches x 878 (shoulder x 620 + 190 × 1.5 × sin 115°); the safe area is x 80-830 (§3).
-   Shorten the wave reach to 1.0 (tip x 792) and raise the angle so the open palm sits in front of the face.
+1. dikenli_wave.png: the open palm ends at y 252 (shoulder y 520 + 190 × 1.5 × cos 160°), above the head; §7 wants it
+   in front of the face (face centre about y 400). Lower the wave angle to 115° (palm y 400) and keep the reach at 1.5.
 2. visit_hug_dikenli.png: the hug hand lands on the partner's eye (y 400); it must rest on the shoulder, about y 560 (§8.4).
    Lower the hug angle or the hug reach.
 3. dikenli_angry.png: the face plate stays light green; anger blush must cover it (§7, angerTintAlpha). Paint the tint
@@ -191,7 +191,7 @@ Round 2 feedback. Fix these, keep everything else as it is, and reply with the c
 ```
 
 A weak artist applies feedback literally, wrong numbers included: check every value you prescribe against the art bible
-(§3's 40-unit minimum, the safe area) before you send it. Give replacement code lines or paths where you can.
+(§3's 40-unit minimum, the window) before you send it. Give replacement code lines or paths where you can.
 With `ask_llm.py`, pass `--previous` with its last reply (each call is stateless). Save each round as `feedback-N.md`,
 then go back to step 3. If the same item fails three rounds in a
 row, make that one change yourself and say so in the PR.

@@ -210,7 +210,7 @@ Keep the skeleton transform, the arm logic and "hands last" unless the concept f
 Every term in the leg and arm loops answers an art bible §7 state (walk, tapping/stomping, rage, panic, hanging, wave,
 pose, stretch, yawn, typing, gesture, hug). When you change the shapes, keep all of them; a dropped term is a failed preview.
 Re-aim the angles for your proportions. The arm tip is (shoulder.x + side × L × sin a, shoulder.y + L × cos a) with
-L = armLength × reach: for wave, gesture and hug, check that it lands where §7/§8 say and inside the §3 safe area.
+L = armLength × reach: for wave, gesture and hug, check that it lands where §7/§8 say and, glow included, inside the §3 window.
 
 ```swift
 // MARK: art
@@ -221,7 +221,7 @@ enum __T__Art {
     static let accent: UInt32 = 0xFF6FA8, accentShade: UInt32 = 0xC93F7A   // clickable object: its own colour
     static let face: UInt32 = 0xE9F7D8                                       // light face plate behind eyes and mouth (§4.6)
     static let glow: UInt32 = 0x4BE05A                                       // saturated aura, never white or pastel (§4.4)
-    // Shapes in SVG units: feet centre (455, 792), y grows downwards; height 650-720, width <= 760, safe area x 80-830.
+    // Shapes in SVG units: feet centre (455, 792), y grows downwards; height 650-720, width <= 760; every pose with its glow inside the window x -319..1229, y -537..947.
     // Paired parts are defined on the right (x > 455) and mirrored around x = 455.
     static let body = svgPath("M300 560 Q300 430 455 430 Q610 430 610 560 L610 700 Q455 740 300 700 Z")
     static let leg = svgPath("M470 700 L600 700 Q620 750 600 792 L470 792 Z")   // right half; flat base 310-600 = 290 wide
