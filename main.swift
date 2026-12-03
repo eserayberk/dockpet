@@ -978,6 +978,13 @@ enum CharKind: String, CaseIterable {
     var askLabel: String {
         switch self { case .zombie: return "Zombiye sor"; case .blob: return "Mochi'ye sor"; case .aira: return "Aira'ya sor" }
     }
+    /// arayüz metinleri için ekli ad ("… üstüne", "…ye tıkla")
+    var genitive: String {
+        switch self { case .zombie: return "Zombinin"; case .blob: return "Mochi'nin"; case .aira: return "Aira'nın" }
+    }
+    var dative: String {
+        switch self { case .zombie: return "zombiye"; case .blob: return "Mochi'ye"; case .aira: return "Aira'ya" }
+    }
     /// sohbetteki espri türü ("Bana bir … şakası anlat")
     var jokeWord: String {
         switch self { case .zombie: return "zombi"; case .blob: return "jöle"; case .aira: return "şeker" }
@@ -3103,7 +3110,7 @@ struct SettingsView: View {
             ToggleRow(icon: "desktopcomputer", title: "Bilgisayara tepki", subtitle: "Yazma, müzik, şarj, bildirim, çöp",
                       isOn: m.react, index: 2, shown: m.shown, action: m.onReact)
             InfoCard(icon: "tray.and.arrow.down.fill", color: zGreen,
-                     text: "Zombinin üstüne dosya bırak: PDF/doküman özeti, resim ve video küçültme, ekran görüntüsünden yazı okuma.")
+                     text: "\(m.character.genitive) üstüne dosya bırak: PDF/doküman özeti, resim ve video küçültme, ekran görüntüsünden yazı okuma.")
         }
     }
 
@@ -3167,7 +3174,7 @@ struct SettingsView: View {
             }
             InfoCard(icon: "drop.fill", color: hex(ReminderKind.water.color),
                      text: m.waterToday > 0 ? "Bugün \(m.waterToday) bardak su içtin. Süreyi değiştirmek için çipe tıkla."
-                                            : "Hatırlatınca zombiye tıkla, yaptın sayılır. Süreyi değiştirmek için çipe tıkla.")
+                                            : "Hatırlatınca \(m.character.dative) tıkla, yaptın sayılır. Süreyi değiştirmek için çipe tıkla.")
         }
     }
 }
@@ -4859,7 +4866,7 @@ final class ClaudeCLI {
         echo
         "\(path)" auth login
         echo
-        echo "Bitti, bu pencereyi kapatabilirsin. Zombi birkaç saniye içinde bağlanacak."
+        echo "Bitti, bu pencereyi kapatabilirsin. \(gChar.title) birkaç saniye içinde bağlanacak."
         """
         try? script.write(to: f, atomically: true, encoding: .utf8)
         try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: f.path)
@@ -5043,7 +5050,7 @@ struct ChatView: View {
             case .loggedOut:
                 VStack(alignment: .leading, spacing: 10) {
                     InfoCard(icon: "person.crop.circle.badge.exclamationmark", color: zClaude,
-                             text: "Zombinin Claude ile konuşabilmesi için Claude Code'a bir kez giriş yapman gerekiyor. Terminal açılacak, girişi tarayıcıda tamamla.")
+                             text: "\(gChar.genitive) Claude ile konuşabilmesi için Claude Code'a bir kez giriş yapman gerekiyor. Terminal açılacak, girişi tarayıcıda tamamla.")
                     PillButton(icon: "arrow.right.circle.fill", title: "Claude Code'a giriş yap", action: m.onLogin)
                 }
             case .ready:
