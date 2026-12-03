@@ -1068,7 +1068,7 @@ func charFX(_ k: CharKind = gChar) -> CharFX {
                       pop: kpt(455, 196), toss: kpt(455, 196), tossR: 18, lava: kpt(455, 236), eyes: [kpt(400, 372), kpt(510, 372)],
                       mouth: kpt(455, 438), mouthW: 40, steamX: (kpt(275, 0).x, kpt(635, 0).x), steamY: kpt(0, 340).y...kpt(0, 390).y,
                       top: kpt(0, 150).y,
-                      lavaColors: [0xFF3348, 0x3FA9FF, 0xFFFFFF, 0xFFD23F], flame: [0x3FA9FF, 0x5CF0FF, 0xFFFFFF, 0xFF3348],
+                      lavaColors: [0xFF3348, 0x3FA9FF, 0x5CF0FF, 0xFFD23F], flame: [0x3FA9FF, 0x5CF0FF, 0xFFFFFF, 0xFF3348],
                       scorch: 0x3FA9FF, hand: .komiser)
     case .fox:
         return CharFX(motes: [0xFFB04A, 0xFFD38A, 0xFFF1D6, 0xFF8A3D], accent: 0x9BCB5A, drool: [0xFF9A4A, 0xFFD38A, 0xFF7F8F],
@@ -2248,7 +2248,7 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         } else if s.yawn > 0.01 {
             deg = deg * (1 - s.yawn) + s.yawn * (66 + CGFloat(sin(t * 3)) * 4)
         } else if s.waving && side > 0 {
-            deg = 72 + CGFloat(sin(t * 9)) * 22
+            deg = 115 + CGFloat(sin(t * 9)) * 20                          // açık avuç yüz hizasında sallansın
         } else if s.typing > 0.05 {
             deg = s.typing * (8 + 26 * max(0, CGFloat(sin(t * 17 + (side > 0 ? .pi : 0)))))
         } else if s.walking {
@@ -2259,11 +2259,12 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         if ge > 0 { deg = deg * (1 - ge) + ge * (92 + 7 * gPump) }
         ag.rotate(deg * -side, around: sh)
         let fistUp = !panic && ge < 0.01 && (s.rage > 0.05 || (s.stomping && side > 0))
-        if s.waving && side > 0 && !panic && ge < 0.01 { ag.scale(1.2, 1.2, around: sh) }
+        let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp
+        if waveHand { ag.scale(1.5, 1.5, around: sh) }
         else if ge > 0 { ag.scale(1 + 0.4 * ge, 1 + 0.4 * ge, around: sh) }
         if s.hulk > 0.01 { ag.scale(1 + 0.35 * s.hulk, 1 + 0.35 * s.hulk, around: sh) }
         let hand = pt(sh.x + side * 30, sh.y + 112)
-        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : nil)
+        let fingers = ge > 0.3 ? s.gesture : (fistUp ? .fist : (waveHand ? .open : nil))
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
@@ -2275,9 +2276,9 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         } else if let kind = fingers {
             var hgc = ag
             hgc.translateBy(x: hand.x, y: hand.y)
-            hgc.rotate(by: .degrees(Double(deg * side)))
+            hgc.rotate(by: .degrees(Double(deg * side + (waveHand ? CGFloat(sin(t * 9)) * 14 : 0))))   // bilekten sallanır
             let pop = ge > 0 ? easeOutBack(seg(ge, 0.3, 0.75)) * (1 + 0.16 * gPump) : 1
-            let hk: CGFloat = (ge > 0 ? 0.75 : 0.6) * pop
+            let hk: CGFloat = (ge > 0 ? 0.75 : (waveHand ? 0.78 : 0.6)) * pop
             hgc.scaleBy(x: side * hk, y: hk)
             hands.append((hgc, kind))
         }
@@ -12298,13 +12299,30 @@ enum Updater {
             try? fm.removeItem(at: new)
             return false
         }
-        // biz kapanınca: eskiyi kenara al, yeniyi yerine koy (olmazsa eskiyi geri koy), aç
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", #"while kill -0 $0 2>/dev/null; do sleep 0.2; done; rm -rf "$2.old"; mv "$1" "$2.old" && { mv "$2" "$1" || mv "$2.old" "$1"; }; rm -rf "$2.old" "$2"; open "$1""#,
-                       String(getpid()), app.path, new.path]
+        p.arguments = ["-c", relaunchScript, String(getpid()), app.path, new.path]
         return (try? p.run()) != nil
     }
+
+    /// Biz kapanınca ($0 = pid): eskiyi ($1) kenara alır, yeniyi ($2) yerine koyar, olmazsa eskiyi geri koyar.
+    /// Eski kopya yalnız yer değiştirme başarılıysa silinir. Sonra uygulamayı açar ve gerçekten açıldığını görene
+    /// kadar 3 kez dener (eskiden tek bir `open` tutmazsa uygulama kapalı kalıyordu). İz: ~/Library/Logs/DockPet-update.log
+    static let relaunchScript = #"""
+        log() { echo "$(date '+%F %T') $*" >> "$HOME/Library/Logs/DockPet-update.log"; }
+        while kill -0 $0 2>/dev/null; do sleep 0.2; done
+        rm -rf "$2.old"
+        if mv "$1" "$2.old"; then
+          if mv "$2" "$1"; then rm -rf "$2.old"; log "kuruldu: $1"
+          else mv "$2.old" "$1" && log "yeni sürüm yerine konamadı, eskisi geri kondu"; fi
+        else log "eski sürüm kenara alınamadı"; fi
+        rm -rf "$2"
+        for i in 1 2 3; do
+          open -n "$1" || log "open hata verdi ($i)"
+          for j in 1 2 3 4 5 6 7 8 9 10; do sleep 1; pgrep -f "$1/Contents/MacOS/" >/dev/null && exit 0; done
+          log "uygulama açılmadı ($i)"
+        done
+        """#
 
     private static func run(_ exe: String, _ args: [String]) -> Bool {
         let p = Process()

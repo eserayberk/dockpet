@@ -48,6 +48,13 @@ Güncelleyicinin kayıtları (`DockPet güncelleme: 1.0 → 1.1`, `indirilemedi`
 log show --last 1h --predicate 'process == "DockPet"' | grep güncelleme
 ```
 
+Uygulama kapanıp yeniden açılırken olanlar (`kuruldu`, `eskisi geri kondu`, `uygulama açılmadı`) ayrı bir dosyaya yazılır.
+Güncellemeden sonra uygulama kapalı kaldıysa önce buna bak:
+
+```sh
+cat ~/Library/Logs/DockPet-update.log
+```
+
 Not: Uygulama Apple'dan ücretli imza almadığı için macOS daha önce verilen izinleri (ör. Erişilebilirlik)
 güncellemeden sonra yeniden sorabilir.
 
