@@ -8173,6 +8173,10 @@ struct YouTubeRow: View {
 /// Klavye odağı alabilen (Esc ile kapanan) ama uygulamayı öne getirmeyen panel
 final class KeyPanel: NSPanel {
     var onCancel: () -> Void = {}
+    override init(contentRect: NSRect, styleMask: NSWindow.StyleMask, backing: NSWindow.BackingStoreType, defer flag: Bool) {
+        super.init(contentRect: contentRect, styleMask: styleMask, backing: backing, defer: flag)
+        animationBehavior = .none   // içerik kendi açılış/kapanışını oynatır; macOS'un pencere animasyonu kapanışta kareleri ~0,4 sn durduruyordu
+    }
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { onCancel() }
 }
@@ -9211,6 +9215,7 @@ final class PetController: NSObject {
         let to: String
         let screen: CGRect
         let leaveBy: CFTimeInterval    // bu ana kadar ekrandan çıkamadıysa (bir şey kenarda tuttuysa) yine de gizlenip yola çıkar
+        let start: CFTimeInterval      // bu ana kadar yerinde bekler (ziyaret kartı kapanıyor)
     }
     let visitNet = VisitNet()
     let visitModel = VisitModel()
@@ -9517,7 +9522,9 @@ final class PetController: NSObject {
         let foot = NSPoint(x: f.midX, y: f.minY + kFootPad + 2)
         if let s = NSScreen.screens.first(where: { $0.frame.contains(foot) }) { return s }
         if let s = NSScreen.screens.first(where: { f.midX >= $0.frame.minX && f.midX < $0.frame.maxX }) { return s }
-        return PetController.dockScreen()
+        // bütün ekranların dışında (ziyarete giderken kenardan çıktı): en yakın ekran. Dock'lu ekrana düşünce pencere, zemin ve efekt katmanı oraya sıçrıyordu
+        let d = { (s: NSScreen) in hypot(max(s.frame.minX - foot.x, 0, foot.x - s.frame.maxX), max(s.frame.minY - foot.y, 0, foot.y - s.frame.maxY)) }
+        return NSScreen.screens.min { d($0) < d($1) } ?? PetController.dockScreen()
     }
 
     /// Karakterin bir SVG noktasının ekran koordinatı
@@ -11916,10 +11923,11 @@ final class PetController: NSObject {
         let dist = dir < 0 ? f.maxX - scr.minX + 4 : scr.maxX - f.minX + 4
         let speed = max(360 * max(0.6, gSize), dist / 2.2)
         let exitT = Double(dist / speed)
+        let windUp = 0.22                                                   // kart küçülerek kapanırken (closeVisit) koşarsa koşu takılıyor: kapanınca çıkar
         let text = VisitNames.clean(visitModel.text, max: 60)
         let image = visitModel.image, file = visitModel.file, yt = visitModel.youtube
         let msg = VisitMsg(t: "visit", from: VisitNames.me, id: UUID().uuidString, act: act.fallback.rawValue,
-                           text: text.isEmpty ? nil : text, delay: peer.isSelf ? 0 : exitT, char: gChar.rawValue,
+                           text: text.isEmpty ? nil : text, delay: peer.isSelf ? 0 : windUp + exitT, char: gChar.rawValue,
                            move: act.fallback == act ? nil : act.rawValue,
                            gif: image?.remote?.absoluteString, img: image?.remote == nil ? image?.data : nil,
                            fname: file?.name, fsize: file?.size, fid: file.flatMap { f in f.url.map { visitNet.offer($0, size: f.size) } },
@@ -11951,7 +11959,7 @@ final class PetController: NSObject {
                 self.flash = ("Kopyam geliyor 👀", 0xB49CFF, now + 2)
             } else {
                 self.outgoing = Outgoing(phase: 0, dir: dir, homeX: self.petFrame.minX, speed: speed,
-                                         awayUntil: now + exitT + dur, to: who, screen: scr, leaveBy: now + exitT + 1)
+                                         awayUntil: now + windUp + exitT + dur, to: who, screen: scr, leaveBy: now + windUp + exitT + 1, start: now + windUp)
                 self.flash = ("\(who) yolundayım! 🏃", 0xB49CFF, now + 2)
             }
             self.sqV -= 1.5; self.brainV -= 250
@@ -11964,6 +11972,7 @@ final class PetController: NSObject {
         let w = f.width
         switch o.phase {
         case 0:
+            guard now >= o.start else { break }
             state.walking = true; state.facing = o.dir; state.walkPhase += dt * 15
             f.origin.x += o.dir * o.speed * dt
             if (o.dir < 0 && f.maxX < o.screen.minX - 2) || (o.dir > 0 && f.minX > o.screen.maxX + 2) || now >= o.leaveBy {
