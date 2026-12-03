@@ -17,8 +17,8 @@ import textwrap
 
 REF, REF_T = "eduardo", "Eduardo"   # reference character: passed a full art bible audit
 HELPERS = ["pt", "hex", "seg", "smooth01", "ellipse", "line", "svgPath", "smoothClosed", "grad", "mixHex",
-           "moveTransform", "angerTintAlpha", "drawAngerVein", "gestureEnv", "hugArm", "drawHand", "drawEyes"]
-CONSTS = ["kScale", "kFootPad", "kSvgFootX", "kSvgFootY", "gSize", "kHugDeg"]
+           "moveTransform", "angerTintAlpha", "drawAngerVein", "gestureEnv", "hugArm", "hugPose", "stretchArm", "drawHand", "drawEyes"]
+CONSTS = ["kScale", "kFootPad", "kSvgFootX", "kSvgFootY", "gSize", "kHugDeg", "kHugReach"]
 FX_GLOSSARY = {
     "motes": "3-4 ambient particle colours from your palette",
     "accent": "accent colour for sparks",
@@ -36,6 +36,9 @@ FX_GLOSSARY = {
     "steamY": "y range of the anger steam",
     "top": "y of the very top of the character at rest (head or the object on it)",
     "hand": "your HandPal, `.<case>`",
+    "hugRest": "where a hugging partner's palm lands on you: top of your right shoulder or upper arm (x > 455), never the face",
+    "hugPivot": "your right arm's pivot (shoulder) for side +1; hugPose aims the arm from here",
+    "hugHand": "centre of your right palm with the arm hanging at angle 0 and reach 1 (skeleton: shoulder + armLength down)",
     "faceW": "optional: face-mark width when the eyes are close together; leave it out otherwise",
 }
 
@@ -302,9 +305,10 @@ func draw__T__(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         }
         let ge: CGFloat = !panic && s.gesture != nil && side == s.gestureSide ? gestureEnv(s.gestureP) : 0
         let hg = hugArm(s, side: side, panic: panic)
+        let hp = hugPose(s, side: side)                 // hug (§8.4): common code aims the palm at the partner's shoulder (uses your CharFX hugPivot/hugHand)
         angle += (92 - angle) * ge                      // hand gesture (§8.3): pick the angle that puts the tip at eye height, x <= 790
-        angle += (kHugDeg - angle) * hg                 // hug (§8.4): tip on the partner's shoulder, ~y 560; shoulders below the eyes need less
-        reach *= 1 + 0.4 * ge + 0.35 * hg
+        angle += (hp.deg - angle) * hg                  // do not use a fixed hug angle: the partner may be short, tall or wide
+        reach *= (1 + 0.4 * ge) * (1 + (hp.reach - 1) * hg)   // limb.scaleBy(x: 1, y: reach) stretches lengthwise only, as hugPose expects
         var arm = g
         arm.translateBy(x: shoulder.x, y: shoulder.y); arm.scaleBy(x: side, y: 1)   // left arm = mirrored right arm
         arm.rotate(by: .degrees(Double(-angle)))
@@ -401,8 +405,13 @@ func draw__T__(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
 // MARK: charFX
 case .__c__:
     return CharFX(motes: […], accent: 0x……, drool: […], dust: 0x……, sigh: 0x……, mouthY: …, brain: pt(…), brainX: …...…,
-                  brainYs: …...…, zY: …, eyes: [pt(…), pt(…)], mouth: pt(…), steamX: (…, …), steamY: …...…, top: …, hand: .__c__)
+                  brainYs: …...…, zY: …, eyes: [pt(…), pt(…)], mouth: pt(…), steamX: (…, …), steamY: …...…, top: …, hand: .__c__,
+                  hugRest: pt(…), hugPivot: pt(…), hugHand: pt(…))
 ```
+Hug values (SVG units, the right side, x > 455), used by `hugPose`:
+- `hugPivot`: your right shoulder, the point your arm rotates around (the skeleton's `shoulder` for side +1).
+- `hugHand`: the centre of your fingered palm when the arm hangs at angle 0 and reach 1 (in the skeleton: `pt(shoulder.x, shoulder.y + A.armLength)`).
+- `hugRest`: where a partner's palm should land on you, on top of your right shoulder or upper arm (never on the face).
 
 3. Hand palette (C4): skin top/bottom, light skin, outline (darker skin tone, not black), nail, tip:
 ```swift
@@ -570,7 +579,7 @@ def selftest(root):
     for name, text in full + small:
         assert text.strip(), f"part {name!r} is empty"
     brief, cbrief = "\n\n".join(t for _, t in full), "\n\n".join(t for _, t in small)
-    for needle in ["final class PetState", "func svgPath(_ d: String) -> Path", "func hugArm(", "let kHugDeg",
+    for needle in ["final class PetState", "func svgPath(_ d: String) -> Path", "func hugArm(", "func hugPose(", "let kHugDeg",
                    "enum PetGesture", "struct HandPal", "struct CharFX", f"case .{REF}:\n", f"enum {REF_T}Art",
                    f"func draw{REF_T}(", "func fill(", "func drawSelftest(", "// MARK: charFX", "// MARK: json",
                    "## 10.", "## 12.", "Part G"]:
