@@ -59,7 +59,7 @@ GitHub Actions DMG'yi derleyip release'i açar, kurulu kopyalar kendini güncell
 | `build.sh`, `package.sh` | Derleme ve DMG paketleme scriptleri |
 | `art/` | Blender modeli (`monster.blend`), üretim scripti (`build_monster.py`) ve render edilen kareler |
 | `previews/` | Karakter tasarım önizlemeleri |
-| `docs/art-bible.md` | Karakter art bible'ı: tuval, palet, katmanlar, hareketler ve her karakterin efekt çapaları |
+| `docs/art-bible.md` | Yeni karakter üretim talimatı (art bible): kurallar, zorunlu hâller, ortak ziyaret hareketleri, kayıt noktaları ve kontrol listesi |
 | `DockPet.app`, `dist/` | Derlenmiş uygulama ve DMG |
 | `.github/workflows/release.yml` | `v*` etiketiyle release derleyip yayınlayan iş akışı |
 | `RELEASING.md` | Yeni sürüm yayınlama rehberi |
