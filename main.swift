@@ -6037,6 +6037,25 @@ func renderPreviews(to dir: String) {
             try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("visit_panel.png"))
         }
     }
+    do {
+        // kalabalık ağ: liste kaydırılır, kart pencereye sığar
+        let vm = VisitModel()
+        vm.shown = true
+        vm.previewNoScroll = true
+        let port = NWEndpoint.Port(rawValue: kVisitPort)!
+        vm.peers = ["Ali", "Zeynep", "Mert", "Elif", "Can", "Deniz", "Ece", "Burak", "Selin"].enumerated().map { i, n in
+            VisitPeer(id: "p\(i)", name: "\(n)'in MacBook'u", endpoint: .hostPort(host: NWEndpoint.Host("10.0.0.\(i + 2)"), port: port), isSelf: false, manual: false)
+        }
+        vm.selected = "p0"
+        vm.status = ("Yola çıktı: Ali'nin MacBook'u 🏃", false)
+        vm.recent = ["Ali", "Zeynep", "Mert", "Elif", "Can"]
+        let r = ImageRenderer(content: VisitView(m: vm).background(Color(white: 0.82)))
+        r.scale = 2
+        if let img = r.nsImage, let tiff = img.tiffRepresentation,
+           let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("visit_panel_many.png"))
+        }
+    }
     gSize = 1
     do {
         let r = ImageRenderer(content: BlobSheet())
@@ -9825,6 +9844,7 @@ final class Guest {
 // MARK: Ziyaret paneli
 
 final class VisitModel: ObservableObject {
+    var previewNoScroll = false                // önizleme: ImageRenderer ScrollView içeriğini çizemez
     @Published var shown = false
     @Published var tailX: CGFloat = 0
     @Published var peers: [VisitPeer] = []
@@ -9938,35 +9958,47 @@ struct VisitView: View {
                 }
                 .padding(.leading, 4)
             }
-            ForEach(m.peers) { p in
-                Button { m.selected = p.id } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: p.isSelf ? "testtube.2" : (p.manual ? "network" : "laptopcomputer"))
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(m.selected == p.id ? zGreen : .white.opacity(0.6))
-                            .frame(width: 16)
-                        Text(p.name)
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white.opacity(p.isSelf ? 0.6 : 0.95))
-                            .lineLimit(1)
-                        Spacer()
-                        if p.manual {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.white.opacity(0.4))
-                                .onTapGesture { m.onRemoveIP(p.name) }
+            // 4'ten çok kişi varsa liste kaydırılır: kart pencereye sığar, başlık kesilmez (4,5 satır görünür: devamı olduğu belli)
+            let rows = VStack(spacing: 4) {
+                ForEach(m.peers) { p in
+                    Button { m.selected = p.id } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: p.isSelf ? "testtube.2" : (p.manual ? "network" : "laptopcomputer"))
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(m.selected == p.id ? zGreen : .white.opacity(0.6))
+                                .frame(width: 16)
+                            Text(p.name)
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white.opacity(p.isSelf ? 0.6 : 0.95))
+                                .lineLimit(1)
+                            Spacer()
+                            if p.manual {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(.white.opacity(0.4))
+                                    .onTapGesture { m.onRemoveIP(p.name) }
+                            }
+                            if m.selected == p.id {
+                                Image(systemName: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(zGreen)
+                            }
                         }
-                        if m.selected == p.id {
-                            Image(systemName: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(zGreen)
-                        }
+                        .padding(.horizontal, 9)
+                        .frame(height: 28)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(m.selected == p.id ? zGreen.opacity(0.16) : Color.white.opacity(0.05)))
+                        .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 9)
-                    .frame(height: 28)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(m.selected == p.id ? zGreen.opacity(0.16) : Color.white.opacity(0.05)))
-                    .contentShape(Rectangle())
+                    .buttonStyle(PressStyle())
                 }
-                .buttonStyle(PressStyle())
+            }
+            if m.peers.count > 4 {
+                Group {
+                    if m.previewNoScroll { rows } else { ScrollView(.vertical, showsIndicators: true) { rows } }
+                }
+                .frame(height: 4 * 32 + 14, alignment: .top)
+                .clipped()
+            } else {
+                rows
             }
             if m.showIP {
                 HStack(spacing: 6) {
