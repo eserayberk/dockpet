@@ -998,10 +998,10 @@ enum CharKind: String, CaseIterable {
     }
     /// arayüz metinleri için ekli ad ("… üstüne", "…ye tıkla")
     var genitive: String {
-        switch self { case .zombie: return "Zombinin"; case .blob: return "Mochi'nin"; case .aira: return "Aira'nın" }
+        switch self { case .zombie: return "Zombinin"; case .blob: return "Mochi'nin"; case .aira: return "Aira'nın"; case .komiser: return "Komiser'in" }
     }
     var dative: String {
-        switch self { case .zombie: return "zombiye"; case .blob: return "Mochi'ye"; case .aira: return "Aira'ya" }
+        switch self { case .zombie: return "zombiye"; case .blob: return "Mochi'ye"; case .aira: return "Aira'ya"; case .komiser: return "Komiser'e" }
     }
     /// sohbetteki espri türü ("Bana bir … şakası anlat")
     var jokeWord: String {

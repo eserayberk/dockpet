@@ -3,22 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>files</key>
-	<dict>
-		<key>Resources/DockPet.icns</key>
-		<data>
-		s1h3IghciJVn//KqQhRN6PGNscs=
-		</data>
-	</dict>
+	<dict/>
 	<key>files2</key>
-	<dict>
-		<key>Resources/DockPet.icns</key>
-		<dict>
-			<key>hash2</key>
-			<data>
-			5yQzkgctQaYPHz75fVdi6B5dFjBGuu6uD8kXN7JY4Fg=
-			</data>
-		</dict>
-	</dict>
+	<dict/>
 	<key>rules</key>
 	<dict>
 		<key>^Resources/</key>
