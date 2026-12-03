@@ -2933,7 +2933,7 @@ final class SettingsModel: ObservableObject {
     @Published var ytStatus = ""
     var onJump: () -> Void = {}
     var onChomp: () -> Void = {}
-    var onQuit: () -> Void = {}
+    var onHide: () -> Void = {}
     var onClose: () -> Void = {}
 }
 
@@ -3001,7 +3001,7 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 PillButton(icon: "arrow.up", title: "Zıpla", action: m.onJump)
                 PillButton(icon: "fork.knife", title: "Çiğne", action: m.onChomp)
-                PillButton(icon: "power", title: "Çıkış", danger: true, action: m.onQuit)
+                PillButton(icon: "eye.slash", title: "Gizle", action: m.onHide)
             }
         }
         .padding(14)
@@ -6268,6 +6268,9 @@ final class PetController: NSObject {
         dizzy: { [weak self] d in self?.dizzyUntil = CACurrentMediaTime() + d })
     // tam ekran efekt katmanı
     var fxPanel: FxPanel?
+    var statusItem: NSStatusItem?
+    var hideItem: NSMenuItem?
+    var petHidden = false                     // menü çubuğundan / ayarlardan gizlendi
     var fxShown = false
     var fxIdleSince: CFTimeInterval?
     var nextGesture: CFTimeInterval = 0
@@ -6318,6 +6321,7 @@ final class PetController: NSObject {
         lastOrigin = panel.frame.origin
         AutoStart.enableOnFirstRun()
         state.autoOn = AutoStart.isOn
+        setupStatusItem()
 
         settings.onWalk = { [weak self] in self?.toggleWalk(); self?.syncSettings() }
         settings.onMood = { [weak self] in self?.moodOn.toggle(); self?.syncSettings() }
@@ -6380,7 +6384,7 @@ final class PetController: NSObject {
         }
         settings.onJump = { [weak self] in self?.jump() }
         settings.onChomp = { [weak self] in self?.chomp(CACurrentMediaTime()) }
-        settings.onQuit = { [weak self] in self?.quit() }
+        settings.onHide = { [weak self] in self?.toggleHidden() }
         settings.onClose = { [weak self] in self?.closeSettings() }
         settings.onSize = { [weak self] in self?.setPetSize($0) }
         claude.onStatus = { [weak self] in
@@ -6883,6 +6887,7 @@ final class PetController: NSObject {
 
     /// Karakterin olduğu ekranı kaplayan, tıklamaları geçiren şeffaf katman; efekt bitince kapanır
     func showFxLayer() {
+        guard !petHidden else { return }
         let scr = currentScreen(for: panel.frame)
         let p: FxPanel
         if let e = fxPanel { p = e } else {
@@ -9285,6 +9290,36 @@ final class PetController: NSObject {
         nextSwitch = 0
         walkingNow = false
         if !walkMode { saveX() }
+    }
+
+    // MARK: Menü çubuğu simgesi: göster/gizle, ayarlar, çıkış
+
+    func setupStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "DockPet")
+        let menu = NSMenu()
+        let hide = NSMenuItem(title: "Gizle", action: #selector(toggleHidden), keyEquivalent: "")
+        let prefs = NSMenuItem(title: "Ayarlar…", action: #selector(settingsFromMenu), keyEquivalent: "")
+        let quit = NSMenuItem(title: "DockPet'ten Çık", action: #selector(quit), keyEquivalent: "q")
+        for i in [hide, prefs, quit] { i.target = self }
+        menu.items = [hide, prefs, .separator(), quit]
+        item.menu = menu
+        statusItem = item
+        hideItem = hide
+    }
+
+    @objc func toggleHidden() {
+        petHidden.toggle()
+        hideItem?.title = petHidden ? "Göster" : "Gizle"
+        guard petHidden else { panel.orderFrontRegardless(); return }
+        closeSettings(); closeMenu(); closeChat(); closeClipboard(); closeDrop(); closeVisit()
+        hideFxLayer()
+        panel.orderOut(nil)
+    }
+
+    @objc func settingsFromMenu() {
+        if petHidden { toggleHidden() }
+        openSettings()
     }
 
     @objc func toggleEffects() { effects.toggle() }
