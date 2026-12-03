@@ -3937,6 +3937,8 @@ final class SettingsModel: ObservableObject {
 }
 
 let kCardWidth: CGFloat = 292
+/// Ayarlar penceresinin en fazla yüksekliği (ekran izin verirse); kart bundan kısaysa alta yaslanır
+let kSettingsMaxH: CGFloat = 960
 let kCardPad: CGFloat = 16                     // gölge için pencere kenar boşluğu
 
 enum SettingsTab: String, CaseIterable {
@@ -3961,13 +3963,11 @@ enum SettingsTab: String, CaseIterable {
 
 struct SettingsView: View {
     @ObservedObject var m: SettingsModel
-    /// nil: doğal yükseklik (ölçüm için); değer verilirse kart alta yaslanır, üstü şeffaf kalır
-    var fixedHeight: CGFloat? = nil
     @Namespace private var tabNS
 
     var body: some View {
         VStack(spacing: 0) {
-            if fixedHeight != nil { Spacer(minLength: 0) }
+            Spacer(minLength: 0)                                       // kart alta (zombiye) yaslı, üstü şeffaf
             card
             Tail()
                 .fill(hex(0x1E1A2E))
@@ -3975,7 +3975,8 @@ struct SettingsView: View {
                 .offset(x: m.tailX, y: -1)
         }
         .padding(kCardPad)
-        .frame(width: kCardWidth + kCardPad * 2, height: fixedHeight)
+        .frame(width: kCardWidth + kCardPad * 2)
+        .frame(maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
         .scaleEffect(m.shown ? 1 : 0.5, anchor: UnitPoint(x: 0.5 + m.tailX / (kCardWidth + kCardPad * 2), y: 1))
         .opacity(m.shown ? 1 : 0)
@@ -3986,11 +3987,11 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             header
             if m.picking {
-                CharacterPanel(m: m)
+                FitOrScroll { CharacterPanel(m: m) }
                     .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 14)), removal: .opacity))
             } else {
                 tabBar
-                Group {
+                FitOrScroll {
                     switch m.tab {
                     case .general: generalTab
                     case .assistant: assistantTab
@@ -4334,6 +4335,7 @@ struct CharThumb: View {
         .frame(width: 30, height: 30, alignment: .top)                    // ayak payı dışarıda kalsın
         .background(zGreen.opacity(0.18))
         .clipShape(Circle())
+        .allowsHitTesting(false)
     }
 }
 
@@ -4392,6 +4394,7 @@ struct CharChip: View {
                     .scaleEffect(0.5, anchor: .bottom)
                     .frame(width: 80, height: 84, alignment: .bottom)
                     .clipped()
+                    .allowsHitTesting(false)                           // küçültülen önizlemenin görünmez alanı yukarıdaki düğmeyi örtmesin
                 }
                 Text(kind.title)
                     .font(.system(size: 10.5, weight: .bold, design: .rounded))
@@ -4403,6 +4406,7 @@ struct CharChip: View {
             .frame(maxWidth: .infinity)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(selected ? 0.09 : (hover ? 0.06 : 0.035))))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(selected ? zGreen.opacity(0.8) : .clear, lineWidth: 1.5))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(PressStyle())
         .onHover { hover = $0 }
@@ -4642,6 +4646,24 @@ struct ToggleRow: View {
     }
 }
 
+/// Önizleme çiziliyor (--render): ImageRenderer ScrollView içeriğini çizemez
+var gRenderingPreviews = false
+
+/// Panel içeriği pencereye sığmazsa kaydırılır: kart hiçbir zaman kesilmez
+struct FitOrScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        if gRenderingPreviews {
+            content
+        } else {
+            ViewThatFits(in: .vertical) {
+                content
+                ScrollView(.vertical, showsIndicators: true) { content }
+            }
+        }
+    }
+}
+
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -4830,14 +4852,15 @@ struct ClipboardView: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            card
+            FitOrScroll { card }                                       // küçük ekranda kart kesilmez, kayar
             Tail()
                 .fill(hex(0x1E1A2E))
                 .frame(width: 20, height: 10)
                 .offset(x: m.tailX, y: -1)
         }
         .padding(kCardPad)
-        .frame(width: clipWindowSize().width, height: clipWindowSize().height)
+        .frame(width: clipWindowSize().width)
+        .frame(maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
         .scaleEffect(m.shown ? 1 : 0.5, anchor: UnitPoint(x: 0.5 + m.tailX / clipWindowSize().width, y: 1))
         .opacity(m.shown ? 1 : 0)
@@ -5611,14 +5634,15 @@ struct DropView: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            card
+            FitOrScroll { card }                                       // küçük ekranda kart kesilmez, kayar
             Tail()
                 .fill(hex(0x1E1A2E))
                 .frame(width: 20, height: 10)
                 .offset(x: m.tailX, y: -1)
         }
         .padding(kCardPad)
-        .frame(width: dropWindowSize().width, height: dropWindowSize().height)
+        .frame(width: dropWindowSize().width)
+        .frame(maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
         .scaleEffect(m.shown ? 1 : 0.5, anchor: UnitPoint(x: 0.5 + m.tailX / dropWindowSize().width, y: 1))
         .opacity(m.shown ? 1 : 0)
@@ -6090,7 +6114,8 @@ struct ChatView: View {
                 .offset(x: m.tailX, y: -1)
         }
         .padding(kCardPad)
-        .frame(width: chatWindowSize().width, height: chatWindowSize().height)
+        .frame(width: chatWindowSize().width)
+        .frame(maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
         .scaleEffect(m.shown ? 1 : 0.5, anchor: UnitPoint(x: 0.5 + m.tailX / chatWindowSize().width, y: 1))
         .opacity(m.shown ? 1 : 0)
@@ -6905,6 +6930,7 @@ struct DesktopBackdrop: View {
 
 @MainActor
 func renderPreviews(to dir: String) {
+    gRenderingPreviews = true
     func demoParticles(_ s: PetState) {
         let cx = kWinW / 2
         let seeds: [(Particle.Kind, CGFloat, CGFloat, CGFloat, UInt32, Bool)] = [
@@ -8044,6 +8070,46 @@ final class PetController: NSObject {
 
     // MARK: Kare döngüsü
 
+    /// Karakterin ışıltısız gövde maskesi (pencere pikselleri; y aşağı). İmleç pencerenin üstündeyken en fazla 8 kez/sn çizilir.
+    var hitMask: (alpha: [UInt8], w: Int, h: Int, at: CFTimeInterval)?
+
+    /// İmleç karakterin kendisinin (gövde, kafa, kollar, kuyruk) üstünde mi? Işıltı ve boşluk sayılmaz; 3 pt pay var.
+    @MainActor func petPixelHit(_ m: NSPoint) -> Bool {
+        let fr = panel.frame
+        guard fr.contains(m) else { return false }
+        let now = CACurrentMediaTime()
+        if hitMask.map({ now - $0.at > 0.12 }) ?? true { hitMask = renderHitMask(size: fr.size, now: now) }
+        guard let hm = hitMask else { return true }                      // çizilemezse eskisi gibi tüm pencere
+        let x = Int(m.x - fr.minX), y = Int(fr.maxY - m.y)
+        for dy in [-3, 0, 3] {
+            for dx in [-3, 0, 3] {
+                let xx = x + dx, yy = y + dy
+                if xx >= 0, yy >= 0, xx < hm.w, yy < hm.h, hm.alpha[yy * hm.w + xx] > 24 { return true }
+            }
+        }
+        return false
+    }
+
+    @MainActor func renderHitMask(size: CGSize, now: CFTimeInterval) -> (alpha: [UInt8], w: Int, h: Int, at: CFTimeInterval)? {
+        let s = state, t = Date().timeIntervalSinceReferenceDate         // pet penceresiyle aynı saat
+        let glow = s.noGlow
+        s.noGlow = true
+        defer { s.noGlow = glow }
+        let r = ImageRenderer(content: Canvas { g, sz in
+            var g = g
+            g.translateBy(x: s.slide, y: 0)
+            drawPetBody(g, size: sz, t: t, s: s, front: false)
+        }.frame(width: size.width, height: size.height))
+        r.scale = 1
+        guard let cg = r.cgImage else { return nil }
+        let w = cg.width, h = cg.height
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(),
+                                  bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return nil }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let base = ctx.data else { return nil }
+        return (Array(UnsafeBufferPointer(start: base.assumingMemoryBound(to: UInt8.self), count: w * h)), w, h, now)
+    }
+
     @objc func tick() {
         let now = CACurrentMediaTime()
         let dt = CGFloat(min(now - last, 1.0 / 20.0))
@@ -8263,6 +8329,10 @@ final class PetController: NSObject {
             state.brainHover = bh
             if bh { brainV -= 60 }
         }
+        // tıklamayı yalnız karakterin üstünde al: ışıltı, parçacıklar ve boşluk alttaki uygulamaya geçer
+        let catchMouse = state.dragging || menuIsOpen || state.dropHover || bh
+            || MainActor.assumeIsolated { petPixelHit(NSEvent.mouseLocation) }   // tick ana iş parçacığında çalışır
+        if panel.ignoresMouseEvents == catchMouse { panel.ignoresMouseEvents = !catchMouse }
 
         updateReminders(now: now)
 
@@ -8846,19 +8916,10 @@ final class PetController: NSObject {
         syncSettings()
         settings.shown = false
 
-        // her tabı ve karakter panelini ölç; pencere en uzununa göre, kart alta (zombiye) yaslı
-        let current = settings.tab
-        var tallest: CGFloat = 0
-        for t in SettingsTab.allCases {
-            settings.tab = t
-            tallest = max(tallest, NSHostingView(rootView: SettingsView(m: settings)).fittingSize.height)
-        }
-        settings.tab = current
-        settings.picking = true
-        tallest = max(tallest, NSHostingView(rootView: SettingsView(m: settings)).fittingSize.height)
+        // pencerenin yüksekliğini positionSettings ekrana göre verir; kart alta yaslı, sığmazsa içerik kayar
         settings.picking = false
-        let host = NSHostingView(rootView: SettingsView(m: settings, fixedHeight: tallest))
-        let size = CGSize(width: kCardWidth + kCardPad * 2, height: tallest)
+        let host = NSHostingView(rootView: SettingsView(m: settings))
+        let size = CGSize(width: kCardWidth + kCardPad * 2, height: kSettingsMaxH)
         let p = KeyPanel(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isOpaque = false
@@ -8897,12 +8958,21 @@ final class PetController: NSObject {
     }
 
     /// Paneli zombinin tepesine yerleştir, ekran dışına taşırma; ok zombiyi göstersin
+    /// Kartlı panelin pencere yüksekliği: petin başıyla ekranın tepesi arasındaki boş alan (en fazla `cap`, en az 280).
+    /// Kart pencerenin altına yaslanır, sığmazsa içerik kayar: pencere ya da ekran kenarında hiç kesilmez.
+    func fitPopup(_ p: NSPanel, cap: CGFloat, screen: NSScreen, charTop: CGFloat) -> CGSize {
+        let room = screen.visibleFrame.maxY - charTop + kCardPad * 2
+        let size = CGSize(width: p.frame.width, height: max(280, min(cap, room)))
+        if p.frame.size != size { p.setContentSize(size) }
+        return size
+    }
+
     func positionSettings() {
         guard let p = settingsPanel else { return }
         let f = petFrame
         let screen = currentScreen(for: f)
-        let size = p.frame.size
         let charTop = f.minY + kFootPad + svgHeight(charFX().top) + 6
+        let size = fitPopup(p, cap: kSettingsMaxH, screen: screen, charTop: charTop)
         let minX = screen.visibleFrame.minX + 4 - kCardPad
         let maxX = screen.visibleFrame.maxX - size.width - 4 + kCardPad
         let x = max(minX, min(maxX, f.midX - size.width / 2))
@@ -9038,8 +9108,8 @@ final class PetController: NSObject {
         guard let p = chatPanel else { return }
         let f = petFrame
         let screen = currentScreen(for: f)
-        let size = p.frame.size
         let charTop = f.minY + kFootPad + svgHeight(charFX().top) + 6
+        let size = fitPopup(p, cap: chatWindowSize().height, screen: screen, charTop: charTop)
         let minX = screen.visibleFrame.minX + 4 - kCardPad
         let maxX = screen.visibleFrame.maxX - size.width - 4 + kCardPad
         let x = max(minX, min(maxX, f.midX - size.width / 2))
@@ -9286,8 +9356,8 @@ final class PetController: NSObject {
         guard let p = dropPanel else { return }
         let f = petFrame
         let screen = currentScreen(for: f)
-        let size = p.frame.size
         let charTop = f.minY + kFootPad + svgHeight(charFX().top) + 6
+        let size = fitPopup(p, cap: dropWindowSize().height, screen: screen, charTop: charTop)
         let minX = screen.visibleFrame.minX + 4 - kCardPad
         let maxX = screen.visibleFrame.maxX - size.width - 4 + kCardPad
         let x = max(minX, min(maxX, f.midX - size.width / 2))
@@ -9615,8 +9685,8 @@ final class PetController: NSObject {
         guard let p = clipPanel else { return }
         let f = petFrame
         let screen = currentScreen(for: f)
-        let size = p.frame.size
         let charTop = f.minY + kFootPad + svgHeight(charFX().top) + 6
+        let size = fitPopup(p, cap: clipWindowSize().height, screen: screen, charTop: charTop)
         let minX = screen.visibleFrame.minX + 4 - kCardPad
         let maxX = screen.visibleFrame.maxX - size.width - 4 + kCardPad
         let x = max(minX, min(maxX, f.midX - size.width / 2))
@@ -10018,9 +10088,8 @@ final class PetController: NSObject {
         guard let p = visitPanel else { return }
         let f = petFrame
         let screen = currentScreen(for: f)
-        let size = visitWindowSize(screen)
-        if p.frame.size != size { p.setContentSize(size) }
         let charTop = f.minY + kFootPad + svgHeight(charFX().top) + 6
+        let size = fitPopup(p, cap: visitWindowSize().height, screen: screen, charTop: charTop)
         let minX = screen.visibleFrame.minX + 4 - kCardPad
         let maxX = screen.visibleFrame.maxX - size.width - 4 + kCardPad
         let x = max(minX, min(maxX, f.midX - size.width / 2))
