@@ -211,6 +211,12 @@ Her karakter, ortak hareketlerin yanında kendine özel davranışlar taşır:
 
 Her tuhaflığı ve özel hareketi önce bir satırda tarif et: süre, anahtar anlar (ilerleme yüzdesiyle), hareket eden parçalar, ek nesne. Kodu sonra yaz.
 
+### Haydo’nun ziyaret koreografileri
+
+- **Sinir Krizi (4,4 sn).** İlk %15’te dizlerini büker. Sonraki %65’te dört sıçrayış boyunca bir kolu havada, diğer eli yere dönük kalır ve her inişte taraf değiştirir. Şapka ve bıyık geriden gelir. Yerde altın kıvılcım ve toz belirince ev sahibi uzaklaşır, sahnedeki iki seyirci ters yönlere koşar. Son %20’de Haydo soluklanır.
+- **Kement at (3,2 sn).** İlk üçte birde Haydo halkayı çevirir, adım atıp savurur. Halka ev sahibine ulaşınca ip gerilir; Haydo geriye yaslanır ve ev sahibi omuzlarını silkerek çözülür.
+- **Düello (2,8 sn).** Haydo önce gözlerini kısar. %40’ta öne adım atıp ev sahibine bakan eliyle tek mantar tıpa yollar. Tıpa yüzden seker gibi sallanırken Haydo şapkasını kaldırıp selam verir.
+
 ## 10. Kodda karakterin kayıt noktaları
 
 Hepsi `main.swift` içinde. `switch`'ler eksik kalırsa derleme hata verir; diğerlerini bu listeyle kontrol et.

@@ -109,6 +109,8 @@ final class PetState {
     var tapping = false            // sıkılınca ayağıyla tempo tutar
     var charOverride: CharKind?    // önizleme: karakteri zorla
     var act: PetAct?               // kendi kendine yaptığı tuhaflık
+    var tantrumTime: CGFloat?      // Haydo’nun ziyaret sahnesindeki yerel saat
+    var duelSide: CGFloat = 0      // Düelloda tıpayı gönderen el
     var actP: CGFloat = 0          // 0 … 1 ilerleme
     var squint: CGFloat = 0        // gözleri sıkma (hapşırık öncesi)
     var typing: CGFloat = 0        // kullanıcı hızlı yazıyor: tempo tutar
@@ -3354,6 +3356,26 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     g.translateBy(x: 0, y: 50)
     if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 2.5) }
     let yee = s.act == .yeehaw ? seg(s.actP, 0.1, 0.9) : 0                     // yerinde üç zıplama
+    // Dört vuruşun kol, çizme, şapka ve zemin efektleri aynı saati izler.
+    let beat = min(4, max(0, ((s.tantrumTime ?? 0) - 0.62) / 0.71))
+    let phase = beat - floor(beat)
+    let downSide: CGFloat = Int(beat) % 2 == 0 ? 1 : -1
+    let hop = sin(.pi * phase)
+    let weight = s.tantrumTime.map { smooth01(seg($0, 0, 0.62)) * (1 - smooth01(seg($0, 3.46, 4.25))) } ?? 0
+    if weight > 0 {
+        if phase < 0.45 && beat > 0 && beat < 4 {
+            let fade = weight * (1 - phase / 0.45)
+            var dust = g
+            dust.opacity = Double(fade)
+            for i in -1...1 {
+                let x = downSide * 28 + CGFloat(i) * (4 + phase * 24)
+                dust.fill(ellipse(x, -2 - phase * 16, 3 + phase * 4, 2 + phase * 3), with: .color(hex(0xA99786)))
+            }
+            dust.fill(sparkle(pt(downSide * 28, -3), 9 * fade, rot: 0.3), with: .color(hex(0xFFBC32)))
+        }
+        g.translateBy(x: downSide * hop * 4, y: -hop * 24)
+        g.scaleBy(x: 1 + 0.11 * weight * (1 - hop), y: 1 - 0.14 * weight * (1 - hop))
+    }
     if yee > 0 && yee < 1 { g.translateBy(x: 0, y: -abs(sin(yee * 3 * .pi)) * 14) }
     g.scaleBy(x: kScale, y: kScale)
     g.translateBy(x: -kSvgFootX, y: -kSvgFootY)              // artık SVG koordinatındayız
@@ -3378,7 +3400,7 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         let hgl = haydoHead(gl, t: t, s: s)
         hgl.fill(HS.face, with: c); hgl.stroke(HS.face, with: c, style: st)
         var hh = hgl
-        hh.translateBy(x: 0, y: s.brainDY - 40 * tip)
+        hh.translateBy(x: 0, y: s.brainDY - 40 * tip - 24 * hop)
         let hc = GraphicsContext.Shading.color(hex(mixHex(HK.hatGlow, 0xFF2A1F, red)))
         hh.fill(HS.hat, with: hc); hh.stroke(HS.hat, with: hc, style: st)
     }
@@ -3386,7 +3408,7 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     // şapka: beyin gibi yaylanır, üstüne gelince parlar, tıklanınca pano açılır; öfkede fırlar
     do {
         var cg = head
-        cg.translateBy(x: 0, y: s.brainDY - 40 * tip)
+        cg.translateBy(x: 0, y: s.brainDY - 40 * tip - 24 * hop)
         cg.rotate(s.brainTilt - 12 * tip, around: pt(455, 300))
         if s.brainHover {
             cg.scale(1.04, 1.04, around: pt(455, 230))
@@ -3407,6 +3429,8 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     } else if s.tapping {
         rf = -max(0, sin(ft * 11)) * 14
     }
+    lf -= weight * (18 + downSide * hop * 18)
+    rf -= weight * (18 - downSide * hop * 18)
     for (boot, lift) in [(HS.bootL, lf), (HS.bootR, rf)] {
         var leg = g
         leg.translateBy(x: 0, y: lift)
@@ -3465,6 +3489,17 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
                 deg = deg + (140 + CGFloat(sin(t * 9 + Double(side))) * 12 - deg) * sin(.pi * seg(p, 0.05, 0.95))
             default: break
             }
+        }
+        if s.duelSide != 0, s.act == .quickDraw {
+            let aim = smooth01(seg(s.actP, 0.30, 0.43))
+            deg = side == s.duelSide ? -12 + 48 * aim : 4
+            actFire = side == s.duelSide && s.actP >= 0.43 && s.actP < 0.52
+        }
+        if weight > 0 {
+            // İnişte kollar karşılıklı yer değiştirir.
+            let swing = downSide * (2 * smooth01(seg(phase, 0, 0.16)) - 1)
+            deg += (44 - side * swing * (74 + hop * 9) - deg) * weight
+            actFire = beat > 0 && side == downSide && phase > 0.16 && phase < 0.34 && beat < 4
         }
         if sl > 0.01 && !panic { deg = deg * (1 - sl) + sl * (-6 + CGFloat(sin(t * 1.15 + Double(side))) * 2) }
         let ge: CGFloat = (!panic && s.gesture != nil && side == s.gestureSide) ? gestureEnv(s.gestureP) : 0
@@ -4015,6 +4050,7 @@ struct VisitProp {
     var kind: Kind
     var p: CGPoint
     var rot: CGFloat = 0
+    var tether: CGPoint?
     var open: CGFloat = 0          // hediye: kapağın açılması 0 … 1
     var alpha: CGFloat = 1
 }
@@ -4023,6 +4059,13 @@ func drawVisitProp(_ g: GraphicsContext, _ pr: VisitProp, size: CGSize, o: CGPoi
     var g = g
     g.opacity = Double(pr.alpha)
     g.translateBy(x: pr.p.x - o.x, y: size.height - (pr.p.y - o.y))
+    if let hand = pr.tether {
+        let dx = hand.x - pr.p.x, dy = pr.p.y - hand.y
+        var rope = Path()
+        rope.move(to: .zero)
+        rope.addQuadCurve(to: pt(dx, dy), control: pt(dx * 0.5, dy * 0.5 + min(18 * gSize, abs(dx) * 0.2)))
+        g.stroke(rope, with: .color(hex(0xBD844A)), lineWidth: 2 * gSize)
+    }
     g.scaleBy(x: max(0.6, gSize), y: max(0.6, gSize))
     g.rotate(by: .degrees(Double(pr.rot)))
     switch pr.kind {
@@ -7660,10 +7703,12 @@ func renderPreviews(to dir: String) {
             h.squint = 0.6
             let f = pt(900 * 0.55 + kWinW / 2, kFootPad + svgHeight((charFX(.blob).eyes[0].y * 2 + charFX(.blob).mouth.y) / 3))
             return (110, VisitProp(kind: .tail, p: pt(f.x - 26, f.y - 6), rot: 180)) }),
+        ("visit_tantrum", .haydo, .blob, { h, g in g.tantrumTime = 1.02; g.anger = 1; h.walking = true; h.walkPhase = 1.6; h.mouth = 1.3; return (220, nil) }),
+        ("visit_tantrum_komiser", .haydo, .komiser, { h, g in g.tantrumTime = 1.72; g.anger = 1; h.walking = true; h.walkPhase = 3.8; h.mouth = 1.3; return (245, nil) }),
         ("visit_lasso", .haydo, .blob, { h, g in g.waving = true; h.markKind = .rope; h.mark = 1; return (kWinW * 0.62, nil) }),
         ("visit_lasso_komiser", .haydo, .komiser, { h, g in g.waving = true; h.markKind = .rope; h.mark = 1; return (kWinW * 0.62, nil) }),
-        ("visit_duel", .haydo, .blob, { h, g in g.act = .quickDraw; g.actP = 0.6; h.markKind = .cork; h.mark = 1; return (kWinW * 0.62, nil) }),
-        ("visit_duel_komiser", .haydo, .komiser, { h, g in g.act = .quickDraw; g.actP = 0.6; h.markKind = .cork; h.mark = 1; return (kWinW * 0.62, nil) }),
+        ("visit_duel", .haydo, .blob, { h, g in g.act = .quickDraw; g.actP = 0.48; g.duelSide = 1; h.markKind = .cork; h.mark = 1; return (kWinW * 0.62, nil) }),
+        ("visit_duel_komiser", .haydo, .komiser, { h, g in g.act = .quickDraw; g.actP = 0.48; g.duelSide = 1; h.markKind = .cork; h.mark = 1; return (kWinW * 0.62, nil) }),
         ("visit_gift", .komiser, .pati, { h, g in
             h.look = CGPoint(x: -0.4, y: 0.8); g.look = CGPoint(x: 0.5, y: 0.8)
             let mid = 900 * 0.55 + kWinW / 2 - kWinW * 0.31
@@ -8661,6 +8706,7 @@ final class PetController: NSObject {
         updateAnger(now: now, dt: dt, f: &f)
         updateOutgoing(now: now, dt: dt, f: &f)
         updateGuest(now: now, dt: dt)
+        updateHostEscape(dt: dt, frame: &f)
         updateReactions(now: now, dt: dt)
         updateMouth(now: now, dt: dt)
 
@@ -10871,7 +10917,7 @@ final class PetController: NSObject {
             // koşarak geri gider
             if gu.once(2) {
                 gs.gesture = nil; gs.waving = false; gs.music = 0; gs.rage = 0; gs.hug = 0; gs.tilt = 0
-                gs.act = nil; gs.stretching = false; gs.squint = 0; gu.prop = nil
+                gs.act = nil; gs.tantrumTime = nil; gs.duelSide = 0; gs.stretching = false; gs.squint = 0; gu.prop = nil
                 state.hug = 0
             }
             gs.anger = max(0, gs.anger - dt)
@@ -10893,7 +10939,8 @@ final class PetController: NSObject {
 
         gs.origin = pt(gu.x - w / 2, gu.ground + gu.lift)
         let showText = t >= gu.enterT - 0.4 && t < gu.enterT + gu.actT + 0.4
-        state.guest = GuestDraw(s: gs, name: gu.from, text: gu.text, showText: showText, prop: gu.prop)
+        state.guest = GuestDraw(s: gs, name: gu.from, text: gu.text, showText: showText, prop: gu.prop,
+                                spectators: gs.tantrumTime == nil ? [] : gu.spectators)
         _ = k
     }
 
@@ -11175,7 +11222,7 @@ final class PetController: NSObject {
     }
 
     /// Ev sahibinin durduğu yer (ekran x)
-    func guestHostX(_ gu: Guest) -> CGFloat { gu.targetX - gu.dir * winSize().width * 0.62 }
+    func guestHostX(_ gu: Guest) -> CGFloat { gu.hostStartX }
 
     /// Zombi · Isır: kollarını öne uzatıp "Beeeyiiin…" diye yürür, kafasını ısırır; ev sahibi yeşile çalar
     func guestBite(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
@@ -11413,21 +11460,73 @@ final class PetController: NSObject {
         if gu.once(53, at > 1.95) { state.squint = 0; hostSneeze(now) }
     }
 
+    func updateHostEscape(dt: CGFloat, frame f: inout NSRect) {
+        if let gu = guest, let elapsed = gu.s.tantrumTime {
+            if state.dragging || thrown || outgoing != nil { gu.escapeInterrupted = true }
+            if !gu.escapeInterrupted && elapsed > 0.65 {
+                let home = guestHostX(gu)
+                let edge = gu.dir > 0 ? gu.screen.minX + f.width / 2 : gu.screen.maxX - f.width / 2
+                let distance = max(0, min(210 * gSize, (edge - home) * gu.face))
+                let run = smooth01(seg(elapsed, 0.65, 2.1)) * (1 - smooth01(seg(elapsed, 3.3, 4.32)))
+                let x = home + gu.face * distance * run - f.width / 2
+                if abs(x - f.minX) > 0.05 {
+                    state.walking = true
+                    state.facing = x > f.minX ? 1 : -1
+                    state.walkPhase += dt * 25
+                }
+                f.origin.x = x
+            }
+        }
+    }
+
+    func guestTantrum(_ gu: Guest, at: Double, now: CFTimeInterval) {
+        let t = CGFloat(at), gs = gu.s
+        gs.tantrumTime = t
+        gs.anger = smooth01(seg(t, 0, 0.5)) * (1 - smooth01(seg(t, 3.46, 4.35)))
+        gs.tilt = sin(t * 9) * 7 * gs.anger
+        gs.look = pt(sin(t * 4.4) * 0.8, 0.7)
+        gu.mouthT = 0.7 + gs.anger * 0.6
+        for (i, pet) in gu.spectators.enumerated() {
+            let side: CGFloat = i == 0 ? -1 : 1
+            // Ev sahibiyle aynı yöne koşan seyirci onun önünde başlar.
+            let anchor = side == gu.face ? gu.hostStartX : gu.x
+            let start = max(gu.screen.minX + 45 * gSize, min(gu.screen.maxX - 45 * gSize, anchor + side * 110 * gSize))
+            let end = side < 0 ? gu.screen.minX - winSize().width : gu.screen.maxX + winSize().width
+            let progress = seg(t, 0.62 + CGFloat(i) * 0.14, 3.38 + CGFloat(i) * 0.14)
+            let x = start + (end - start) * progress
+            pet.origin = pt(x - winSize().width / 2, gu.ground)
+            pet.walking = progress > 0
+            pet.walkPhase = t * 23 + CGFloat(i) * 2
+            pet.look = pt(pet.walking ? side : -side, -0.25)
+            pet.tilt = pet.walking ? side * 10 : 0
+            pet.mouth = 1.3
+        }
+        if gu.once(59, at >= 0.62), outgoing == nil, !state.dragging {
+            flash = ("Kaçın, Haydo kızdı!", 0xFFD23F, now + 2)
+            beginReaction(look: pt(gu.face, -0.1), mouth: 1.3, for: 2.4)
+        }
+    }
+
     /// Haydo · Kement at: kementi başının üstünde döndürür, fırlatır; ev sahibi bağlanır, çözülmeye çalışır
     func guestLasso(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
         let gs = gu.s, throwAt = 1.0, fly = 0.4
+        let cast = lungeEnv(at, from: 0.66, hit: throwAt, hold: 1.48, back: 2.16)
+        guestLunge(gu, reach: 90, e: cast, dt: dt)
+        gs.tilt = gu.face * (13 * cast - 14 * lungeEnv(at, from: 1.45, hit: 1.85, hold: 2.2, back: 2.9))
         gs.waving = at < throwAt + 0.2                                           // sağ kol havada, kement bilekten döner
-        let hand = petWorld(gs, 455 + gu.face * 180, 160)
+        let hand = petWorld(gs, 635, 400)
         let host = pt(guestHostX(gu), gu.ground + kFootPad + 60 * gSize)
         if at > 0.15 && at < throwAt {
             let a = at * 14
-            gu.prop = VisitProp(kind: .lasso, p: pt(hand.x + CGFloat(cos(a)) * 8 * gSize, hand.y + 16 * gSize + CGFloat(sin(a)) * 3 * gSize), rot: CGFloat(sin(a)) * 10)
+            gu.prop = VisitProp(kind: .lasso, p: pt(hand.x + CGFloat(cos(a)) * 8 * gSize, hand.y + 16 * gSize + CGFloat(sin(a)) * 6 * gSize), rot: CGFloat(sin(a)) * 34)
         } else if at >= throwAt && at < throwAt + fly {
             let u = CGFloat((at - throwAt) / fly)
             gu.prop = VisitProp(kind: .lasso, p: pt(hand.x + (host.x - hand.x) * u, hand.y + (host.y - hand.y) * u + sin(u * .pi) * 50 * gSize))
         } else {
             gu.prop = nil
         }
+        if at >= throwAt + fly && at < 2.35 { gu.prop = VisitProp(kind: .lasso, p: host, alpha: max(0, 1 - seg(CGFloat(at), 2, 2.35))) }
+        gu.prop?.tether = hand
         if gu.once(54, at > 0.3) { wideGlyph("Yiiihaa!", at: petWorld(gs, 455, 120), color: 0xFFD23F, size: 14 * max(0.6, gSize), v: CGVector(dx: 0, dy: 40), life: 1) }
         guard outgoing == nil, !state.dragging else { return }
         if gu.once(55, at >= throwAt + fly) {
@@ -11440,18 +11539,22 @@ final class PetController: NSObject {
             state.tilt = CGFloat(sin(at * 13)) * 6                                // çözülmeye çalışır
         }
         if at > 1.5 && at < 2.9 { guestLaugh(gu, now: now) }
-        _ = dt
     }
 
     /// Haydo · Düello: tabancaları çeker, mantar tıpa ev sahibinin alnına yapışır; ev sahibi sarsılır, sinirlenir
     func guestDuel(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
         let gs = gu.s, shotAt = 1.1, fly = 0.25
-        gs.act = at < 2.6 ? .quickDraw : nil                                     // Haydo'nun kendi tabanca çekişi
-        gs.actP = CGFloat(min(1, at / 2.6 * 0.8 + 0.12))
-        let face = hostFace(hostHead), muzzle = petWorld(gs, 455 + gu.face * 330, 560)
+        gs.duelSide = gu.face
+        gs.act = at < 1.68 ? .quickDraw : .hatTip
+        gs.actP = at < 1.68 ? CGFloat(at / shotAt * 0.43) : seg(CGFloat(at), 1.68, 2.8)
+        gs.squint = 0.7 * (1 - smooth01(seg(CGFloat(at), 0.85, 1.1)))
+        let step = lungeEnv(at, from: 0.78, hit: 1.07, hold: 1.42, back: 1.83)
+        guestLunge(gu, reach: 106, e: step, dt: dt)
+        gs.tilt = gu.face * step * 6
+        let face = hostFace(hostHead), muzzle = petWorld(gs, 455 + gu.face * 391, 612)
         if at >= shotAt && at < shotAt + fly {
             let u = CGFloat((at - shotAt) / fly)
-            gu.prop = VisitProp(kind: .cork, p: pt(muzzle.x + (face.x - muzzle.x) * u, muzzle.y + (face.y + 20 * gSize - muzzle.y) * u))
+            gu.prop = VisitProp(kind: .cork, p: pt(muzzle.x + (face.x - muzzle.x) * u, muzzle.y + (face.y + 20 * gSize - muzzle.y) * u + sin(.pi * u) * 9 * gSize), rot: u * 230)
         } else {
             gu.prop = nil
         }
@@ -11465,7 +11568,6 @@ final class PetController: NSObject {
         }
         if at > shotAt + fly && at < 2.7 { state.mark = max(state.mark, 0.9) }
         if gu.once(58, at > 2.0) { flash = ("\(gu.from): Kasabanın en hızlısı 🤠", 0xFFD23F, now + 2) }
-        _ = dt
     }
 
     func runGuestAct(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
@@ -11496,6 +11598,7 @@ final class PetController: NSObject {
         case .rub: guestRub(gu, at: at, dt: dt, now: now); return
         case .snowDive: guestSnowDive(gu, at: at, dt: dt, now: now); return
         case .tailTickle: guestTickle(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
+        case .tantrum: guestTantrum(gu, at: at, now: now); return
         case .lasso: guestLasso(gu, at: at, dt: dt, now: now); return
         case .duel: guestDuel(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
         default: break
@@ -12255,7 +12358,7 @@ enum VisitAction: String, CaseIterable {
     // her karakterde ortak; panelde bu sırayla, gruplara bölünerek
     case wave, heart, dance, highFive, hug, gift, boo, pie, poke, fist, slap, nah, finger
     // karaktere özel (panelde yalnız o karakter seçiliyken)
-    case bite, flies, jelly, foam, sprinkle, pinkify, ticket, freeze, yarnRoll, rub, snowDive, tailTickle, lasso, duel
+    case bite, flies, jelly, foam, sprinkle, pinkify, ticket, freeze, yarnRoll, rub, snowDive, tailTickle, lasso, duel, tantrum
     /// Özel hareketin sahibi; ortak hareketlerde nil
     var owner: CharKind? {
         switch self {
@@ -12265,7 +12368,7 @@ enum VisitAction: String, CaseIterable {
         case .ticket, .freeze: return .komiser
         case .yarnRoll, .rub: return .pati
         case .snowDive, .tailTickle: return .fox
-        case .lasso, .duel: return .haydo
+        case .lasso, .duel, .tantrum: return .haydo
         default: return nil
         }
     }
@@ -12288,7 +12391,7 @@ enum VisitAction: String, CaseIterable {
         switch self {
         case .highFive, .pinkify: return .wave
         case .gift, .hug, .flies, .jelly, .sprinkle, .yarnRoll, .rub: return .heart
-        case .boo, .poke, .foam, .ticket, .freeze, .snowDive, .tailTickle, .lasso: return .dance
+        case .boo, .poke, .foam, .ticket, .freeze, .snowDive, .tailTickle, .lasso, .tantrum: return .dance
         case .pie, .slap, .bite, .duel: return .fist
         default: return self
         }
@@ -12321,6 +12424,7 @@ enum VisitAction: String, CaseIterable {
         case .snowDive: return "Kar dalışı"
         case .tailTickle: return "Gıdıkla"
         case .lasso: return "Kement at"
+        case .tantrum: return "Sinir Krizi"
         case .duel: return "Düello"
         }
     }
@@ -12349,6 +12453,7 @@ enum VisitAction: String, CaseIterable {
         case .snowDive: return "snowflake"
         case .tailTickle: return "wind"
         case .lasso: return "lasso"
+        case .tantrum: return "burst.fill"
         case .duel: return "scope"
         default: return HotkeyAction(rawValue: rawValue)?.icon ?? "sparkles"
         }
@@ -12361,6 +12466,7 @@ enum VisitAction: String, CaseIterable {
         case .wave, .highFive, .slap: return 2.4
         case .heart: return 2.6
         case .dance, .pie, .hug: return 3.2
+        case .tantrum: return 4.4
         case .gift: return 3.4
         case .boo, .poke, .fist: return 2.8
         case .nah, .finger: return 2.3
@@ -12632,6 +12738,7 @@ struct GuestDraw {
     let text: String
     let showText: Bool
     var prop: VisitProp? = nil
+    var spectators: [PetState] = []
 }
 
 /// Karşıdan gelen misafir zombi: kenardan yürüyerek girer, hareketi yapar, koşarak çıkar
@@ -12644,6 +12751,7 @@ final class Guest {
     let dir: CGFloat                  // geldiği kenar: -1 sol, +1 sağ (ev sahibinin o tarafında durur)
     let edgeX: CGFloat
     let targetX: CGFloat
+    let hostStartX: CGFloat
     let ground: CGFloat               // pencere alt kenarı (ekran koordinatı)
     let screen: CGRect
     let startAt: CFTimeInterval
@@ -12655,6 +12763,12 @@ final class Guest {
     var fired: Set<Int> = []
     var nextGlyph: CFTimeInterval = 0
     var prop: VisitProp?
+    lazy var spectators: [PetState] = [CharKind.fox, .pati, .aira].filter { $0 != gChar }.prefix(2).map { kind in
+        let pet = PetState()
+        pet.charOverride = kind
+        return pet
+    }
+    var escapeInterrupted = false
     var mouthT: CGFloat?              // hareketin istediği ağız açıklığı (bu kare)
     var total: Double { enterT + actT + exitT }
     var face: CGFloat { -dir }        // ev sahibine bakar
@@ -12671,12 +12785,13 @@ final class Guest {
         self.ground = ground
         self.screen = screen
         let w = winSize().width
+        hostStartX = hostX
         let roomL = hostX - screen.minX, roomR = screen.maxX - hostX
         var d: CGFloat = roomL > roomR ? -1 : 1                     // geniş taraftan gelir
-        if act == .fist && min(roomL, roomR) > w { d = -d }         // yumrukta dar taraftan: ev sahibi geniş tarafa uçsun
+        if act == .tantrum || (act == .fist && min(roomL, roomR) > w) { d = -d }         // yumrukta dar taraftan: ev sahibi geniş tarafa uçsun
         dir = d
         edgeX = dir < 0 ? screen.minX - w * 0.6 : screen.maxX + w * 0.6
-        targetX = hostX + dir * w * 0.62
+        targetX = act == .tantrum ? max(screen.minX + 55 * gSize, min(screen.maxX - 55 * gSize, hostX + dir * w * 0.62)) : hostX + dir * w * 0.62
         let dist = abs(targetX - edgeX)
         let v = max(150 * max(0.6, gSize), dist / 4.5) * (act == .boo ? 0.6 : 1)     // böö: sinsice, yavaş
         enterT = Double(dist / v)
@@ -13465,6 +13580,12 @@ struct VisitView: View {
 func drawGuest(_ g: inout GraphicsContext, size: CGSize, t: Double, gd: GuestDraw, o: CGPoint) {
     let gs = gd.s
     let w = winSize()
+    for pet in gd.spectators {
+        var runner = g
+        runner.opacity *= Double(smooth01(seg(gs.tantrumTime ?? 1, 0, 0.35)))
+        runner.translateBy(x: pet.origin.x - o.x, y: size.height - (pet.origin.y - o.y) - w.height)
+        drawCharacter(&runner, size: w, t: t, s: pet)
+    }
     var cg = g
     cg.translateBy(x: gs.origin.x - o.x, y: size.height - (gs.origin.y - o.y) - w.height)
     drawCharacter(&cg, size: w, t: t, s: gs)
