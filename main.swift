@@ -1149,14 +1149,14 @@ enum CharKind: String, CaseIterable {
         switch self { case .zombie: return "Zombi"; case .blob: return "Mochi"; case .aira: return "Aira"; case .komiser: return "Komiser"; case .pati: return "Pati"; case .fox: return "Fındık"; case .haydo: return "Haydo"; case .eduardo: return "Eduardo"; case .bidik: return "Erpiliç"; case .chibi: return "Cute Chibi"; case .coco: return "Coco"; case .foster: return "Madam Foster" }
     }
     var askLabel: String {
-        switch self { case .zombie: return "Zombiye sor"; case .blob: return "Mochi'ye sor"; case .aira: return "Aira'ya sor"; case .komiser: return "Komiser'e sor"; case .pati: return "Pati'ye sor"; case .fox: return "Fındık'a sor"; case .haydo: return "Haydo'ya sor"; case .eduardo: return "Eduardo'ya sor"; case .bidik: return "Erpiliç'e sor"; case .chibi: return "Cute Chibi’ye sor"; case .coco: return "Coco'ya sor"; case .foster: return "Madam Foster’a sor" }
+        switch self { case .zombie: return "Zombiye sor"; case .blob: return "Mochi'ye sor"; case .aira: return "Aira'ya sor"; case .komiser: return "Komiser'e sor"; case .pati: return "Pati'ye sor"; case .fox: return "Fındık'a sor"; case .haydo: return "Haydo'ya sor"; case .eduardo: return "Eduardo'ya sor"; case .bidik: return "Erpiliç'e sor"; case .chibi: return "Cute Chibi'ye sor"; case .coco: return "Coco'ya sor"; case .foster: return "Madam Foster'a sor" }
     }
     /// arayüz metinleri için ekli ad ("… üstüne", "…ye tıkla")
     var genitive: String {
-        switch self { case .zombie: return "Zombinin"; case .blob: return "Mochi'nin"; case .aira: return "Aira'nın"; case .komiser: return "Komiser'in"; case .pati: return "Pati'nin"; case .fox: return "Fındık'ın"; case .haydo: return "Haydo'nun"; case .eduardo: return "Eduardo'nun"; case .bidik: return "Erpiliç'in"; case .chibi: return "Cute Chibi’nin"; case .coco: return "Coco'nun"; case .foster: return "Madam Foster’ın" }
+        switch self { case .zombie: return "Zombinin"; case .blob: return "Mochi'nin"; case .aira: return "Aira'nın"; case .komiser: return "Komiser'in"; case .pati: return "Pati'nin"; case .fox: return "Fındık'ın"; case .haydo: return "Haydo'nun"; case .eduardo: return "Eduardo'nun"; case .bidik: return "Erpiliç'in"; case .chibi: return "Cute Chibi'nin"; case .coco: return "Coco'nun"; case .foster: return "Madam Foster'ın" }
     }
     var dative: String {
-        switch self { case .zombie: return "zombiye"; case .blob: return "Mochi'ye"; case .aira: return "Aira'ya"; case .komiser: return "Komiser'e"; case .pati: return "Pati'ye"; case .fox: return "Fındık'a"; case .haydo: return "Haydo'ya"; case .eduardo: return "Eduardo'ya"; case .bidik: return "Erpiliç'e"; case .chibi: return "Cute Chibi’ye"; case .coco: return "Coco'ya"; case .foster: return "Madam Foster’a" }
+        switch self { case .zombie: return "zombiye"; case .blob: return "Mochi'ye"; case .aira: return "Aira'ya"; case .komiser: return "Komiser'e"; case .pati: return "Pati'ye"; case .fox: return "Fındık'a"; case .haydo: return "Haydo'ya"; case .eduardo: return "Eduardo'ya"; case .bidik: return "Erpiliç'e"; case .chibi: return "Cute Chibi'ye"; case .coco: return "Coco'ya"; case .foster: return "Madam Foster'a" }
     }
     /// sohbetteki espri türü ("Bana bir … şakası anlat")
     var jokeWord: String {
@@ -3725,7 +3725,8 @@ enum FosterArt {
     }
 
     static func kickHeight(_ p: CGFloat, cheekY: CGFloat) -> CGFloat {
-        sin(.pi * seg(p, 0.22, 0.84)) * (648 - cheekY)
+        let u = seg(p, 0.22, 0.84)
+        return u >= 1 ? 0 : sin(.pi * u) * (648 - cheekY)       // sin(π) tam 0 değil (1e-16): indikten sonra "havada" sayılmasın
     }
 
     static func contact(_ act: PetAct, host: CharFX) -> (y: CGFloat, reach: CGFloat) {
@@ -6249,7 +6250,8 @@ final class SettingsModel: ObservableObject {
     @Published var react = true
     @Published var rude = true
     @Published var visitors = true
-    @Published var windows = true
+    @Published var windows = false
+    @Published var voice = false
     @Published var windowPush = false
     @Published var axTrusted = false
     @Published var hotkeys: [HotkeyRowData] = []
@@ -6274,6 +6276,7 @@ final class SettingsModel: ObservableObject {
     var onMood: () -> Void = {}
     var onReact: () -> Void = {}
     var onRude: () -> Void = {}
+    var onVoice: () -> Void = {}
     var onVisitors: () -> Void = {}
     var onWindows: () -> Void = {}
     var onWindowPush: () -> Void = {}
@@ -6431,15 +6434,17 @@ struct SettingsView: View {
                       isOn: m.mood, index: 3, shown: m.shown, action: m.onMood)
             ToggleRow(icon: "hand.raised.fill", title: "Ayıp hareketler", subtitle: "Sinirlenince nah, orta parmak",
                       isOn: m.rude, index: 4, shown: m.shown, action: m.onRude)
+            ToggleRow(icon: "speaker.wave.2.fill", title: "Sesli konuşsun", subtitle: "Ziyaretteki sözleri sesli söyler",
+                      isOn: m.voice, index: 5, shown: m.shown, action: m.onVoice)
             ToggleRow(icon: "figure.walk.arrival", title: "Ziyaretçi kabul et", subtitle: "Ağdaki arkadaşlar gelebilir",
-                      isOn: m.visitors, index: 5, shown: m.shown, action: m.onVisitors)
+                      isOn: m.visitors, index: 6, shown: m.shown, action: m.onVisitors)
             ToggleRow(icon: "macwindow", title: "Pencerelerle oynasın", subtitle: "Yaslanır, saklanır, iter",
-                      isOn: m.windows, index: 6, shown: m.shown, action: m.onWindows)
+                      isOn: m.windows, index: 7, shown: m.shown, action: m.onWindows)
             ToggleRow(icon: "hand.raised.fingers.spread.fill", title: "Pencereleri gerçekten itsin",
                       subtitle: m.axTrusted ? "Erişilebilirlik izni var" : "Erişilebilirlik izni ister",
-                      isOn: m.windowPush && m.axTrusted, index: 7, shown: m.shown, action: m.onWindowPush)
+                      isOn: m.windowPush && m.axTrusted, index: 8, shown: m.shown, action: m.onWindowPush)
             ToggleRow(icon: "sunrise.fill", title: "Açılışta başlat", subtitle: "Bilgisayar açılınca gelir",
-                      isOn: m.autostart, index: 8, shown: m.shown, action: m.onAutostart)
+                      isOn: m.autostart, index: 9, shown: m.shown, action: m.onAutostart)
             UpdateRow(m: m)
         }
     }
@@ -10470,7 +10475,10 @@ final class PetController: NSObject {
     var lastReminderCheck: CFTimeInterval = 0
     var nextRain: CFTimeInterval = 0
     var nextStretch: CFTimeInterval = 0
-    var flash: (text: String, color: UInt32, until: CFTimeInterval)?
+    var flash: (text: String, color: UInt32, until: CFTimeInterval)? { didSet { flashInfo = false } }
+    var flashInfo = false                                       // bilgi balonu: Coco seçiliyken de olduğu gibi okunur
+    /// Bilgi balonu (talimat, sayı, kim/ne geldi, sonuç, hata, başkasının sözü): karakterin diline çevrilmez
+    func infoFlash(_ text: String, _ color: UInt32, _ until: CFTimeInterval) { flash = (text, color, until); flashInfo = true }
 
     // Claude sohbeti
     let claude = ClaudeCLI.shared
@@ -10620,7 +10628,10 @@ final class PetController: NSObject {
     }
     // pencereler: başka uygulamaların pencereleriyle oyunlar
     var winOn: Bool {
-        didSet { UserDefaults.standard.set(!winOn, forKey: "windowsOff"); if !winOn { endWinGame() } }
+        didSet { UserDefaults.standard.set(winOn, forKey: "windowsOn"); if !winOn { endWinGame() } }   // varsayılan kapalı
+    }
+    var voiceOn: Bool {                        // ziyaretteki sözler sesli (varsayılan kapalı: kapalıyken yalnız yazı)
+        didSet { UserDefaults.standard.set(voiceOn, forKey: "voiceOn") }
     }
     var winPushReal: Bool {                    // Erişilebilirlik izni varsa pencere gerçekten kayar; yoksa itiyormuş gibi yapar
         didSet { UserDefaults.standard.set(winPushReal, forKey: "windowPush") }
@@ -10638,7 +10649,8 @@ final class PetController: NSObject {
         moodOn = !UserDefaults.standard.bool(forKey: "moodOff")
         reactOn = !UserDefaults.standard.bool(forKey: "reactOff")
         rudeOn = !UserDefaults.standard.bool(forKey: "rudeOff")
-        winOn = !UserDefaults.standard.bool(forKey: "windowsOff")
+        winOn = UserDefaults.standard.bool(forKey: "windowsOn")
+        voiceOn = UserDefaults.standard.bool(forKey: "voiceOn")
         winPushReal = UserDefaults.standard.bool(forKey: "windowPush")
         visitorsOn = !UserDefaults.standard.bool(forKey: "visitorsOff")
         blockedVisitors = Set(UserDefaults.standard.stringArray(forKey: "visitBlocked") ?? [])
@@ -10683,6 +10695,7 @@ final class PetController: NSObject {
         settings.onCharacter = { [weak self] k in self?.setCharacter(k) }
         settings.onReact = { [weak self] in self?.reactOn.toggle(); self?.syncSettings() }
         settings.onRude = { [weak self] in self?.rudeOn.toggle(); self?.syncSettings() }
+        settings.onVoice = { [weak self] in self?.voiceOn.toggle(); self?.syncSettings() }
         settings.onHotkeyRecord = { [weak self] in self?.startRecording($0) }
         settings.onHotkeyRun = { [weak self] in self?.runHotkey($0) }
         settings.onHotkeyToggle = { [weak self] a in
@@ -11274,7 +11287,7 @@ final class PetController: NSObject {
             state.hint = "YouTube linki · tıkla, özetleyeyim 📺"
             state.hintColor = 0xFF5050
         } else if let f = flash, now < f.until {
-            state.hint = gChar == .coco ? cocoSpeak(f.text) : f.text             // balon karakterin sesi; üstteki etiketler arayüz
+            state.hint = gChar == .coco && !flashInfo ? cocoSpeak(f.text) : f.text             // balon karakterin sesi; üstteki etiketler arayüz
             state.hintColor = f.color
         } else if let d = claudeDone, now < d.until {
             state.hint = d.text
@@ -11804,6 +11817,7 @@ final class PetController: NSObject {
         if settings.mood != moodOn { settings.mood = moodOn }
         if settings.react != reactOn { settings.react = reactOn }
         if settings.rude != rudeOn { settings.rude = rudeOn }
+        if settings.voice != voiceOn { settings.voice = voiceOn }
         if settings.visitors != visitorsOn { settings.visitors = visitorsOn }
         if settings.windows != winOn { settings.windows = winOn }
         if settings.windowPush != winPushReal { settings.windowPush = winPushReal }
@@ -12142,7 +12156,7 @@ final class PetController: NSObject {
             switch k {
             case .water:
                 reminders.waterToday += 1
-                flash = ("Afiyet olsun! Bugün \(reminders.waterToday) bardak 💧", k.color, now + 4)
+                infoFlash("Afiyet olsun! Bugün \(reminders.waterToday) bardak 💧", k.color, now + 4)
             case .stand:
                 flash = ("Aferin! 🙌", k.color, now + 3)
             case .eyes:
@@ -12801,7 +12815,7 @@ final class PetController: NSObject {
         state.camFlash = 1
         sqV -= 2.5
         burst(.spark, at: world(455, 300), count: 10, speed: 60...160, life: 0.4...0.8, size: 3...5, colors: [0xFFFFFF, 0xFFF3A0])
-        flash = ("📸 Çekildi!", 0xFFFFFF, CACurrentMediaTime() + 2.2)
+        infoFlash("📸 Çekildi!", 0xFFFFFF, CACurrentMediaTime() + 2.2)
     }
 
     func reactTrash() {
@@ -12837,7 +12851,7 @@ final class PetController: NSObject {
         beginReaction(look: CGPoint(x: 0, y: -0.6), mouth: 1.2, for: 1.8)
         jump()
         burst(.spark, at: world(455, 400), count: 14, speed: 60...180, life: 0.5...0.9, size: 3...5.5, colors: [0xFFE36B, 0xFFFFFF, 0xB8F04A])
-        flash = ("⚡ Şarj oluyorum!", 0xFFE36B, CACurrentMediaTime() + 2.4)
+        infoFlash("⚡ Şarj oluyorum!", 0xFFE36B, CACurrentMediaTime() + 2.4)
     }
 
     func startScreenshotWatch() {
@@ -12926,7 +12940,7 @@ final class PetController: NSObject {
                 if let prev = lastBattery {
                     if !prev.ac && b.ac { reactCharged() }
                     for th in [20, 10] where prev.level > th && b.level <= th && !b.ac {
-                        flash = ("Şarjım bitiyor… 🪫 %\(b.level)", 0xFFB547, now + 3.5)
+                        infoFlash("Şarjım bitiyor… 🪫 %\(b.level)", 0xFFB547, now + 3.5)
                         yawnStart = now
                     }
                 }
@@ -13087,7 +13101,7 @@ final class PetController: NSObject {
             attachFile(u, direct: true)
         }
         guard visitModel.hasAttachment else {
-            flash = (visitModel.status?.text ?? "Bunu gönderemem 😕", 0xFFB547, CACurrentMediaTime() + 2.6); return
+            infoFlash(visitModel.status?.text ?? "Bunu gönderemem 😕", 0xFFB547, CACurrentMediaTime() + 2.6); return
         }
         visitModel.selected = peer.id
         visitModel.text = ""
@@ -13242,7 +13256,7 @@ final class PetController: NSObject {
         gp.orderFrontRegardless()
         giftPanel = gp
         let what = { if case .file = gift { return "bir dosya" } else if case .youtube = gift { return "bir video" } else if case .audio = gift { return "bir ses" } else { return "bir resim" } }()
-        flash = ("\(from) \(what) getirdi 🎁", 0xB49CFF, CACurrentMediaTime() + 2.6)
+        infoFlash("\(from) \(what) getirdi 🎁", 0xB49CFF, CACurrentMediaTime() + 2.6)
     }
 
     /// Polaroidi fareyle taşır (ekran koordinatında: pencere kaydıkça görünüm koordinatı titremesin)
@@ -13283,13 +13297,13 @@ final class PetController: NSObject {
             guard let self else { return }
             if let err {
                 dl.error = err
-                self.flash = (err, 0xFFB547, CACurrentMediaTime() + 2.6)
+                self.infoFlash(err, 0xFFB547, CACurrentMediaTime() + 2.6)
                 return
             }
             dl.saved = true
             self.quarantine(u)
             NSWorkspace.shared.activateFileViewerSelecting([u])
-            self.flash = ("İndirilenler'e kaydettim 💾", 0x9BE04A, CACurrentMediaTime() + 2.2)
+            self.infoFlash("İndirilenler'e kaydettim 💾", 0x9BE04A, CACurrentMediaTime() + 2.2)
         }
     }
 
@@ -13300,9 +13314,9 @@ final class PetController: NSObject {
             try data.write(to: u, options: .withoutOverwriting)
             quarantine(u)
             NSWorkspace.shared.activateFileViewerSelecting([u])
-            flash = ("İndirilenler'e kaydettim 💾", 0x9BE04A, CACurrentMediaTime() + 2.2)
+            infoFlash("İndirilenler'e kaydettim 💾", 0x9BE04A, CACurrentMediaTime() + 2.2)
         } catch {
-            flash = ("Kaydedemedim 😕", 0xFFB547, CACurrentMediaTime() + 2.2)
+            infoFlash("Kaydedemedim 😕", 0xFFB547, CACurrentMediaTime() + 2.2)
         }
     }
 
@@ -13347,14 +13361,14 @@ final class PetController: NSObject {
                 let why = r?.reason ?? (carrying ? "Ulaşamadım 😕 (aynı Wi-Fi? karşıdaki DockPet bunu alabilecek kadar güncel mi?)"
                                                  : "Ulaşamadım 😕 (ağ izni ya da aynı Wi-Fi?)")
                 self.visitModel.status = (why, true)
-                self.flash = (why, 0xFFB547, now + 2.6)
+                self.infoFlash(why, 0xFFB547, now + 2.6)
                 self.brainV -= 120
                 return
             }
             let passed = act == .bomb && self.bombUntil != nil         // bomba karşıya geçti: elden çıktı
             if passed {
                 self.bombUntil = nil; self.state.bomb = nil; self.endGesture()
-                self.flash = ("Kurtuldum! 😅 Bomba \(who) tarafında", 0x9BE04A, now + 2.4)
+                self.infoFlash("Kurtuldum! 😅 Bomba \(who) tarafında", 0x9BE04A, now + 2.4)
             }
             guard self.outgoing == nil, !self.state.dragging else { return }
             self.visitModel.status = ("Yola çıktı: \(who) 🏃", false)
@@ -13363,14 +13377,14 @@ final class PetController: NSObject {
             self.closeVisit()
             self.endGesture()
             if peer.isSelf {                                    // test: evdeki kalır, kopyası misafir gelir; ikili hareketler görünsün
-                self.flash = ("Kopyam geliyor 👀", 0xB49CFF, now + 2)
+                self.infoFlash("Kopyam geliyor 👀", 0xB49CFF, now + 2)
             } else {
                 self.outgoing = Outgoing(phase: 0, dir: dir, homeX: self.petFrame.minX, speed: speed,
                                          awayUntil: now + windUp + exitT + dur, to: who, screen: scr, leaveBy: now + windUp + exitT + 1, start: now + windUp)
-                self.flash = ("\(who) yolundayım! 🏃", 0xB49CFF, now + 2)
+                self.infoFlash("\(who) yolundayım! 🏃", 0xB49CFF, now + 2)
             }
             self.sqV -= 1.5; self.brainV -= 250
-            if passed { self.flash = ("Kurtuldum! 😅 Bomba \(who) tarafında", 0x9BE04A, now + 2.4) }
+            if passed { self.infoFlash("Kurtuldum! 😅 Bomba \(who) tarafında", 0x9BE04A, now + 2.4) }
         }
     }
 
@@ -13506,7 +13520,7 @@ final class PetController: NSObject {
         if t >= gu.total {
             guest = nil
             state.guest = nil
-            flash = (gu.act.cute ? "Güle güle \(gu.from) 👋" : "Hıh, gitti… 😤", 0xB49CFF, now + 2.2)
+            infoFlash(gu.act.cute ? "Güle güle \(gu.from) 👋" : "Hıh, gitti… 😤", 0xB49CFF, now + 2.2)
             return
         }
         showFxLayer()
@@ -13543,7 +13557,7 @@ final class PetController: NSObject {
                 if gu.act == .boo {                                        // sinsice gelir: ev sahibi fark etmez, öbür tarafa bakar
                     if outgoing == nil { beginReaction(look: CGPoint(x: -gu.dir * 0.9, y: 0.2), mouth: 1, for: gu.enterT + 0.2) }
                 } else {
-                    flash = ("\(gu.from) ziyarete geliyor 👀", 0xB49CFF, now + 2.6)
+                    infoFlash("\(gu.from) ziyarete geliyor 👀", 0xB49CFF, now + 2.6)
                     if outgoing == nil { beginReaction(look: CGPoint(x: gu.dir * 0.9, y: 0.1), mouth: 1.1, for: gu.enterT + 0.5) }
                 }
             }
@@ -13845,7 +13859,7 @@ final class PetController: NSObject {
         endAct()
         bombUntil = now + kBombTime; bombSide = side; bombPhase = 0; bombHops = 0; bombCount = 0
         sqV += 1.2; headV -= 140; brainV -= 200
-        flash = ("Bomba sende! 😱 \(Int(kBombTime)) sn içinde birine at!", 0xFF8A3D, now + 3)
+        infoFlash("Bomba sende! 😱 \(Int(kBombTime)) sn içinde birine at!", 0xFF8A3D, now + 3)
     }
 
     /// Elde bomba: korkuyla avucunda sektirir, süre azaldıkça hızlanır; süre dolunca patlar
@@ -13971,7 +13985,7 @@ final class PetController: NSObject {
         let gs = gu.s, hit = 1.1
         gs.stretching = at < 1.6                                                 // zombi yürüyüşü: kollar önde
         if at > 0.8 && at < 1.4 { gu.mouthT = 1.3 }
-        if gu.once(30) { flash = ("\(gu.from): Beeeyiiin… 🧠", 0x9BE04A, now + 2.4) }
+        if gu.once(30) { infoFlash("\(gu.from): Beeeyiiin… 🧠", 0x9BE04A, now + 2.4) }
         guestLunge(gu, reach: 84, e: lungeEnv(at, from: 0.2, hit: hit, hold: 1.5, back: 2.1), dt: dt)
         if at > 1.5 && at < 2.6 { guestLaugh(gu, now: now) }
         guard gu.once(31, at >= hit) else { return }
@@ -14027,7 +14041,7 @@ final class PetController: NSObject {
         if at < 0.9 { gs.squint = smooth01(CGFloat(at / 0.8)) * 0.95; gu.mouthT = 1.2 } else { gs.squint = max(0, gs.squint - dt * 3) }
         if gu.once(38, at > 0.9) {
             gu.sqV += 4
-            flash = ("\(gu.from): Hapşu! 🫧", 0xFF6FAE, now + 2)
+            infoFlash("\(gu.from): Hapşu! 🫧", 0xFF6FAE, now + 2)
             if outgoing == nil { beginReaction(look: CGPoint(x: 0, y: -0.8), mouth: 1.15, for: 1.4) }
         }
         if at > 0.95 && at < 2.3 && outgoing == nil && now > gu.nextGlyph {         // baloncuklar ev sahibinin başına yağar
@@ -14105,7 +14119,7 @@ final class PetController: NSObject {
             flash = ("Ama neden?! 😤", 0xFF8A4A, now + 2.2)
         }
         if outgoing == nil && at > throwAt + fly && at < 2.8 { state.mark = max(state.mark, 0.9) }
-        if gu.once(45, at > 2.0) { flash = ("\(gu.from): Kural kuraldır 👮", 0x3FA9FF, now + 2) }
+        if gu.once(45, at > 2.0) { infoFlash("\(gu.from): Kural kuraldır 👮", 0x3FA9FF, now + 2) }
     }
 
     /// Komiser · Dur!: düdük çalar, çakarı yanar; ev sahibi olduğu yerde donar, sonra çözülür
@@ -14494,7 +14508,7 @@ final class PetController: NSObject {
         gs.gestureP = 0.5
         gs.chibiTapTarget = gs.gesture == nil ? nil : chibiTapWrist(at, crown: crown, x: gu.x, floor: gu.ground + lift)
         gu.mouthT = gs.chibiTapTarget == nil ? 1 : 1.3
-        if gu.once(10, at >= 0.63) {
+        if gu.once(10, at >= 0.63), voiceOn {                     // ses kapalıysa yalnız "ばか！" yazıları
             let shout = AVSpeechUtterance(string: "ばか、ばか、ばか！")
             shout.voice = AVSpeechSynthesisVoice(language: "ja-JP")
             shout.rate = 0.58; shout.pitchMultiplier = 1.28
@@ -14566,7 +14580,7 @@ final class PetController: NSObject {
         let gs = gu.s
         let head = petWorld(gs, 455, 260)
         if gu.once(3) {
-            flash = ("\(gu.from): " + gu.act.title + (gu.act.cute ? " 💕" : "!"), gu.act.cute ? 0xFF9EE0 : 0xFF5A3C, now + 2.4)
+            infoFlash("\(gu.from): " + gu.act.title + (gu.act.cute ? " 💕" : "!"), gu.act.cute ? 0xFF9EE0 : 0xFF5A3C, now + 2.4)
             if outgoing == nil { beginReaction(look: CGPoint(x: gu.dir * 0.9, y: 0.1), mouth: gu.act.cute ? 1.15 : 0.7, for: gu.actT) }
         }
         switch gu.act {
@@ -14681,7 +14695,7 @@ final class PetController: NSObject {
             endWinGame()
             pollWindows(now, force: true)
             if !startWinGame(a == .lean ? .lean : a == .hide ? .hide : .push) {
-                flash = ("Yakında uygun pencere yok 🤷", 0xB49CFF, now + 2.2)
+                infoFlash("Yakında uygun pencere yok 🤷", 0xB49CFF, now + 2.2)
             }
         case .quirk(let q):
             guard q.owner == gChar else { return }
@@ -15382,7 +15396,7 @@ final class PetController: NSObject {
             nextGesture = now + 4
             startGesture(PetGesture(rawValue: k)); return
         case "calm": soothe(1); angerLevel = 0; return
-        case "lowbattery": lastBattery = (12, false); flash = ("Şarjım bitiyor… 🪫 %12", 0xFFB547, CACurrentMediaTime() + 3); return
+        case "lowbattery": lastBattery = (12, false); infoFlash("Şarjım bitiyor… 🪫 %12", 0xFFB547, CACurrentMediaTime() + 3); return
         default: break
         }
         switch k {
@@ -17236,7 +17250,7 @@ extension PetController {
     }
 
     func updateWindows(now: CFTimeInterval, dt: CGFloat, f: inout NSRect) {
-        guard (winOn || winGame != nil) && !petHidden && outgoing == nil else { endWinGame(); return }
+        guard (winOn || winGame != nil) && !petHidden && outgoing == nil && guest == nil && bombUntil == nil else { endWinGame(); return }   // misafir ya da bomba gelince görünür kalsın
         let before = lastWinPoll
         pollWindows(now)
         if lastWinPoll != before && !state.dragging && !state.airborne { windowBumps(now, f: &f) }
