@@ -1945,7 +1945,8 @@ func drawChibi(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     drawAnimeEyes(eyes, t: t, s: s, panic: panic, lash: ChibiInk.lash, lidColor: ChibiInk.peach, iris: (0x252753, 0x5751A4, 0xC8ABE5))
     head.fill(ellipse(455, 472, 5, 6), with: .color(hex(0xBF8F7F)))
     let opening = smooth01(seg(s.mouth, 1.02, 1.3))
-    let w = 26 - opening * 5, h = 10 + opening * 51
+    // Üst kenar düz, çene oradan açılır. 0,4'te 17, 1'de 22, 1,3'te 61 birim yükseklik.
+    let w = 26 - opening * 5, h = 14 + 8 * min(1, s.mouth) + opening * 39
     var mouth = Path()
     mouth.move(to: pt(455 - w, 499))
     mouth.addLine(to: pt(455 + w, 499))
@@ -1953,10 +1954,6 @@ func drawChibi(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     mouth.addCurve(to: pt(455 - w, 499), control1: pt(443, 497 + h), control2: pt(455 - w, 504 + h))
     mouth.closeSubpath()
     var lips = head
-    if s.mouth <= 1.02 && sl < 0.5 {
-        // Referanstaki somurtkan dudak: köşeler aşağı kıvrılır.
-        lips.scale(1, -1, around: pt(455, 504))
-    }
     lips.fill(mouth, with: .color(hex(0x83455E)))
     if opening > 0.25 {
         lips.clip(to: mouth)
