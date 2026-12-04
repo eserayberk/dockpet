@@ -24,6 +24,7 @@ import FoundationModels
 // MARK: - Sabitler
 
 let kWinW: CGFloat = 240           // parçacıklar için geniş pencere
+let kBombTime = 10.0              // bomba oyunu: bombanın elde patlamadan kalabildiği süre (sn)
 let kWinH: CGFloat = 230           // ayak payı büyüyünce kafa üstü boşluğu aynı kalsın
 let kFootPad: CGFloat = 24         // ayaklar pencerenin altından bu kadar yukarıda: ışıltı kesilmesin (Mochi'de ~21 pt iner)
 let kScale: CGFloat = 0.155        // SVG birimi → nokta
@@ -34,6 +35,7 @@ let kSvgFootY: CGFloat = 792       // SVG'de şortun alt kenarı (zemin)
 var gSize: CGFloat = 1
 var gHandsOnly = false              // renderScene: misafir çizilmeden geçilir, drawHand yalnız ellerin yerini kaydeder
 var gHandMarks: [(CGAffineTransform, PetGesture, HandPal)] = []
+var gOpenHands: [CGAffineTransform] = []   // renderScene: o karede çizilen açık avuçlar (bomba oyunu bombası tutan elin üstüne konur)
 let kSizeRange: ClosedRange<CGFloat> = 0.1...2.0
 
 /// Pencere boyutu: küçülünce menüye yer kalsın diye taban boyutun altına inmez
@@ -73,7 +75,7 @@ struct Particle {
 
 /// Tam ekran katmanındaki büyük efektler (ekran koordinatı, y yukarı)
 struct ScreenFx {
-    enum Kind { case vignette, hearts }
+    enum Kind { case vignette, hearts, boom }
     var kind: Kind
     var p: CGPoint
     var age: CGFloat = 0
@@ -139,6 +141,7 @@ final class PetState {
     var fx: [ScreenFx] = []        // tam ekran efektleri
     var noGlow = false             // ışıltı çizilmez (küçük önizlemeler)
     var pie: CGFloat = 0           // ziyaret: yüze yapışan pasta kreması 0 … 1
+    var bomb: (lift: CGFloat, fuse: CGFloat, side: CGFloat)?   // bomba oyunu: avuçta sekiyor (avuçtan yükseklik pt, kalan fitil 0 … 1, el)
     var slapMark: CGFloat = 0      // ziyaret: yanakta tokat izi 0 … 1
     var slapSide: CGFloat = 1      // izin olduğu yanak (-1 sol, 1 sağ)
     var hug: CGFloat = 0           // ziyaret: sarılma 0 … 1 (yandakine bakan kol omzuna atılır)
@@ -256,6 +259,7 @@ struct HandPal {
 /// Parmaklı el (SVG birimi, orijin avuç ortası, parmaklar yukarı). Sağ el çizilir; sol el için x aynalanır.
 func drawHand(_ g: GraphicsContext, kind: PetGesture, pal: HandPal = .zombie) {
     if gHandsOnly { gHandMarks.append((g.transform, kind, pal)); return }   // renderScene: misafirin eli kaydedilir, ev sahibinin üstüne sonra çizilir
+    if kind == .open { gOpenHands.append(g.transform) }
     let skin = Gradient(colors: [hex(pal.skin.0), hex(pal.skin.1)])
     let lightG = Gradient(colors: [hex(pal.light.0), hex(pal.light.1)])
     let outline = GraphicsContext.Shading.color(hex(pal.outline))
@@ -4800,6 +4804,26 @@ func drawScreenFx(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetSta
                 let heart = heartShape(c, (7 + 8 * abs(sin(seed))) * (0.4 + spread * 0.6))
                 cloud.fill(heart, with: grad(heart, [(0, 0xFFAECB), (1, i.isMultiple(of: 3) ? 0xAE64DA : f.color)]))
             }
+        case .boom:
+            // bomba oyunu patlaması: dumanlar dağılır, ateş topu söner, şok halkası ve beyaz parlama
+            let c = pt(f.p.x - o.x, size.height - f.p.y + o.y), r = f.size
+            let out = 1 - pow(1 - k, 3)
+            var smoke = g
+            smoke.opacity = Double(0.85 * (1 - smooth01(seg(k, 0.45, 1))))
+            for i in 0..<10 {
+                let a = CGFloat(i) / 10 * 2 * .pi + 0.3 * sin(CGFloat(i) * 7.1)
+                let d = r * (0.45 + 0.35 * abs(sin(CGFloat(i) * 3.3))) * out
+                smoke.fill(ellipse(c.x + cos(a) * d, c.y + sin(a) * d * 0.75 - 30 * k, r * 0.34 * (0.6 + 0.7 * k), r * 0.3 * (0.6 + 0.7 * k)),
+                           with: .color(hex(i % 2 == 0 ? 0x4A4552 : 0x6A6472)))
+            }
+            let fire = r * 0.6 * (0.5 + out) * (1 - smooth01(seg(k, 0.25, 0.7)))
+            if fire > 1 {
+                g.fill(ellipse(c.x, c.y, fire, fire), with: .radialGradient(
+                    Gradient(colors: [hex(0xFFFBE0), hex(0xFFE36B), hex(0xFF8A3D), hex(0xE8401E, 0)]), center: c, startRadius: 0, endRadius: fire))
+            }
+            g.stroke(ellipse(c.x, c.y, r * 1.7 * out, r * 1.7 * out), with: .color(.white.opacity(Double(0.8 * (1 - k)))), lineWidth: 10 * (1 - k))
+            let flash = Double(1 - smooth01(k / 0.25))
+            if flash > 0 { g.fill(Path(CGRect(origin: .zero, size: size)), with: .color(hex(0xFFF2C0, 0.35 * flash))) }
         case .vignette:
             // ekranın kenarları öfkeyle kızarır, nabız gibi atar
             let a = Double(f.size * (1 - smooth01(seg(k, 0.6, 1))) * smooth01(k / 0.08)) * (0.75 + 0.25 * sin(t * 14))
@@ -4895,7 +4919,7 @@ func tintMatrix(_ c: UInt32, _ k: CGFloat) -> ColorMatrix {
 }
 
 /// Özel ziyaret hareketlerinin ev sahibinde bıraktığı iz
-enum HostMark { case heartCheeks, bite, jelly, snow, sprinkles, ticket, yarn, fur, rope, yolk, feathers }
+enum HostMark { case heartCheeks, bite, jelly, snow, sprinkles, ticket, yarn, fur, rope, yolk, feathers, soot }
 
 /// Sarılırken kolun omuz pozuna karışma oranı (yalnız yandakine bakan kol)
 func hugArm(_ s: PetState, side: CGFloat, panic: Bool) -> CGFloat { !panic && side == s.hugSide ? s.hug : 0 }
@@ -4929,12 +4953,8 @@ func stretchArm(_ g: inout GraphicsContext, from a: CGPoint, to b: CGPoint, by k
     return pt(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k)
 }
 
-/// Ev sahibinin yüzüne yapışan pasta kreması ve yanaktaki tokat izi: karakterin yüz çapalarından (charFX: gözler, ağız),
-/// gövdeyle birlikte ezilip eğilir. Her karakterde ortak.
-func drawFaceMarks(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState) {
-    guard s.pie > 0.01 || s.slapMark > 0.01 || s.mark > 0.01 || s.swarm > 0.01 || s.tickle > 0.01 else { return }
-    let cf = charFX(s.charOverride ?? gChar)
-    var g = g
+/// Pet penceresinden gövdenin SVG koordinatına (gövdeyle birlikte ezilir, eğilir)
+func bodySpace(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState, headDY: CGFloat = 0) {
     g.translateBy(x: size.width / 2, y: size.height - kFootPad)
     g.scaleBy(x: gSize, y: gSize)
     moveTransform(&g, t: t, s: s)
@@ -4943,7 +4963,56 @@ func drawFaceMarks(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState) {
     g.rotate(by: .degrees(Double(s.tilt + s.spin)))
     g.translateBy(x: 0, y: 50)
     g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY + s.headDY)
+    g.translateBy(x: -kSvgFootX, y: -kSvgFootY + headDY)
+}
+
+/// Bomba oyunu: siyah bomba, fitil `fuse` kadar kalmış, ucunda kıvılcım; son saniyelerde kızarıp yanıp söner.
+/// Nokta biriminde, merkez (0,0), y aşağı.
+func drawBomb(_ g: GraphicsContext, fuse: CGFloat, t: Double) {
+    var fz = Path()
+    fz.move(to: pt(2, -13))
+    fz.addQuadCurve(to: pt(13, -24), control: pt(2, -24))
+    let f = fz.trimmedPath(from: 0, to: max(0.04, fuse))
+    g.stroke(f, with: .color(hex(0xC9A57A)), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+    let body = ellipse(0, 0, 11, 11)
+    g.fill(body, with: .radialGradient(Gradient(colors: [hex(0x5A5868), hex(0x15141C)]), center: pt(-4, -4), startRadius: 1, endRadius: 15))
+    if fuse < 0.35 {                                                         // son saniyeler: kızarır
+        let a = (0.5 + 0.5 * sin(t * (14 + Double(1 - fuse) * 20))) * Double(1 - fuse / 0.35) * 0.75
+        g.fill(body, with: .color(hex(0xFF3A1E, a)))
+    }
+    g.fill(Path(roundedRect: CGRect(x: -4, y: -14.5, width: 8, height: 5), cornerRadius: 1.5), with: .color(hex(0x8A8898)))
+    g.fill(ellipse(-4.5, -4.5, 3.4, 2.2, rot: -35), with: .color(.white.opacity(0.55)))
+    guard let tip = f.currentPoint else { return }
+    let fl = 3.2 + 1.2 * CGFloat(sin(t * 31))
+    for (r, c) in [(fl * 1.6, 0xFF8A3D), (fl, 0xFFE36B), (fl * 0.45, 0xFFFFFF)] as [(CGFloat, UInt32)] {
+        g.fill(ellipse(tip.x, tip.y, r, r), with: .color(hex(c, c == 0xFF8A3D ? 0.6 : 1)))
+    }
+    for i in 0..<4 {                                                          // kıvılcım çizgileri
+        let a = t * 9 + Double(i) * .pi / 2
+        g.stroke(line(tip.x, tip.y, tip.x + CGFloat(cos(a)) * fl * 2.2, tip.y + CGFloat(sin(a)) * fl * 2.2),
+                 with: .color(hex(0xFFE36B)), lineWidth: 1)
+    }
+}
+
+/// Avuçta seken bomba (pet penceresinde): o karede çizilen açık avucun üstünden `lift` pt kalkar
+func drawHeldBomb(_ g: GraphicsContext, t: Double, s: PetState) {
+    guard let b = s.bomb, s.grab == nil,
+          let palm = gOpenHands.map({ pt(0, -50).applying($0) }).max(by: { $0.x * b.side < $1.x * b.side }) else { return }
+    let k = max(0.6, gSize)
+    var g = g
+    g.transform = .identity
+    g.translateBy(x: palm.x, y: palm.y - (12 + b.lift) * k)
+    g.scaleBy(x: k * 1.15, y: k * 1.15)
+    drawBomb(g, fuse: b.fuse, t: t)
+}
+
+/// Ev sahibinin yüzüne yapışan pasta kreması ve yanaktaki tokat izi: karakterin yüz çapalarından (charFX: gözler, ağız),
+/// gövdeyle birlikte ezilip eğilir. Her karakterde ortak.
+func drawFaceMarks(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState) {
+    guard s.pie > 0.01 || s.slapMark > 0.01 || s.mark > 0.01 || s.swarm > 0.01 || s.tickle > 0.01 else { return }
+    let cf = charFX(s.charOverride ?? gChar)
+    var g = g
+    bodySpace(&g, size: size, t: t, s: s, headDY: s.headDY)
     let e0 = cf.eyes[0], e1 = cf.eyes[1], m = cf.mouth
     let span = cf.faceW > 0 ? cf.faceW : e1.x - e0.x
     if s.slapMark > 0.01 {
@@ -5085,6 +5154,33 @@ func drawHostMark(_ g: GraphicsContext, t: Double, s: PetState, cf: CharFX) {
             sg.fill(sh, with: .color(hex(0xFFF4E0)))
             sg.stroke(sh, with: .color(hex(0xC9A57A)), style: StrokeStyle(lineWidth: 6, lineJoin: .round))
         }
+    case .soot:                                                            // patlamadan kalan is: yüz kararır, gözler ve ağız beyaz kalır
+        let c = pt((e0.x + e1.x) / 2, (e0.y * 2 + m.y) / 3)
+        let rx = span * 0.9, ry = (m.y - e0.y) * 1.1 + span * 0.22
+        g.drawLayer { lg in
+            lg.opacity = 0.72
+            let soot = GraphicsContext.Shading.color(hex(0x26222C))
+            lg.fill(ellipse(c.x, c.y, rx, ry), with: soot)
+            for i in 0..<9 {                                               // kenarları dağınık lekeler
+                let a = CGFloat(i) / 9 * 2 * .pi + seeded(i) * 0.5
+                let r = span * (0.09 + seeded(i + 11) * 0.08)
+                lg.fill(ellipse(c.x + cos(a) * rx * 0.9, c.y + sin(a) * ry * 0.88, r, r * 0.8), with: soot)
+            }
+            for i in 0..<5 {                                               // açık gri lekeler
+                lg.fill(ellipse(c.x + (seeded(i + 50) - 0.5) * rx * 1.4, c.y + (seeded(i + 60) - 0.5) * ry * 1.2, span * 0.1, span * 0.07),
+                        with: .color(hex(0x5A5462, 0.7)))
+            }
+            lg.blendMode = .destinationOut                                 // gözler ve ağız isin altından görünür
+            for e in cf.eyes { lg.fill(ellipse(e.x, e.y, span * 0.2, span * 0.2), with: .color(.black)) }
+            lg.fill(ellipse(m.x, m.y, span * 0.3, span * 0.17), with: .color(.black))
+        }
+        for i in 0..<3 {                                                   // kafadan tüten duman
+            let x = 455 + (CGFloat(i) - 1) * span * 0.45, ph = t * 1.6 + Double(i) * 1.3
+            var w = Path()
+            w.move(to: pt(x, top + 10))
+            w.addCurve(to: pt(x + CGFloat(sin(ph)) * 30, top - 150), control1: pt(x - 40, top - 40), control2: pt(x + 40, top - 100))
+            g.stroke(w, with: .color(hex(0x8A8494, 0.55)), style: StrokeStyle(lineWidth: 16, lineCap: .round))
+        }
     case .feathers:                                                        // üstüne yapışan tavuk tüyleri
         let u = max(span, 120)
         for i in 0..<7 {
@@ -5105,7 +5201,7 @@ func drawHostMark(_ g: GraphicsContext, t: Double, s: PetState, cf: CharFX) {
 
 /// Ziyarette misafirin getirdiği nesne (tam ekran katmanında; p ekran koordinatı: kutunun tabanı / pastanın merkezi)
 struct VisitProp {
-    enum Kind { case gift, pie, ticket, yarn, tail, lasso, egg, giantHeart }
+    enum Kind { case gift, pie, ticket, yarn, tail, lasso, egg, giantHeart, bomb }
     var kind: Kind
     var p: CGPoint
     var rot: CGFloat = 0
@@ -5168,6 +5264,8 @@ func drawVisitProp(_ g: GraphicsContext, _ pr: VisitProp, size: CGSize, o: CGPoi
         g.fill(ellipse(0, -9, 7, 9), with: .color(hex(0xFFF4E0)))
         g.stroke(ellipse(0, -9, 7, 9), with: .color(hex(0xC9A57A)), lineWidth: 1.2)
         g.fill(ellipse(-2, -12, 2, 2.6), with: .color(.white.opacity(0.9)))
+    case .bomb:                                                                // bomba oyunu (fitili tam)
+        drawBomb(g, fuse: 1, t: CACurrentMediaTime())
     case .tail:                                                                // kabarık kuyruk ucu (gıdıklar)
         g.fill(ellipse(0, 0, 22, 9), with: .color(hex(0xFF8A2E)))
         g.fill(ellipse(15, 0, 9, 7), with: .color(hex(0xFFF6EA)))
@@ -5180,10 +5278,11 @@ func renderScene(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     g.translateBy(x: s.slide, y: 0)
     var back = world
     drawParticles(&back, size: size, s: s, front: false)      // parçacıklar dünyada kalır
+    gOpenHands = []
     if !s.bodyInFx { drawPetBody(g, size: size, t: t, s: s, front: false) }
     var fr = world
     drawParticles(&fr, size: size, s: s, front: true)
-    if !s.bodyInFx { drawPetBody(g, size: size, t: t, s: s, front: true) }
+    if !s.bodyInFx { drawPetBody(g, size: size, t: t, s: s, front: true); drawHeldBomb(world, t: t, s: s) }
     // misafir alttaki efekt katmanında: sarılan, dokunan ya da vuran eli ev sahibinin arkasında kalmasın diye burada yalnız elleri yeniden çizilir
     if let gd = s.guest, !s.bodyInFx, gd.s.hug > 0.3 || gd.s.embrace > 0.3 || gd.s.gesture != nil {
         var hg = world
@@ -9020,7 +9119,18 @@ func renderPreviews(to dir: String) {
             var pr = VisitProp(kind: .gift, p: pt(mid, kFootPad)); pr.open = 0.5
             return (kWinW * 0.62, pr) }),
     ]
+    moves.append(("visit_bomb_throw", .zombie, .blob, { _, g in
+        hand(g, .open); g.gestureSide = 1; g.mouth = 1.2
+        return (kWinW * 0.62, VisitProp(kind: .bomb, p: pt(eggX + 230 * kScale, kFootPad + svgHeight(300)))) }))
+    moves.append(("visit_bomb_boom", .zombie, .blob, { h, _ in
+        h.fx = [ScreenFx(kind: .boom, p: petWorld(h, 455 - 230, 300), age: 0.3, life: 1.4, size: 120, color: 0)]
+        h.markKind = .soot; h.mark = 1; h.tintColor = 0x4A4652; h.tint = 0.8
+        return (kWinW * 0.62, nil) }))
     for hk in CharKind.allCases {
+        moves.append(("visit_bomb_hold_\(hk.rawValue)", .zombie, hk, { h, g in
+            h.bomb = (lift: 10, fuse: 0.3, side: -1); hand(h, .open); h.gestureSide = -1; h.mouth = 1.3; h.look = CGPoint(x: -0.7, y: -0.5)
+            g.mouth = 1.2; return (kWinW * 0.62, nil) }))
+        moves.append(("visit_bomb_soot_\(hk.rawValue)", .zombie, hk, { h, _ in h.markKind = .soot; h.mark = 1; return (kWinW * 0.62, nil) }))
         moves.append(("visit_pie_\(hk.rawValue)", .zombie, hk, { h, g in h.pie = 0.55; g.mouth = 1.2; return (kWinW * 0.62, nil) }))
         moves.append(("visit_slap_\(hk.rawValue)", .aira, hk, { h, g in
             hand(g, .open); g.gestureSide = 1; h.slapMark = 1; h.slapSide = -1; return (punchReach(.aira), nil) }))
@@ -9589,6 +9699,12 @@ final class PetController: NSObject {
     var outgoing: Outgoing?
     var guest: Guest?
     var lastVisitFrom: [String: CFTimeInterval] = [:]
+    // bomba oyunu: elde bomba varken
+    var bombUntil: CFTimeInterval?
+    var bombSide: CGFloat = 1
+    var bombPhase = 0.0
+    var bombHops = 0
+    var bombCount = 0
     var visitorsOn: Bool {
         didSet { UserDefaults.standard.set(!visitorsOn, forKey: "visitorsOff") }
     }
@@ -10114,6 +10230,7 @@ final class PetController: NSObject {
         updateAnger(now: now, dt: dt, f: &f)
         updateOutgoing(now: now, dt: dt, f: &f)
         updateGuest(now: now, dt: dt)
+        updateBomb(now: now, dt: dt)
         updateHostEscape(dt: dt, frame: &f)
         updateReactions(now: now, dt: dt)
         updateMouth(now: now, dt: dt)
@@ -10124,7 +10241,7 @@ final class PetController: NSObject {
         state.slapMark = max(0, state.slapMark - dt / 3)
         state.tint = max(0, state.tint - dt / 3.5)
         state.frozen = max(0, state.frozen - dt / 0.6)
-        state.mark = max(0, state.mark - dt / 3.2)
+        state.mark = max(0, state.mark - dt / (state.markKind == .soot ? 9 : 3.2))
         state.swarm = max(0, state.swarm - dt / 5)
         state.tickle = max(0, state.tickle - dt * 3)
         if state.dizzy > 0.3 {
@@ -10480,7 +10597,7 @@ final class PetController: NSObject {
     }
 
     func updateWalk(now: CFTimeInterval, dt: CGFloat, f: inout NSRect, screen: NSScreen) {
-        guard walkMode, !sleeping, outgoing == nil, guest == nil, state.act == nil, anger < 0.55, rageStart == nil, !menuIsOpen, !settingsIsOpen, !dropIsOpen, !chatIsOpen, dropModel.busy == nil else { state.walking = false; walkingNow = false; return }
+        guard walkMode, !sleeping, outgoing == nil, guest == nil, bombUntil == nil, state.act == nil, anger < 0.55, rageStart == nil, !menuIsOpen, !settingsIsOpen, !dropIsOpen, !chatIsOpen, dropModel.busy == nil else { state.walking = false; walkingNow = false; return }
         if now >= nextSwitch {
             walkingNow.toggle()
             nextSwitch = now + (walkingNow ? .random(in: 2...5) : .random(in: 2...6))
@@ -11614,7 +11731,7 @@ final class PetController: NSObject {
     }
 
     func fallAsleep(away: Bool) {
-        guard !sleeping, guest == nil else { return }                     // misafir karşısındayken uyumaz
+        guard !sleeping, guest == nil, bombUntil == nil else { return }   // misafir karşısındayken ya da elde bombayla uyumaz
         let now = CACurrentMediaTime()
         if walkingNow { saveX() }
         sleeping = true
@@ -12272,6 +12389,7 @@ final class PetController: NSObject {
     func sendVisit(_ act: VisitAction) {
         let now = CACurrentMediaTime()
         guard outgoing == nil, !visitModel.sending else { return }
+        if bombUntil != nil && act != .bomb { visitModel.status = ("Önce bombadan kurtul: Bombayı birine at 💣", true); return }
         guard let pid = visitModel.selected, let peer = visitModel.peers.first(where: { $0.id == pid }) else {
             visitModel.status = ("Önce kime gideceğini seç", true); return
         }
@@ -12312,6 +12430,11 @@ final class PetController: NSObject {
                 self.brainV -= 120
                 return
             }
+            let passed = act == .bomb && self.bombUntil != nil         // bomba karşıya geçti: elden çıktı
+            if passed {
+                self.bombUntil = nil; self.state.bomb = nil; self.endGesture()
+                self.flash = ("Kurtuldum! 😅 Bomba \(who) tarafında", 0x9BE04A, now + 2.4)
+            }
             guard self.outgoing == nil, !self.state.dragging else { return }
             self.visitModel.status = ("Yola çıktı: \(who) 🏃", false)
             if let slug = image?.slug { Klipy.share(slug, q: image?.query ?? "") }
@@ -12326,6 +12449,7 @@ final class PetController: NSObject {
                 self.flash = ("\(who) yolundayım! 🏃", 0xB49CFF, now + 2)
             }
             self.sqV -= 1.5; self.brainV -= 250
+            if passed { self.flash = ("Kurtuldum! 😅 Bomba \(who) tarafında", 0x9BE04A, now + 2.4) }
         }
     }
 
@@ -12382,7 +12506,8 @@ final class PetController: NSObject {
         guard visitorsOn else { return VisitMsg(t: "no", reason: "Ziyaretçi kabul etmiyor 🚪") }
         guard !blockedVisitors.contains(from) else { return VisitMsg(t: "no", reason: "Seni engellemiş 🚫") }
         guard guest == nil else { return VisitMsg(t: "no", reason: "Şu an başka bir misafiri var, birazdan dene") }
-        if let last = lastVisitFrom[from], now - last < 8 { return VisitMsg(t: "no", reason: "Biraz bekle, daha yeni geldin 😅") }
+        if act == .bomb && bombUntil != nil { return VisitMsg(t: "no", reason: "Elinde zaten bomba var 💣") }
+        if act != .bomb, let last = lastVisitFrom[from], now - last < 8 { return VisitMsg(t: "no", reason: "Biraz bekle, daha yeni geldin 😅") }
         var image: VisitImage?
         var gifURL: URL?
         if let s = m.gif {
@@ -12758,6 +12883,94 @@ final class PetController: NSObject {
             addAnger(0.1, reason: .poke)
             flash = (["Hıh! 😤", "Kremalı kaldım! 😑"].randomElement()!, 0xFF8A4A, now + 2)
         }
+    }
+
+    /// Bomba oyunu: misafir fitili yanan bombayı ev sahibinin avucuna fırlatır, kıkırdayıp kaçar.
+    /// Bomba artık ev sahibinde (catchBomb): kBombTime içinde başkasına atmazsa patlar.
+    func guestBomb(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s, k = max(0.6, gSize), throwAt = 0.6, fly = 0.6
+        gs.gestureSide = gu.face
+        gs.gesture = at < throwAt + 0.4 ? .open : nil
+        gs.gestureP = steadyHand(at, up: 0.35, down: throwAt)
+        let hand = petWorld(gs, 455 + gu.face * 230, 300), to = outgoing == nil ? world(455 + gu.dir * 230, 300) : hostHead
+        if at < throwAt {
+            gu.prop = VisitProp(kind: .bomb, p: hand)
+        } else if at < throwAt + fly {
+            let u = CGFloat((at - throwAt) / fly)
+            gu.prop = VisitProp(kind: .bomb, p: pt(hand.x + (to.x - hand.x) * u, hand.y + (to.y - hand.y) * u + 90 * k * 4 * u * (1 - u)),
+                                rot: -gu.dir * 300 * u)
+        } else {
+            gu.prop = nil
+        }
+        if gu.once(91, at >= throwAt + fly) {
+            if outgoing == nil { catchBomb(side: gu.dir) } else { addFx(ScreenFx(kind: .boom, p: to, life: 1.2, size: 70 * k, color: 0)) }
+        }
+        if at > throwAt + fly + 0.2 && now > gu.nextGlyph {                     // misafir kıkırdar
+            gu.nextGlyph = now + 0.35
+            gu.sqV += 0.6
+            wideGlyph(["hehe", "kaç!", "hihi"].randomElement()!, at: petWorld(gs, 455, 160), color: 0xFFE36B, size: 13 * k,
+                      v: CGVector(dx: .random(in: -20...20), dy: 45), life: 1)
+        }
+    }
+
+    /// Bomba ev sahibinin avucuna düştü: süre başlar (yeniden atılınca karşıda baştan başlar)
+    func catchBomb(side: CGFloat) {
+        let now = CACurrentMediaTime()
+        if sleeping { wake(startle: true) }
+        endAct()
+        bombUntil = now + kBombTime; bombSide = side; bombPhase = 0; bombHops = 0; bombCount = 0
+        sqV += 1.2; headV -= 140; brainV -= 200
+        flash = ("Bomba sende! 😱 \(Int(kBombTime)) sn içinde birine at!", 0xFF8A3D, now + 3)
+    }
+
+    /// Elde bomba: korkuyla avucunda sektirir, süre azaldıkça hızlanır; süre dolunca patlar
+    func updateBomb(now: CFTimeInterval, dt: CGFloat) {
+        guard let end = bombUntil else { if state.bomb != nil { state.bomb = nil }; return }
+        let left = end - now
+        guard left > 0 else { explodeBomb(now); return }
+        if sleeping { wake(startle: false) }
+        if state.act != nil { endAct() }
+        let hurry = CGFloat(1 - left / kBombTime)
+        bombPhase += Double(dt * (1.6 + 2.4 * hurry))
+        let u = CGFloat(bombPhase.truncatingRemainder(dividingBy: 1))
+        if Int(bombPhase) != bombHops {                                       // avuca her düşüşte irkilir
+            bombHops = Int(bombPhase)
+            sqV += 0.35; headV += 50
+            if Int.random(in: 0..<3) == 0 {
+                glyph(["Sıcak!", "Ay ay!", "Aaa!", "Uf!"].randomElement()!, at: world(455 - bombSide * 150, 170), color: 0xFF8A3D,
+                      size: 12, v: CGVector(dx: -bombSide * 20, dy: 40), life: 1)
+            }
+        }
+        let sec = Int(ceil(left))
+        if sec <= 3 && sec != bombCount {                                     // son üç saniye sayılır
+            bombCount = sec
+            glyph("\(sec)", at: world(455, 140), color: 0xFF3A1E, size: 20, v: CGVector(dx: 0, dy: 50), life: 0.9)
+        }
+        state.bomb = (lift: 4 * u * (1 - u) * (18 + 12 * hurry), fuse: CGFloat(left / kBombTime), side: bombSide)
+        if state.dragging { state.gesture = nil } else { state.gesture = .open; state.gestureSide = bombSide; state.gestureP = 0.16 }
+        gestureStart = nil
+        reactLook = CGPoint(x: bombSide * 0.7, y: -0.3 - 1.2 * u * (1 - u))      // gözü bombada
+        reactMouth = 1.25 + 0.08 * CGFloat(sin(now * 18))
+        reactUntil = now + 0.2
+        actSweat(now)
+    }
+
+    /// Süre doldu: büyük patlama, yüz is olur, başı döner
+    func explodeBomb(_ now: CFTimeInterval) {
+        let c = world(455 + bombSide * 230, 300), k = max(0.6, gSize)
+        bombUntil = nil
+        state.bomb = nil
+        endGesture()
+        addFx(ScreenFx(kind: .boom, p: c, life: 1.4, size: 120 * k, color: 0))
+        burst(.spark, at: c, count: 46, speed: 160...560, life: 0.5...1.2, size: 3...7,
+              colors: [0xFFE36B, 0xFF8A3D, 0xFF4A2A, 0xFFFFFF], gravity: 380, wide: true)
+        wideGlyph("KABUM!", at: pt(c.x, c.y + 40 * k), color: 0xFF5A3C, size: 30 * k, v: CGVector(dx: 0, dy: 80), life: 1.4)
+        state.markKind = .soot; state.mark = 1
+        state.tintColor = 0x4A4652; state.tint = 0.8
+        state.pie = 0
+        dizzyUntil = now + 2.5
+        hostHop(800)
+        flash = ("KABUUUM! 💥 Yüzüm is oldu 😵", 0xFF8A3D, now + 3)
     }
 
     /// Dürt: misafir yaklaşır, işaret parmağıyla yanağını üç kez dürter; ev sahibi kıkırdar, üçüncüde sinirlenir
@@ -13363,6 +13576,7 @@ final class PetController: NSObject {
         case .hug: guestHug(gu, at: at, dt: dt, now: now); return
         case .boo: guestBoo(gu, at: at, dt: dt, now: now); return
         case .pie: guestPie(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
+        case .bomb: guestBomb(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
         case .poke: guestPoke(gu, at: at, dt: dt, now: now); return
         case .slap: guestSlap(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
         case .bite: guestBite(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
@@ -13791,7 +14005,7 @@ final class PetController: NSObject {
             // boşta, meşgul değilken ara ara bir tuhaflık
             let free = moodOn && !sleeping && !state.dragging && !state.airborne && !menuIsOpen && !settingsIsOpen && !clipIsOpen
                 && !dropIsOpen && !chatIsOpen && activeReminder == nil && claudeWaiting.isEmpty && dropModel.busy == nil
-                && !chatModel.busy && state.yawn < 0.01 && !state.dropHover && anger < 0.25 && rageStart == nil && outgoing == nil && guest == nil
+                && !chatModel.busy && state.yawn < 0.01 && !state.dropHover && anger < 0.25 && rageStart == nil && outgoing == nil && guest == nil && bombUntil == nil
             if !free { nextAct = max(nextAct, now + 12) }
             if free && now > nextAct {
                 nextAct = now + .random(in: 50...110)
@@ -14105,7 +14319,7 @@ final class PetController: NSObject {
             return
         case "debug":                                            // tanı: DockPet --mood debug → Console'a durum yazar
             let wide = state.particles.filter(\.wide)
-            let line = "katman=\(fxShown) fx=\(state.fx.count) genis=\(state.particles.filter(\.wide).count) patlama=\(rageStart != nil) öfke=\(anger) idle=\(fxIdleSince.map { now - $0 } ?? -1) giden=\(outgoing.map { "\($0.phase)" } ?? "-") misafir=\(guest.map { "\($0.act.rawValue)@\(Int($0.x))" } ?? "-") panel=\(Int(petFrame.minX)) görünür=\(panel.isVisible) eşler=\(visitModel.peers.map(\.name)) durum=\(visitModel.status?.text ?? "-")\n"
+            let line = "katman=\(fxShown) fx=\(state.fx.count) genis=\(state.particles.filter(\.wide).count) patlama=\(rageStart != nil) öfke=\(anger) idle=\(fxIdleSince.map { now - $0 } ?? -1) giden=\(outgoing.map { "\($0.phase)" } ?? "-") misafir=\(guest.map { "\($0.act.rawValue)@\(Int($0.x))" } ?? "-") bomba=\(bombUntil.map { String(format: "%.1f", $0 - now) } ?? "-") is=\(state.markKind == .soot ? String(format: "%.2f", state.mark) : "-") panel=\(Int(petFrame.minX)) görünür=\(panel.isVisible) eşler=\(visitModel.peers.map(\.name)) durum=\(visitModel.status?.text ?? "-")\n"
             if let h = FileHandle(forWritingAtPath: NSTemporaryDirectory() + "dockpet-debug.txt") { h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); h.closeFile() }
             else { try? line.write(toFile: NSTemporaryDirectory() + "dockpet-debug.txt", atomically: true, encoding: .utf8) }
             NSLog("DockPet debug: katman=\(fxShown) fx=\(state.fx.map { "\($0.kind)/\(Int($0.age * 10))/\(Int($0.life * 10))" }) genis=\(wide.count) \(Set(wide.map { "\($0.kind)" })) patlama=\(rageStart != nil) öfke=\(anger) idle=\(fxIdleSince.map { now - $0 } ?? -1)")
@@ -14236,7 +14450,7 @@ func punchReach(_ k: CharKind) -> CGFloat {
 
 enum VisitAction: String, CaseIterable {
     // her karakterde ortak; panelde bu sırayla, gruplara bölünerek
-    case wave, heart, dance, highFive, hug, gift, boo, pie, poke, fist, slap, nah, finger
+    case wave, heart, dance, highFive, hug, gift, boo, pie, poke, bomb, fist, slap, nah, finger
     // karaktere özel (panelde yalnız o karakter seçiliyken)
     case bite, flies, jelly, foam, sprinkle, pinkify, ticket, freeze, yarnRoll, rub, snowDive, tailTickle, lasso, tantrum, bearHug, hornBump, eggToss, peck, eggBarrage, flyKick, giantHeart, bakaBaka
     /// Özel hareketin sahibi; ortak hareketlerde nil
@@ -14263,7 +14477,7 @@ enum VisitAction: String, CaseIterable {
         if owner != nil { return "Özel" }
         switch self {
         case .wave, .heart, .dance, .highFive, .hug, .gift: return "Sevimli"
-        case .boo, .pie, .poke: return "Şaka"
+        case .boo, .pie, .poke, .bomb: return "Şaka"
         default: return "Kavga"
         }
     }
@@ -14275,6 +14489,7 @@ enum VisitAction: String, CaseIterable {
         case .highFive, .pinkify: return .wave
         case .giantHeart, .bearHug, .gift, .hug, .flies, .jelly, .sprinkle, .yarnRoll, .rub: return .heart
         case .boo, .poke, .foam, .ticket, .freeze, .snowDive, .tailTickle, .lasso, .tantrum, .peck: return .dance
+        case .bomb: return .pie
         case .bakaBaka, .hornBump, .pie, .slap, .bite, .eggToss, .eggBarrage, .flyKick: return .fist
         default: return self
         }
@@ -14292,6 +14507,7 @@ enum VisitAction: String, CaseIterable {
         case .boo: return "Böö!"
         case .pie: return "Pasta at"
         case .poke: return "Dürt"
+        case .bomb: return "Bomba Oyunu"
         case .fist: return "Yumruk"
         case .slap: return "Tokat"
         case .nah: return "Nah"
@@ -14331,6 +14547,7 @@ enum VisitAction: String, CaseIterable {
         case .boo: return "theatermasks.fill"
         case .pie: return "birthday.cake.fill"
         case .poke: return "hand.point.right.fill"
+        case .bomb: return "flame.fill"
         case .slap: return "hand.raised.fingers.spread.fill"
         case .bite: return "mouth.fill"
         case .flies: return "ant.fill"
@@ -14373,6 +14590,7 @@ enum VisitAction: String, CaseIterable {
         case .nah, .finger: return 2.3
         case .bite, .tailTickle, .peck: return 2.8
         case .eggToss: return 3.0
+        case .bomb: return 2.6
         case .eggBarrage: return 3.4
         case .flyKick: return 2.6
         case .flies, .ticket, .yarnRoll, .rub, .lasso: return 3.2
