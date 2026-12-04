@@ -1928,7 +1928,8 @@ func drawChibi(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         hand.rotate(by: .degrees(tapping != nil ? 80 * side : (active ? (wave ? sin(t * 9) * 14 : 0) : 175 * side)))
         let scale: CGFloat = active ? (hg > 0.3 ? 0.70 : 0.84) : 0.38
         hand.scaleBy(x: side * scale, y: scale)
-        hands.append((hand, kind))
+        // Asılıyken kol kafanın arkasına girer; el de orada kalsın, yüzün üstünde yüzmesin.
+        if panic && s.grab != nil { drawHand(hand, kind: kind, pal: .chibi) } else { hands.append((hand, kind)) }
     }
 
     paint(head, ChibiShapes.face, ChibiInk.cream, ChibiInk.peach, edge: 0xCD9C91)
