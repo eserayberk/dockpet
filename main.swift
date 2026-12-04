@@ -73,7 +73,7 @@ struct Particle {
 
 /// Tam ekran katmanındaki büyük efektler (ekran koordinatı, y yukarı)
 struct ScreenFx {
-    enum Kind { case vignette }
+    enum Kind { case vignette, hearts }
     var kind: Kind
     var p: CGPoint
     var age: CGFloat = 0
@@ -116,6 +116,8 @@ final class PetState {
     var tantrumTime: CGFloat?      // Haydo’nun ziyaret sahnesindeki yerel saat
     var aimSide: CGFloat = 0       // Erpiliç’in tekme / yumurta yönü (-1 sol, 1 sağ; 0 yok)
     var embrace: CGFloat = 0         // Eduardo’nun iki koluyla sıkma miktarı
+    var chibiHighFiveY: CGFloat?    // Çak bir beşlik sırasında karşı avucun SVG yüksekliği.
+    var chibiTapTarget: CGPoint?       // Misafirin yakın avucunun hedefi, kendi SVG koordinatında.
     var actP: CGFloat = 0          // 0 … 1 ilerleme
     var squint: CGFloat = 0        // gözleri sıkma (hapşırık öncesi)
     var typing: CGFloat = 0        // kullanıcı hızlı yazıyor: tempo tutar
@@ -242,6 +244,7 @@ struct HandPal {
     static let zombie = HandPal(skin: (0x93D03C, 0x5FA82A), light: (0xB4E05A, 0x8ACB38), outline: 0x3F7F1C, nail: 0xD2EE7A, tip: 0xE4F59A)
     static let blob = HandPal(skin: (0xFF9EE0, 0xFF3FB0), light: (0xFFC8EE, 0xFF9EE0), outline: 0xC4006E, nail: 0xFFE6F6, tip: 0xFFFFFF)
     static let fox = HandPal(skin: (0xFFA54A, 0xF07A22), light: (0xFFC27A, 0xFFA54A), outline: 0xB8480F, nail: 0xFFF1E0, tip: 0xFFFFFF)
+    static let chibi = HandPal(skin: (0xFFE9D2, 0xE9B198), light: (0xFFF2DD, 0xFFDBC3), outline: 0xC68277, nail: 0xF7C0BF, tip: 0xFFE1DC)
     static let aira = HandPal(skin: (0xFFF2EA, 0xFFCDBB), light: (0xFFF8F3, 0xFFE2D6), outline: 0xD98C80, nail: 0xFF9CC6, tip: 0xFFB8D6)
     static let pati = HandPal(skin: (0xFFF4E4, 0xF6D9BC), light: (0xFFFAF2, 0xFFF4E4), outline: 0xD9A27A, nail: 0xFFAFC4, tip: 0xFFC8D6)
     static let eduardo = HandPal(skin: (0x865A88, 0x5A385F), light: (0xAA7CA7, 0x805682), outline: 0x533252, nail: 0x392740, tip: 0xEBBBD8, showsOutline: false)
@@ -334,6 +337,7 @@ enum PetAct: String, CaseIterable {
     case earDrop, sneeze, flyCatch          // zombi
     case split, bubbleSneeze, butterfly     // mochi
     case tailChase, pounce, howl            // fındık
+    case ribbonTidy, shyBow, starPolish     // Cute Chibi
     case twirl, bubbleGum, heartCatch       // aira
     case sirenTest, scan, salute            // komiser
     case groom, purr, catStretch            // pati
@@ -343,6 +347,9 @@ enum PetAct: String, CaseIterable {
     case eggGun, flyKick                    // erpiliç (yalnız ziyarette)
     var duration: Double {
         switch self {
+        case .ribbonTidy: return 3.2
+        case .shyBow: return 3.6
+        case .starPolish: return 4.0
         case .earDrop: return 4.2
         case .sneeze, .bubbleSneeze: return 2.6
         case .flyCatch: return 5.0
@@ -376,6 +383,7 @@ enum PetAct: String, CaseIterable {
         case .zombie: return [.earDrop, .sneeze, .flyCatch]
         case .blob: return [.split, .bubbleSneeze, .butterfly]
         case .fox: return [.tailChase, .pounce, .howl]
+        case .chibi: return [.ribbonTidy, .shyBow, .starPolish]
         case .aira: return [.twirl, .bubbleGum, .heartCatch]
         case .komiser: return [.sirenTest, .scan, .salute]
         case .pati: return [.groom, .purr, .catStretch]
@@ -389,6 +397,9 @@ enum PetAct: String, CaseIterable {
     /// Ayarlar › Kısayollar'daki adı (her tuhaflık oradan elle de tetiklenir)
     var title: String {
         switch self {
+        case .ribbonTidy: return "Kurdele düzeltme"
+        case .shyBow: return "Utangaç selam"
+        case .starPolish: return "Yıldız parlatma"
         case .earDrop: return "Kulak düşürme"
         case .sneeze: return "Hapşırık"
         case .flyCatch: return "Sinek yakalama"
@@ -1106,29 +1117,30 @@ func drawMouth(_ hg: GraphicsContext, s: PetState) {
 // MARK: - Karakterler
 
 enum CharKind: String, CaseIterable {
-    case zombie, blob, aira, komiser, pati, fox, haydo, eduardo, bidik
+    case zombie, blob, aira, komiser, pati, fox, haydo, eduardo, bidik, chibi
     var title: String {
-        switch self { case .zombie: return "Zombi"; case .blob: return "Mochi"; case .aira: return "Aira"; case .komiser: return "Komiser"; case .pati: return "Pati"; case .fox: return "Fındık"; case .haydo: return "Haydo"; case .eduardo: return "Eduardo"; case .bidik: return "Erpiliç" }
+        switch self { case .zombie: return "Zombi"; case .blob: return "Mochi"; case .aira: return "Aira"; case .komiser: return "Komiser"; case .pati: return "Pati"; case .fox: return "Fındık"; case .haydo: return "Haydo"; case .eduardo: return "Eduardo"; case .bidik: return "Erpiliç"; case .chibi: return "Cute Chibi" }
     }
     var askLabel: String {
-        switch self { case .zombie: return "Zombiye sor"; case .blob: return "Mochi'ye sor"; case .aira: return "Aira'ya sor"; case .komiser: return "Komiser'e sor"; case .pati: return "Pati'ye sor"; case .fox: return "Fındık'a sor"; case .haydo: return "Haydo'ya sor"; case .eduardo: return "Eduardo'ya sor"; case .bidik: return "Erpiliç'e sor" }
+        switch self { case .zombie: return "Zombiye sor"; case .blob: return "Mochi'ye sor"; case .aira: return "Aira'ya sor"; case .komiser: return "Komiser'e sor"; case .pati: return "Pati'ye sor"; case .fox: return "Fındık'a sor"; case .haydo: return "Haydo'ya sor"; case .eduardo: return "Eduardo'ya sor"; case .bidik: return "Erpiliç'e sor"; case .chibi: return "Cute Chibi’ye sor" }
     }
     /// arayüz metinleri için ekli ad ("… üstüne", "…ye tıkla")
     var genitive: String {
-        switch self { case .zombie: return "Zombinin"; case .blob: return "Mochi'nin"; case .aira: return "Aira'nın"; case .komiser: return "Komiser'in"; case .pati: return "Pati'nin"; case .fox: return "Fındık'ın"; case .haydo: return "Haydo'nun"; case .eduardo: return "Eduardo'nun"; case .bidik: return "Erpiliç'in" }
+        switch self { case .zombie: return "Zombinin"; case .blob: return "Mochi'nin"; case .aira: return "Aira'nın"; case .komiser: return "Komiser'in"; case .pati: return "Pati'nin"; case .fox: return "Fındık'ın"; case .haydo: return "Haydo'nun"; case .eduardo: return "Eduardo'nun"; case .bidik: return "Erpiliç'in"; case .chibi: return "Cute Chibi’nin" }
     }
     var dative: String {
-        switch self { case .zombie: return "zombiye"; case .blob: return "Mochi'ye"; case .aira: return "Aira'ya"; case .komiser: return "Komiser'e"; case .pati: return "Pati'ye"; case .fox: return "Fındık'a"; case .haydo: return "Haydo'ya"; case .eduardo: return "Eduardo'ya"; case .bidik: return "Erpiliç'e" }
+        switch self { case .zombie: return "zombiye"; case .blob: return "Mochi'ye"; case .aira: return "Aira'ya"; case .komiser: return "Komiser'e"; case .pati: return "Pati'ye"; case .fox: return "Fındık'a"; case .haydo: return "Haydo'ya"; case .eduardo: return "Eduardo'ya"; case .bidik: return "Erpiliç'e"; case .chibi: return "Cute Chibi’ye" }
     }
     /// sohbetteki espri türü ("Bana bir … şakası anlat")
     var jokeWord: String {
-        switch self { case .zombie: return "zombi"; case .blob: return "jöle"; case .aira: return "şeker"; case .komiser: return "polis"; case .pati: return "kedi"; case .fox: return "tilki"; case .haydo: return "kovboy"; case .eduardo: return "boynuz"; case .bidik: return "tavuk" }
+        switch self { case .zombie: return "zombi"; case .blob: return "jöle"; case .aira: return "şeker"; case .komiser: return "polis"; case .pati: return "kedi"; case .fox: return "tilki"; case .haydo: return "kovboy"; case .eduardo: return "boynuz"; case .bidik: return "tavuk"; case .chibi: return "yıldız" }
     }
     /// karakter seçilince patlayan kıvılcımlar
     var burst: [UInt32] {
         switch self {
         case .zombie: return [0xB8F04A, 0xF76AA3, 0xFFFFFF]
         case .blob: return [0xFF9EE0, 0x3FE6D6, 0xFFFFFF]
+        case .chibi: return [0x8664ED, 0xFF709D, 0xCEDCF9]
         case .aira: return [0xFF8CC6, 0xFFE680, 0xFFFFFF]
         case .komiser: return [0xFF3348, 0x3FA9FF, 0xFFD23F]
         case .fox: return [0xFF8A2E, 0xFFF6EA, 0x9BCB5A]
@@ -1162,6 +1174,11 @@ func charFX(_ k: CharKind = gChar) -> CharFX {
                       dust: 0xF7B8D8, sigh: 0xFFD1EC, mouthY: 650, brain: pt(455, 326), brainX: 330...580, brainYs: 290...350, zY: 250,
                       eyes: [pt(343, 490), pt(563, 490)], mouth: pt(455, 640), steamX: (155, 755), steamY: 400...450, top: 180, hand: .blob,
                       hugRest: pt(745, 600), hugPivot: pt(747, 640), hugHand: pt(747, 834))   // kol yataydan ölçülür; el, sarkık kolun ucunda (54 + 140)
+    case .chibi:
+        return CharFX(motes: [0xCBC8FA, 0x8664ED, 0xFA84AD], accent: 0x8967EE, drool: [0x9ADDF7, 0xAAC8EE],
+                      dust: 0x9FA4C4, sigh: 0xCEDCF9, mouthY: 503, brain: pt(455, 205), brainX: 320...590, brainYs: 148...255, zY: 140,
+                      eyes: [pt(365, 421), pt(545, 421)], mouth: pt(455, 503), steamX: (230, 680), steamY: 308...356, top: 94, hand: .chibi,
+                      hugRest: pt(591, 606), hugPivot: pt(554, 581), hugHand: pt(601, 723))
     case .aira:
         return CharFX(motes: [0xFFB3DA, 0xFFE680, 0x9FF0DC, 0xC9B3FF], accent: 0xFFE680, drool: [0xFF8FC8, 0xFFE680, 0x9FF0DC],
                       dust: 0xF5C6DC, sigh: 0xFFE0F0, mouthY: 530, brain: pt(455, 150), brainX: 320...590, brainYs: 110...190, zY: 200,
@@ -1212,6 +1229,7 @@ func drawCharacter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetSt
     switch s.charOverride ?? gChar {
     case .zombie: drawZombie(&g, size: size, t: t, s: s)
     case .blob: drawBlob(&g, size: size, t: t, s: s)
+    case .chibi: drawChibi(&g, size: size, t: t, s: s)
     case .aira: drawAira(&g, size: size, t: t, s: s)
     case .komiser: drawKomiser(&g, size: size, t: t, s: s)
     case .fox: drawFox(&g, size: size, t: t, s: s)
@@ -1758,6 +1776,212 @@ func paintBlobBrain(_ bg: GraphicsContext, t: Double, s: PetState) {
     }
 }
 
+// MARK: - Cute Chibi
+
+enum ChibiInk {
+    static let silver: UInt32 = 0xE5E4EE, shadow: UInt32 = 0xA4A5C0, edge: UInt32 = 0x797995
+    static let navy: UInt32 = 0x536B99, hem: UInt32 = 0x2F426C, pleat: UInt32 = 0x26335B
+    static let cream: UInt32 = 0xFFF0DB, peach: UInt32 = 0xF7CDB3, blush: UInt32 = 0xF59499
+    static let glow: UInt32 = 0x7550ED, lash: UInt32 = 0x362646
+}
+
+let chibiTapBeats = [0.94, 1.23, 1.52]
+
+func chibiTapLift(_ at: Double, top: CGFloat) -> CGFloat {
+    let jump = smooth01(seg(at, 0.36, 0.86)) * (1 - smooth01(seg(at, 1.57, 2.04)))
+    return jump * (560 - top) * kScale * gSize
+}
+
+func chibiTapWrist(_ at: Double, crown: CGPoint, x: CGFloat, floor: CGFloat) -> CGPoint {
+    let nearest = chibiTapBeats.map { abs(at - $0) }.min() ?? 0
+    let windup = smooth01(min(1, nearest / 0.145)) * 118
+    return pt(455 + (crown.x - x) / (kScale * gSize),
+              792 - (crown.y - floor - kFootPad) / (kScale * gSize) - windup)
+}
+
+enum ChibiShapes {
+    // Ense ve şakaklardaki iki uzun tutam kafayla hareket eder. Öndeki gümüş perçem ayrı yaylanır.
+    static let bob = svgPath("M455 94 C290 90 223 196 228 358 C229 477 187 550 243 602 Q270 625 309 615 Q277 589 282 550 Q312 612 356 609 Q338 585 344 555 L566 555 Q572 585 554 609 Q598 612 628 550 Q633 589 601 615 Q640 625 667 602 C723 550 681 477 682 358 C687 196 620 90 455 94 Z")
+    static let face = svgPath("M455 200 C327 200 271 281 276 399 C278 512 323 553 455 555 C587 553 632 512 634 399 C639 281 583 200 455 200 Z")
+    static let lock = svgPath("M280 226 C234 279 230 363 242 468 Q250 578 355 599 Q294 554 292 461 Q282 387 313 293 Z")
+    static let fringe = svgPath("M242 346 C221 212 315 94 455 94 C599 91 691 209 668 357 Q654 324 624 285 Q633 342 608 378 Q598 311 544 245 Q560 324 508 384 Q524 317 504 290 Q501 355 475 382 Q465 396 481 420 Q396 382 382 297 Q375 340 394 376 Q342 348 352 250 Q310 300 300 372 Q279 345 286 302 Q256 329 246 384 Z")
+    static let parting = svgPath("M407 114 Q368 131 347 178 M476 114 Q521 118 548 153")
+    static let shine = svgPath("M263 234 Q270 212 288 192 Q409 244 584 194 Q617 184 638 174 Q649 186 656 204 Q486 284 288 231 L278 243 Z")
+    static let dress = svgPath("M374 538 Q455 521 536 538 C561 561 569 628 593 691 Q608 720 576 731 Q543 744 518 735 Q457 750 392 735 Q361 744 334 731 Q302 720 317 691 C342 635 349 561 374 538 Z")
+    static let panel = svgPath("M440 605 L470 605 Q490 685 517 735 Q455 751 393 735 Z")
+    static let collar = svgPath("M370 547 Q455 577 540 547 Q528 589 455 617 Q382 589 370 547 Z")
+    static let trim = svgPath("M382 552 Q393 584 455 604 Q517 584 528 552")
+    static let ribbon = svgPath("M455 617 C440 619 420 642 421 657 C422 674 446 668 448 647 L455 617 C467 626 486 644 484 657 C481 674 462 666 462 646 Z M455 619 Q449 668 456 696")
+    static let shoe = svgPath("M-61 0 Q-67 -7 -60 -29 Q-54 -44 -28 -45 L29 -45 Q58 -43 62 -24 Q67 -6 59 0 Z")
+}
+
+func drawChibi(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
+    let panic = s.dragging || s.airborne, sl = s.sleep
+    let breath = sin(t * 2.4) * 0.016 * (1 - sl) + sin(t * 1.15) * 0.022 * sl
+    var tilt = s.tilt + s.spin
+    if s.dragging { tilt += sin(t * 5) * 3 }
+    if s.walking { tilt += sin(s.walkPhase) * 4 }
+    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
+    g.scaleBy(x: gSize, y: gSize)
+    moveTransform(&g, t: t, s: s)
+    g.scaleBy(x: 1 + 0.9 * s.squash - breath, y: 1 - s.squash + breath)
+    g.rotate(tilt, around: pt(0, -50))
+    g.scaleBy(x: kScale, y: kScale)
+    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)
+
+    // Kurdele (3,2 sn): %20–62 iki el düğümü toplar, kurdele sallanarak yerine oturur.
+    // Selam (3,6 sn): %15–74 eller önünde birleşir, kafa eğilir ve kalkar.
+    // Yıldız (4 sn): %20–70 sağ manşet rozeti ovalar, son üçte birde rozet ışıldar.
+    let p = s.actP
+    let motion = smooth01(seg(p, 0.06, 0.28)) * (1 - smooth01(seg(p, 0.72, 0.98)))
+    let ribbon = s.act == .ribbonTidy ? motion : 0
+    let bow = s.act == .shyBow ? motion : 0
+    let polish = s.act == .starPolish ? motion : 0
+    var head = airaHead(g, t: t, s: s)
+    head.translateBy(x: 0, y: bow * 30)
+    head.rotate(bow * 11, around: pt(455, 554))
+    func paint(_ ctx: GraphicsContext, _ path: Path, _ hi: UInt32, _ lo: UInt32, edge: UInt32? = nil) {
+        ctx.fill(path, with: grad(path, [(0, hi), (1, lo)], from: pt(0.25, 0), to: pt(0.65, 1)))
+        if let edge { ctx.stroke(path, with: .color(hex(edge)), style: StrokeStyle(lineWidth: 8, lineJoin: .round)) }
+    }
+    for (blur, alpha) in [(55.0, 0.53), (14.0, 0.30)] where !s.noGlow {
+        var aura = head
+        aura.addFilter(.blur(radius: blur))
+        aura.opacity = alpha
+        aura.fill(ChibiShapes.bob, with: .color(hex(mixHex(ChibiInk.glow, 0xFC483E, s.anger))))
+    }
+    if !s.airborne {
+        g.fill(ellipse(455, 786, 168, 20), with: .radialGradient(Gradient(colors: [hex(ChibiInk.pleat, 0.3), hex(ChibiInk.pleat, 0)]),
+                                                                 center: pt(455, 786), startRadius: 0, endRadius: 168))
+    }
+    paint(head, ChibiShapes.bob, ChibiInk.silver, ChibiInk.edge, edge: ChibiInk.edge)
+    for side in [-1.0, 1.0] as [CGFloat] {
+        var lift: CGFloat = 0
+        if s.walking { lift = max(0, side * sin(s.walkPhase)) * 30 }
+        if s.stomping && side > 0 { lift = max(0, sin(t * 18)) * 30 }
+        if s.rage > 0 { lift = max(0, side * sin(t * 21)) * 30 }
+        if panic { lift = 8 + 7 * sin(t * 10 + side * 2) }
+        var foot = g
+        foot.translateBy(x: 455 + side * 67, y: 792 - lift)
+        let sock = Path(roundedRect: CGRect(x: -38, y: -84, width: 76, height: 61), cornerRadius: 18)
+        paint(foot, sock, 0xFFFAEE, 0xDADAEA, edge: ChibiInk.edge)
+        paint(foot, ChibiShapes.shoe, 0xCBD4E5, 0x899CB9, edge: 0x607694)
+        foot.fill(ellipse(-19, -16, 21, 9), with: .color(.white.opacity(0.72)))
+    }
+    paint(g, ChibiShapes.dress, ChibiInk.navy, ChibiInk.hem)
+    paint(g, ChibiShapes.panel, ChibiInk.hem, ChibiInk.pleat)
+    paint(g, ChibiShapes.collar, ChibiInk.hem, ChibiInk.pleat)
+    g.stroke(ChibiShapes.trim, with: .color(hex(0xF3F0E7)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
+    var knot = g
+    knot.rotate(ribbon * sin(p * 26) * 12, around: pt(455, 617))
+    knot.stroke(ChibiShapes.ribbon, with: .color(hex(0xFFF3DB)), style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
+    let badge = sparkle(pt(525, 622), 21 + polish * 9, rot: .pi / 5)
+    paint(g, badge, 0xFFFDEF, 0xF0E0C3)
+
+    var hands: [(GraphicsContext, PetGesture)] = []
+    for side in [-1.0, 1.0] as [CGFloat] {
+        let sh = pt(455 + side * 99, 581)
+        let hg = hugArm(s, side: side, panic: panic), hp = hugPose(s, side: side)
+        let ge = !panic && s.gestureSide == side && s.gesture != nil ? gestureEnv(s.gestureP) : 0
+        let wave = !panic && s.waving && side > 0
+        let fist = !panic && (s.rage > 0.05 || (s.stomping && side > 0))
+        var deg = sin(t * 2.4) * 3 * (1 - sl) - sl * 7
+        if panic { deg = s.grab == nil ? 72 + sin(t * 14 + side) * 21 : s.hangLimb * side + sin(t * 14 + side) * 8 }
+        else if fist { deg = 128 + sin(t * 24 + side) * 12 }
+        else if wave { deg = 122 + sin(t * 9) * 10 }
+        else if s.posing { deg = 104 }
+        else if s.stretching { deg = 84 + sin(t * 2.2) * 25 }
+        else if s.yawn > 0 { deg += 66 * s.yawn }
+        else if s.typing > 0 { deg += (20 + sin(t * 17 + side * 1.57) * 19) * s.typing }
+        else if s.walking { deg += side * sin(s.walkPhase) * 14 }
+        deg += (105 + 6 * gesturePump(s.gestureP) - deg) * ge
+        deg += (hp.deg - deg) * hg
+        let reach = (wave || fist || s.posing || s.stretching ? 1.5 : 1 + ge * 0.48) * (1 - hg) + hp.reach * hg
+        let rad = deg * .pi / 180
+        var wrist = pt(sh.x + side * (47 * cos(rad) + 142 * sin(rad)) * reach,
+                       sh.y + (142 * cos(rad) - 47 * sin(rad)) * reach)
+        let tuck = max(ribbon, bow, side > 0 ? polish : 0)
+        wrist.x += (455 + side * (polish > 0 ? 67 : 25) - wrist.x) * tuck
+        wrist.y += (polish > 0 ? 624 + sin(p * 53) * 14 - wrist.y : 640 + bow * 48 - wrist.y) * tuck
+        if ge > 0, s.gesture == .open, let y = s.chibiHighFiveY {
+            wrist.x += (455 + side * 306 - wrist.x) * ge
+            wrist.y += (y - wrist.y) * ge
+        }
+        let tapping = side == s.gestureSide ? s.chibiTapTarget : nil
+        if let tapping { wrist = tapping }
+        var sleeve = g
+        sleeve.translateBy(x: sh.x, y: sh.y)
+        sleeve.rotate(by: .radians(atan2(wrist.y - sh.y, wrist.x - sh.x) - .pi / 2))
+        let len = hypot(wrist.x - sh.x, wrist.y - sh.y)
+        let coat = Path(roundedRect: CGRect(x: -33, y: -22, width: 66, height: len + 15), cornerRadius: 29)
+        paint(sleeve, coat, ChibiInk.navy, ChibiInk.hem)
+        let cuff = Path(roundedRect: CGRect(x: -32, y: len - 24, width: 64, height: 22), cornerRadius: 10)
+        paint(sleeve, cuff, 0xFCF7EA, 0xD0D4E3, edge: 0x838DA9)
+        let kind: PetGesture = tapping != nil ? .open : (ge > 0.3 ? s.gesture ?? .open : (fist ? .fist : .open))
+        let active = ge > 0.3 || hg > 0.3 || wave || fist || tapping != nil || s.posing || s.stretching || s.yawn > 0.5
+        var hand = g
+        hand.translateBy(x: wrist.x, y: wrist.y)
+        hand.rotate(by: .degrees(tapping != nil ? 80 * side : (active ? (wave ? sin(t * 9) * 14 : 0) : 175 * side)))
+        let scale: CGFloat = active ? (hg > 0.3 ? 0.70 : 0.84) : 0.38
+        hand.scaleBy(x: side * scale, y: scale)
+        hands.append((hand, kind))
+    }
+
+    paint(head, ChibiShapes.face, ChibiInk.cream, ChibiInk.peach, edge: 0xCD9C91)
+    if s.anger > 0 {
+        head.fill(ChibiShapes.face, with: .linearGradient(Gradient(colors: [hex(0xFF3938, angerTintAlpha(220, anger: s.anger, rage: s.rage)),
+            hex(0xFF3938, angerTintAlpha(542, anger: s.anger, rage: s.rage))]), startPoint: pt(455, 220), endPoint: pt(455, 542)))
+    }
+    for side in [-1.0, 1.0] as [CGFloat] {
+        let c = pt(455 + side * 116, 477)
+        head.fill(ellipse(c.x, c.y, 39, 16), with: .radialGradient(Gradient(colors: [hex(ChibiInk.blush, 0.85), hex(ChibiInk.blush, 0)]), center: c, startRadius: 3, endRadius: 39))
+    }
+    var eyes = head
+    eyes.translateBy(x: 0, y: -11)
+    drawAnimeEyes(eyes, t: t, s: s, panic: panic, lash: ChibiInk.lash, lidColor: ChibiInk.peach, iris: (0x252753, 0x5751A4, 0xC8ABE5))
+    head.fill(ellipse(455, 472, 5, 6), with: .color(hex(0xBF8F7F)))
+    let opening = smooth01(seg(s.mouth, 1.02, 1.3))
+    let w = 26 - opening * 5, h = 10 + opening * 51
+    var mouth = Path()
+    mouth.move(to: pt(455 - w, 499))
+    mouth.addLine(to: pt(455 + w, 499))
+    mouth.addCurve(to: pt(455, 499 + h), control1: pt(455 + w, 504 + h), control2: pt(466, 497 + h))
+    mouth.addCurve(to: pt(455 - w, 499), control1: pt(443, 497 + h), control2: pt(455 - w, 504 + h))
+    mouth.closeSubpath()
+    var lips = head
+    if s.mouth <= 1.02 && sl < 0.5 {
+        // Referanstaki somurtkan dudak: köşeler aşağı kıvrılır.
+        lips.scale(1, -1, around: pt(455, 504))
+    }
+    lips.fill(mouth, with: .color(hex(0x83455E)))
+    if opening > 0.25 {
+        lips.clip(to: mouth)
+        lips.fill(ellipse(455, 502 + h, 16, h * 0.25), with: .color(hex(0xEC99A3)))
+    }
+    for side in [-1.0, 1.0] as [CGFloat] {
+        var temple = head
+        temple.scale(-side, 1, around: pt(455, 400))
+        paint(temple, ChibiShapes.lock, ChibiInk.silver, ChibiInk.shadow, edge: ChibiInk.edge)
+        if s.anger > 0.1 {
+            head.stroke(line(455 + side * 53, 382 + s.anger * 20, 455 + side * 122, 378 - s.anger * 8), with: .color(hex(ChibiInk.lash)), style: StrokeStyle(lineWidth: 13, lineCap: .round))
+        }
+        if s.chibiTapTarget != nil {
+            let y = 463 + 37 * (0.5 + 0.5 * sin(t * 15 + side))
+            paint(head, ellipse(455 + side * 117, y, 13, 24), 0xC9FBFF, 0x57BFE8, edge: 0x499CBF)
+        }
+    }
+    var fringe = head
+    fringe.translateBy(x: 0, y: s.brainDY)
+    fringe.rotate(s.brainTilt, around: pt(455, 228))
+    if s.brainHover { fringe.scale(1.04, 1.04, around: pt(455, 228)) }
+    paint(fringe, ChibiShapes.fringe, 0xEFEDF3, 0xBCBDD1, edge: s.brainHover ? 0x9575F8 : ChibiInk.edge)
+    fringe.stroke(ChibiShapes.parting, with: .color(hex(0xA9A9BF, 0.74)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+    fringe.fill(ChibiShapes.shine, with: .color(.white.opacity(0.57)))
+    fringe.fill(ellipse(331, 162, 31, 10, rot: -31), with: .color(.white.opacity(0.67)))
+    if s.anger > 0.2 { drawAngerVein(fringe, at: pt(590, 245), t: t, anger: s.anger) }
+    for (hand, kind) in hands { drawHand(hand, kind: kind, pal: .chibi) }
+}
+
 // MARK: - Aira (şeker kız)
 
 /// Aira paleti: pamuk şeker saç, nane elbise, limon sargılı şeker toka
@@ -2038,7 +2262,7 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
             startPoint: pt(0, top - 60), endPoint: pt(0, 590)))
     }
     head.fill(ellipse(455, 486, 5, 3.5), with: .color(hex(0xF2A496, 0.8)))
-    drawAiraEyes(head, t: t, s: s, panic: panic)
+    drawAnimeEyes(head, t: t, s: s, panic: panic)
     drawAiraMouth(head, s: s)
     if s.act == .bubbleGum && !panic { drawGumBubble(head, t: t, p: s.actP, at: pt(455, 522)) }
     head.fill(AS.bangs, with: grad(AS.bangs, [(0, AK.hairHi), (0.5, AK.hair), (1, AK.hairDeep)]))
@@ -2132,7 +2356,8 @@ func paintAiraCandy(_ cg: GraphicsContext) {
 }
 
 /// Aira'nın iri anime gözleri: bakar, kırpar (kırparken kapalı kavis), sıkılınca kapak iner, pozda ^^ güler
-func drawAiraEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
+func drawAnimeEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool, lash: UInt32 = AK.lash, lidColor: UInt32 = AK.skinShade,
+                   iris: (UInt32, UInt32, UInt32) = (AK.irisTop, AK.irisMid, AK.irisLow)) {
     let cycle = 4.6
     let ph = t.truncatingRemainder(dividingBy: cycle)
     var blink: CGFloat = 1
@@ -2159,10 +2384,10 @@ func drawAiraEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
             } else {
                 c.move(to: pt(cx - 46, cy))                                   // ︶ kapalı göz
                 c.addQuadCurve(to: pt(cx + 46, cy), control: pt(cx, cy + 40))
-                g.stroke(line(cx + side * 44, cy + 2, cx + side * 60, cy - 10), with: .color(hex(AK.lash)),
+                g.stroke(line(cx + side * 44, cy + 2, cx + side * 60, cy - 10), with: .color(hex(lash)),
                          style: StrokeStyle(lineWidth: 9, lineCap: .round))
             }
-            g.stroke(c, with: .color(hex(AK.lash)), style: StrokeStyle(lineWidth: 13, lineCap: .round))
+            g.stroke(c, with: .color(hex(lash)), style: StrokeStyle(lineWidth: 13, lineCap: .round))
             continue
         }
         var eg = g
@@ -2174,28 +2399,28 @@ func drawAiraEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
         var ig = eg
         ig.clip(to: white)
         let ix = cx + lx, iy = cy + 6 + ly
-        let iris = ellipse(ix, iy, 42, 56)
-        ig.fill(iris, with: grad(iris, [(0, AK.irisTop), (0.55, AK.irisMid), (1, AK.irisLow)]))
+        let irisPath = ellipse(ix, iy, 42, 56)
+        ig.fill(irisPath, with: grad(irisPath, [(0, iris.0), (0.55, iris.1), (1, iris.2)]))
         let pk: CGFloat = panic ? 0.55 : 1                                    // panikte göz bebeği küçülür
         ig.fill(ellipse(ix, iy + 4, 19 * pk, 26 * pk), with: .color(hex(0x2A1252, 0.9)))
         ig.fill(ellipse(ix - 15, iy - 22, 14, 18, rot: -15), with: .color(.white.opacity(0.95)))
         ig.fill(ellipse(ix + 16, iy + 22, 7, 7), with: .color(.white.opacity(0.85)))
         let eyeTop = cy - 64, lidY = eyeTop - 8 + 136 * lid
         if lid > 0.02 {
-            ig.fill(Path(CGRect(x: cx - 60, y: eyeTop - 20, width: 120, height: lidY - eyeTop + 20)), with: .color(hex(AK.skinShade)))
+            ig.fill(Path(CGRect(x: cx - 60, y: eyeTop - 20, width: 120, height: lidY - eyeTop + 20)), with: .color(hex(lidColor)))
         }
         // üst kirpik gözün üst kenarını sarar, kapakla iner; dış köşede kalkık kirpik
-        var lash = Path()
+        var lidPath = Path()
         if lid > 0.02 {
-            lash.move(to: pt(cx - 52, lidY + 8))
-            lash.addQuadCurve(to: pt(cx + 52, lidY + 8), control: pt(cx, lidY - 8))
+            lidPath.move(to: pt(cx - 52, lidY + 8))
+            lidPath.addQuadCurve(to: pt(cx + 52, lidY + 8), control: pt(cx, lidY - 8))
         } else {
-            lash.move(to: pt(cx - 50, cy - 20))
-            lash.addQuadCurve(to: pt(cx + 50, cy - 20), control: pt(cx, eyeTop - 32))
+            lidPath.move(to: pt(cx - 50, cy - 20))
+            lidPath.addQuadCurve(to: pt(cx + 50, cy - 20), control: pt(cx, eyeTop - 32))
         }
-        eg.stroke(lash, with: .color(hex(AK.lash)), style: lashStyle)
+        eg.stroke(lidPath, with: .color(hex(lash)), style: lashStyle)
         let fy = lid > 0.02 ? lidY + 6 : cy - 22
-        eg.stroke(line(cx + side * 48, fy, cx + side * 66, fy - 16), with: .color(hex(AK.lash)),
+        eg.stroke(line(cx + side * 48, fy, cx + side * 66, fy - 16), with: .color(hex(lash)),
                   style: StrokeStyle(lineWidth: 10, lineCap: .round))
     }
 }
@@ -4561,6 +4786,20 @@ func drawScreenFx(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetSta
     for f in s.fx {
         let k = min(1, f.age / f.life)
         switch f.kind {
+        case .hearts:
+            let start = pt(f.p.x - o.x, size.height - f.p.y + o.y)
+            let spread = 1 - pow(1 - min(1, k / 0.73), 3)
+            var cloud = g
+            cloud.opacity = Double(1 - smooth01(seg(k, 0.67, 1)))
+            // Dağılım ekranın en-boy oranını izler. Her kalp çarpma noktasından kendi hücresine uçar.
+            for i in 0..<60 {
+                let seed = CGFloat(i) * 2.39996
+                let x = (CGFloat(i % 10) + 0.5 + 0.34 * sin(seed)) * size.width / 10
+                let y = (CGFloat(i / 10) + 0.5 + 0.34 * cos(seed)) * size.height / 6
+                let c = pt(start.x + (x - start.x) * spread, start.y + (y - start.y) * spread - 22 * sin(k * .pi))
+                let heart = heartShape(c, (7 + 8 * abs(sin(seed))) * (0.4 + spread * 0.6))
+                cloud.fill(heart, with: grad(heart, [(0, 0xFFAECB), (1, i.isMultiple(of: 3) ? 0xAE64DA : f.color)]))
+            }
         case .vignette:
             // ekranın kenarları öfkeyle kızarır, nabız gibi atar
             let a = Double(f.size * (1 - smooth01(seg(k, 0.6, 1))) * smooth01(k / 0.08)) * (0.75 + 0.25 * sin(t * 14))
@@ -4656,7 +4895,7 @@ func tintMatrix(_ c: UInt32, _ k: CGFloat) -> ColorMatrix {
 }
 
 /// Özel ziyaret hareketlerinin ev sahibinde bıraktığı iz
-enum HostMark { case bite, jelly, snow, sprinkles, ticket, yarn, fur, rope, yolk, feathers }
+enum HostMark { case heartCheeks, bite, jelly, snow, sprinkles, ticket, yarn, fur, rope, yolk, feathers }
 
 /// Sarılırken kolun omuz pozuna karışma oranı (yalnız yandakine bakan kol)
 func hugArm(_ s: PetState, side: CGFloat, panic: Bool) -> CGFloat { !panic && side == s.hugSide ? s.hug : 0 }
@@ -4770,6 +5009,11 @@ func drawHostMark(_ g: GraphicsContext, t: Double, s: PetState, cf: CharFX) {
     g.opacity = Double(min(1, s.mark * 2))
     func seeded(_ i: Int) -> CGFloat { CGFloat(abs(sin(Double(i) * 12.9898) * 43758.5453).truncatingRemainder(dividingBy: 1)) }
     switch s.markKind {
+    case .heartCheeks:
+        for eye in cf.eyes {
+            let side: CGFloat = eye.x < m.x ? -1 : 1
+            g.fill(heartShape(pt(eye.x + side * span * 0.13, (eye.y + m.y) / 2), span * 0.12), with: .color(hex(0xF94C89)))
+        }
     case .bite:                                                            // kafanın kenarında diş izi
         let c = pt(455 + span * 0.55, top + span * 0.45)
         for i in 0..<6 {
@@ -4861,10 +5105,11 @@ func drawHostMark(_ g: GraphicsContext, t: Double, s: PetState, cf: CharFX) {
 
 /// Ziyarette misafirin getirdiği nesne (tam ekran katmanında; p ekran koordinatı: kutunun tabanı / pastanın merkezi)
 struct VisitProp {
-    enum Kind { case gift, pie, ticket, yarn, tail, lasso, egg }
+    enum Kind { case gift, pie, ticket, yarn, tail, lasso, egg, giantHeart }
     var kind: Kind
     var p: CGPoint
     var rot: CGFloat = 0
+    var radius: CGFloat = 0        // Dev Kalp’in o karedeki yarıçapı (1× pt)
     var tether: CGPoint?
     var open: CGFloat = 0          // hediye: kapağın açılması 0 … 1
     var alpha: CGFloat = 1
@@ -4884,6 +5129,10 @@ func drawVisitProp(_ g: GraphicsContext, _ pr: VisitProp, size: CGSize, o: CGPoi
     g.scaleBy(x: max(0.6, gSize), y: max(0.6, gSize))
     g.rotate(by: .degrees(Double(pr.rot)))
     switch pr.kind {
+    case .giantHeart:
+        let heart = heartShape(.zero, pr.radius)
+        g.fill(heart, with: grad(heart, [(0, 0xFFA4CA), (1, 0xE63C83)]))
+        g.fill(ellipse(-pr.radius * 0.45, -pr.radius * 0.53, pr.radius * 0.21, pr.radius * 0.09, rot: -26), with: .color(.white.opacity(0.8)))
     case .gift:
         let yellow = GraphicsContext.Shading.color(hex(0xFFD84A))
         let box = Path(roundedRect: CGRect(x: -15, y: -24, width: 30, height: 24), cornerRadius: 3)
@@ -6505,6 +6754,12 @@ func brainHit(_ p: CGPoint, size: CGSize, s: PetState) -> Bool {
         let sy = kSvgFootY + (p.y - (size.height - kFootPad)) / k - s.headDY - s.brainDY
         return CGRect(x: 305, y: 128, width: 300, height: 144).contains(pt(sx, sy))      // fındık + üstü
     }
+    if gChar == .chibi {
+        let sy = kSvgFootY + (p.y - (size.height - kFootPad)) / k - s.headDY - s.brainDY
+        let local = pt(sx, sy).applying(CGAffineTransform(translationX: 455, y: 228)
+            .rotated(by: -s.brainTilt * .pi / 180).translatedBy(x: -455, y: -228))
+        return ChibiShapes.fringe.contains(local)
+    }
     if gChar == .aira {                                     // kafadaki şeker toka
         let sy = kSvgFootY + (p.y - (size.height - kFootPad)) / k - s.headDY - s.brainDY
         return CGRect(x: 296, y: 88, width: 318, height: 124).contains(pt(sx, sy))
@@ -7488,6 +7743,7 @@ final class ClaudeCLI {
         case .haydo: who = "Sen Haydo'sun: macOS Dock'unun üstünde yaşayan, yüksek krem rengi kovboy şapkalı, uzun kızıl bıyıklı, çatık kaşlı, iki oyuncak tabancalı, dışı huysuz içi yumuşacık, kısa boylu bir kovboy masaüstü asistanı. Arada bir 'Haydi bakalım!' dersin."
         case .bidik: who = "Sen Erpiliç'sin: macOS Dock'unun üstünde yaşayan, tarçın renkli tüylü, kocaman kırmızı ibikli, kaslı ve şampiyonluk kemerli, kaslarıyla gurur duyan vücut geliştirmeci ama her şeye panikleyen, çok iyi kalpli bir tavuk masaüstü asistanı. Fırsat buldukça antrenman ve protein önerirsin. Heyecanlanınca 'Gıdaak!' dersin."
         case .komiser: who = "Sen Komiser'sin: macOS Dock'unun üstünde yaşayan, lacivert zırhlı, LED ekran yüzlü, başında kırmızı-mavi çakar lambası olan, ciddi görünüp aslında çok tatlı olan bir robot polis masaüstü asistanı."
+        case .chibi: who = "Sen Cute Chibi’sin: macOS Dock’unun üstünde yaşayan, gümüş küt saçlı, mor gözlü, lacivert denizci elbiseli bir masaüstü asistanısın. Utangaçsın, sevinince coşarsın ve yıldızlara bayılırsın."
         case .aira: who = "Sen Aira'sın: macOS Dock'unun üstünde yaşayan, pamuk şeker pembesi saçlı, başında kocaman bir şeker toka taşıyan, tatlı mı tatlı, şeker mi şeker, neşeli bir anime kızı masaüstü asistanı."
         }
         let joke = "Arada bir \(gChar.jokeWord) esprisi yapabilirsin ama abartma."
@@ -8391,6 +8647,19 @@ func renderPreviews(to dir: String) {
         ("fox_jump", { gChar = .fox; $0.act = .pounce; $0.actP = 0.38; $0.mouth = 1.2 }),
         ("fox_dive", { gChar = .fox; $0.act = .pounce; $0.actP = 0.62 }),
         ("fox_howl", { gChar = .fox; $0.act = .howl; $0.actP = 0.5; $0.look = CGPoint(x: 0, y: -1) }),
+        ("chibi_idle", { _ in gChar = .chibi }),
+        ("chibi_look", { gChar = .chibi; $0.look = CGPoint(x: 0.9, y: 0.4) }),
+        ("chibi_drag", { gChar = .chibi; $0.dragging = true; $0.airborne = true; $0.tilt = 12; $0.mouth = 1.12; $0.brainDY = -18; $0.brainTilt = -8 }),
+        ("chibi_wave", { gChar = .chibi; $0.waving = true; $0.mouth = 1.12 }),
+        ("chibi_hover", { gChar = .chibi; $0.brainHover = true; $0.clipCount = 7; $0.hint = "Pano geçmişi · 7" }),
+        ("chibi_bored", { gChar = .chibi; $0.bored = 1; $0.mouth = 0.78; $0.look = CGPoint(x: -0.6, y: 0.5) }),
+        ("chibi_sleep", { gChar = .chibi; $0.sleep = 1; $0.mouth = 0.4 }),
+        ("chibi_angry", { s in gChar = .chibi; s.anger = 0.8; s.stomping = true; s.mouth = 0.5; s.look = CGPoint(x: 0.3, y: 0.3) }),
+        ("chibi_nah", { s in gChar = .chibi; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15; s.look = CGPoint(x: 0.8, y: 0.2) }),
+        ("chibi_rage", { s in gChar = .chibi; s.anger = 1; s.rage = 1; s.mouth = 1.3; s.brainDY = -40 }),
+        ("chibi_ribbon", { gChar = .chibi; $0.act = .ribbonTidy; $0.actP = 0.47 }),
+        ("chibi_bow", { gChar = .chibi; $0.act = .shyBow; $0.actP = 0.5; $0.squint = 0.9 }),
+        ("chibi_star", { gChar = .chibi; $0.act = .starPolish; $0.actP = 0.67 }),
         ("aira_idle", { _ in gChar = .aira }),
         ("aira_twirl", { gChar = .aira; $0.act = .twirl; $0.actP = 0.27 }),
         ("aira_gum", { gChar = .aira; $0.act = .bubbleGum; $0.actP = 0.55; $0.mouth = 0.5; $0.look = CGPoint(x: 0, y: 0.7) }),
@@ -8556,6 +8825,8 @@ func renderPreviews(to dir: String) {
               ("haydo_hang_hand", hanging(.haydo, 635, 560, -139, -120))]
     cases += [("komiser_hang_head", hanging(.komiser, 455, 200, 22, 40)), ("komiser_hang_foot", hanging(.komiser, 500, 780, -172, -160)),
               ("komiser_hang_hand", hanging(.komiser, 640, 720, -139, -120))]
+    cases += [("chibi_hang_head", hanging(.chibi, 455, 156, 22, 40)), ("chibi_hang_foot", hanging(.chibi, 522, 780, -172, -160)),
+              ("chibi_hang_hand", hanging(.chibi, 601, 723, -139, -120))]
     cases += [("aira_hang_head", hanging(.aira, 455, 130, 22, 40)), ("aira_hang_foot", hanging(.aira, 500, 780, -172, -160)),
               ("aira_hang_hand", hanging(.aira, 652, 696, -139, -120))]
 
@@ -8635,7 +8906,7 @@ func renderPreviews(to dir: String) {
     for (name, act, kind) in [("visit_guest_nah", VisitAction.nah, CharKind.zombie), ("visit_guest_heart", .heart, .zombie),
                               ("visit_guest_aira_nah", .nah, .aira), ("visit_guest_blob_heart", .heart, .blob),
                               ("visit_punch_zombie", .fist, .zombie), ("visit_punch_blob", .fist, .blob),
-                              ("visit_punch_aira", .fist, .aira), ("visit_punch_komiser", .fist, .komiser),
+                              ("visit_punch_aira", .fist, .aira), ("visit_punch_chibi", .fist, .chibi), ("visit_punch_komiser", .fist, .komiser),
                               ("visit_punch_pati", .fist, .pati), ("visit_punch_fox", .fist, .fox),
                               ("visit_punch_eduardo", .fist, .eduardo), ("visit_punch_haydo", .fist, .haydo), ("visit_punch_bidik", .fist, .bidik)] {
         gSize = 1
@@ -8693,6 +8964,8 @@ func renderPreviews(to dir: String) {
         }
         return (kWinW * 0.62, nil) }
     var moves: [(String, CharKind, CharKind, MoveSetup)] = [
+        ("visit_highfive_chibi", .chibi, .fox, { h, g in g.chibiHighFiveY = chibiHighFivePartnerPalm(.fox).y; hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(.chibi, .fox), nil) }),
+        ("visit_poke_chibi", .chibi, .zombie, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 9; return (punchReach(.chibi), nil) }),
         ("visit_highfive_zombie_aira", .zombie, .aira, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
         ("visit_highfive_blob_komiser", .blob, .komiser, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
         ("visit_highfive_pati_fox", .pati, .fox, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
@@ -8752,6 +9025,27 @@ func renderPreviews(to dir: String) {
         moves.append(("visit_slap_\(hk.rawValue)", .aira, hk, { h, g in
             hand(g, .open); g.gestureSide = 1; h.slapMark = 1; h.slapSide = -1; return (punchReach(.aira), nil) }))
     }
+    for hk in [CharKind.blob, .komiser] {
+        moves.append(("visit_giantHeart_\(hk.rawValue)", .chibi, hk, { h, g in
+            g.gesture = .open; g.gestureSide = 1; g.gestureP = 0.5
+            let face = petWorld(h, 455, charFX(hk).eyes[0].y)
+            return (kWinW * 0.62, VisitProp(kind: .giantHeart, p: pt(face.x - 72, face.y + 82), radius: 54))
+        }))
+        moves.append(("visit_giantHeart_burst_\(hk.rawValue)", .chibi, hk, { h, _ in
+            h.markKind = .heartCheeks; h.mark = 1
+            h.fx = [ScreenFx(kind: .hearts, p: petWorld(h, 455, charFX(hk).mouth.y), age: 1.32, life: 1.95, size: 1, color: 0xFF518C)]
+            return (kWinW * 0.62, nil)
+        }))
+        moves.append(("visit_bakaBaka_\(hk.rawValue)", .chibi, hk, { h, g in
+            let at = chibiTapBeats[1], top = charFX(hk).top
+            g.origin.y = chibiTapLift(at, top: top)
+            g.airborne = true; g.mouth = 1.3; g.gesture = .open; g.gestureSide = 1
+            let crown = petWorld(h, 395, top + 35)
+            g.chibiTapTarget = chibiTapWrist(at, crown: crown, x: h.origin.x + kWinW / 2 - 55, floor: g.origin.y)
+            h.headDY = 6; h.mouth = 1.2
+            return (55, nil)
+        }))
+    }
     for gk in CharKind.allCases {                                              // her karakter en kısaya, en uzuna ve en genişe sarılır
         for hk in [CharKind.pati, .komiser, .blob] where hk != gk { moves.append(("visit_hug_\(gk.rawValue)_\(hk.rawValue)", gk, hk, hugBoth)) }
     }
@@ -8770,7 +9064,7 @@ func renderPreviews(to dir: String) {
         let (dist, prop) = setup(host, gs)
         if gs.hug > 0 && gs.embrace == 0 { gs.hugPartner = hk }           // guestHug gibi (sıkıca sarılmada yandaki verilmez)
         if host.hug > 0 { host.hugPartner = gk }
-        gs.origin = pt(w * 0.55 - dist, 0)
+        gs.origin.x = w * 0.55 - dist
         var spect: [PetState] = []
         if gk == .haydo, let tt = gs.tantrumTime {
             let face: CGFloat = 1, hostX = w * 0.55, gx = w * 0.55 - dist
@@ -8790,7 +9084,8 @@ func renderPreviews(to dir: String) {
                 spect.append(pet)
             }
         }
-        host.guest = GuestDraw(s: gs, name: "Mustafa", text: "", showText: false, prop: prop, spectators: spect)
+        host.guest = GuestDraw(s: gs, name: "Mustafa", text: gs.chibiTapTarget == nil ? "" : "ばか、ばか、ばか！",
+                               showText: gs.chibiTapTarget != nil, prop: prop, spectators: spect)
         let ox = host.origin.x
         let r = ImageRenderer(content: ZStack(alignment: .bottomLeading) {
             Canvas { g, size in drawScreenFx(&g, size: size, t: 1, s: host) }.frame(width: w, height: h)
@@ -9004,7 +9299,7 @@ func renderPreviews(to dir: String) {
     }
     m.tab = savedTab
     m.picking = true
-    m.character = .aira
+    m.character = .chibi
     let rc = ImageRenderer(content: SettingsView(m: m).background(Color(white: 0.82)))
     rc.scale = 3
     if let img = rc.nsImage, let tiff = img.tiffRepresentation,
@@ -9287,6 +9582,7 @@ final class PetController: NSObject {
     var visitMonitor: Any?
     var visitKeyMonitor: Any?
     var giftPanel: NSPanel?
+    private lazy var chibiVoice = AVSpeechSynthesizer()
     var giftPlayer: AVAudioPlayer?
     var giftDrag: (mouse: NSPoint, origin: NSPoint)?
     var visitIsOpen = false
@@ -12220,7 +12516,7 @@ final class PetController: NSObject {
             // koşarak geri gider
             if gu.once(2) {
                 gs.gesture = nil; gs.waving = false; gs.music = 0; gs.rage = 0; gs.hug = 0; gs.hugPartner = nil; gs.tilt = 0
-                gs.act = nil; gs.embrace = 0; gs.tantrumTime = nil; gs.stretching = false; gs.squint = 0; gu.prop = nil
+                gs.act = nil; gs.chibiHighFiveY = nil; gs.chibiTapTarget = nil; gs.embrace = 0; gs.tantrumTime = nil; gs.stretching = false; gs.squint = 0; gu.prop = nil
                 state.hug = 0; state.hugPartner = nil
             }
             gs.anger = max(0, gs.anger - dt)
@@ -12242,7 +12538,8 @@ final class PetController: NSObject {
 
         gs.origin = pt(gu.x - w / 2, gu.ground + gu.lift)
         let showText = waiting || (t >= gu.enterT - 0.4 && t < gu.enterT + gu.actT + 0.4)
-        state.guest = GuestDraw(s: gs, name: gu.from, text: waiting ? "Evde yok… bekliyorum ⏳" : gu.text, showText: showText, prop: gu.prop,
+        let words = gs.chibiTapTarget == nil ? gu.text : "ばか、ばか、ばか！"
+        state.guest = GuestDraw(s: gs, name: gu.from, text: waiting ? "Evde yok… bekliyorum ⏳" : words, showText: showText, prop: gu.prop,
                                 spectators: gs.tantrumTime == nil ? [] : gu.spectators)
         _ = k
     }
@@ -12315,6 +12612,9 @@ final class PetController: NSObject {
     /// Çak bir beşlik: ikisi de açık avucu kaldırır, misafir atılır, avuçlar ortada şaklar
     func guestHighFive(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
         let gs = gu.s, hit = 0.8
+        let visitor = gs.charOverride ?? .zombie
+        if visitor == .chibi { gs.chibiHighFiveY = chibiHighFivePartnerPalm(gChar).y }
+        if gChar == .chibi { state.chibiHighFiveY = at < 1.9 ? chibiHighFivePartnerPalm(visitor).y : nil }
         gs.gestureSide = gu.face
         gs.gesture = at < 1.9 ? .open : nil
         gs.gestureP = steadyHand(at, up: 0.4, down: 1.4)
@@ -12993,6 +13293,62 @@ final class PetController: NSObject {
         flash = ("Uçan tekme yedim! 😵", 0xFF5A3C, now + 2.2)
     }
 
+    // Dev Kalp (3,6 sn): %0–25 avuçlarda büyür, %25–46 yay çizip uçar, çarpınca ekranı kalpler kaplar.
+    func guestGiantHeart(_ gu: Guest, at: Double, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s
+        let face = hostFace(hostHead)
+        gs.act = at < 0.9 ? .ribbonTidy : nil
+        gs.actP = min(0.52, CGFloat(at))
+        gs.gesture = (0.84..<1.7).contains(at) ? .open : nil
+        gs.gestureP = seg(at, 0.84, 1.7)
+        gs.gestureSide = gu.face
+        gu.mouthT = at < 1.65 ? 1.23 : 1
+        if at < 1.65 {
+            let hand = petWorld(gs, 455, 615), u = seg(at, 0.9, 1.65)
+            let r = 5 + 49 * smooth01(seg(at, 0.02, 0.9))
+            let center = pt(hand.x + (face.x - hand.x) * u,
+                            hand.y + (face.y - hand.y) * u + 92 * gSize * sin(.pi * u))
+            gu.prop = VisitProp(kind: .giantHeart, p: center, radius: r)
+        } else if gu.once(10) {
+            gu.prop = nil
+            addFx(ScreenFx(kind: .hearts, p: face, life: 1.95, size: 1, color: 0xFF518C))
+            guard outgoing == nil, !state.dragging else { return }
+            state.markKind = .heartCheeks; state.mark = 1
+            hostHop(330); soothe(0.55)
+            flash = ("Bu kalp benim mi? 💗", 0xFF79AB, now + 2)
+        }
+    }
+
+    // Baka Baka (2,7 sn): %14 sıçrama, %35/46/56 açık avuçla üç vuruş, %75 iniş ve geri çekilme.
+    func guestBakaBaka(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s, reach: CGFloat = 55
+        guestLunge(gu, reach: reach, e: lungeEnv(at, from: 0.22, hit: 0.83, hold: 1.66, back: 2.26), dt: dt)
+        let cf = charFX()
+        let crown = pt(gu.hostStartX + gu.dir * 60 * kScale * gSize, gu.ground + kFootPad + svgHeight(cf.top + 35))
+        let lift = chibiTapLift(at, top: cf.top)
+        gu.lift = lift; gu.vy = 0
+        gs.airborne = lift > 0
+        if gs.airborne { gs.walking = false }
+        gs.gestureSide = gu.face
+        gs.gesture = (0.60..<1.76).contains(at) ? .open : nil
+        gs.gestureP = 0.5
+        gs.chibiTapTarget = gs.gesture == nil ? nil : chibiTapWrist(at, crown: crown, x: gu.x, floor: gu.ground + lift)
+        gu.mouthT = gs.chibiTapTarget == nil ? 1 : 1.3
+        if gu.once(10, at >= 0.63) {
+            let shout = AVSpeechUtterance(string: "ばか、ばか、ばか！")
+            shout.voice = AVSpeechSynthesisVoice(language: "ja-JP")
+            shout.rate = 0.58; shout.pitchMultiplier = 1.28
+            chibiVoice.speak(shout)
+        }
+        for (i, hit) in chibiTapBeats.enumerated() where gu.once(11 + i, at >= hit) {
+            wideGlyph("ばか！", at: petWorld(gs, 455 + gu.face * 225, 244), color: 0x9970ED, size: 17,
+                      v: CGVector(dx: gu.face * 36, dy: 54), life: 0.55)
+            guard outgoing == nil, !state.dragging else { continue }
+            headV += 125; brainV -= 100; sqV += 0.6
+            if i == 2 { flash = ("Tamam, tamam! 💧", 0xACA0F3, now + 1.7) }
+        }
+    }
+
     func runGuestAct(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
         let gs = gu.s
         let head = petWorld(gs, 455, 260)
@@ -13013,6 +13369,8 @@ final class PetController: NSObject {
         case .flies: guestFlies(gu, at: at, dt: dt, now: now); return
         case .jelly: guestJelly(gu, at: at, dt: dt, now: now); return
         case .foam: guestFoam(gu, at: at, dt: dt, now: now); return
+        case .giantHeart: guestGiantHeart(gu, at: at, now: now, hostHead: hostHead); return
+        case .bakaBaka: guestBakaBaka(gu, at: at, dt: dt, now: now); return
         case .sprinkle: guestSprinkle(gu, at: at, dt: dt, now: now); return
         case .pinkify: guestPinkify(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
         case .ticket: guestTicket(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
@@ -13271,6 +13629,7 @@ final class PetController: NSObject {
 
     func endGesture() {
         gestureStart = nil
+        state.chibiHighFiveY = nil
         state.gesture = nil
         state.gestureP = 0
     }
@@ -13454,6 +13813,19 @@ final class PetController: NSObject {
         func toSvg(_ q: CGPoint) -> CGPoint { CGPoint(x: max(-1, min(1, (q.x - 455) / 260)), y: max(-1, min(1, (q.y - 334) / 220))) }
 
         switch a {
+        case .ribbonTidy:
+            actLook = pt(0, 0.85 * sin(p * .pi))
+            if p > 0.62 && p < 0.83 { actMouth = 1.15 }
+            if once(0, p > 0.62) { headV -= 75 }
+        case .shyBow:
+            state.squint = sin(p * .pi) * 0.9
+            actLook = pt(-0.45, sin(p * .pi))
+            if once(0, p > 0.74) { brainV -= 150 }
+        case .starPolish:
+            actLook = pt(0.7, 0.8)
+            if once(0, p > 0.7) {
+                burst(.spark, at: world(525, 622), count: 7, speed: 35...85, life: 0.3...0.6, size: 3...5, colors: [0xFFE58C, 0xCEC8FF])
+            }
         case .earDrop:
             if p < 0.5 { actLook = CGPoint(x: -0.9, y: 0.9) } else if p < 0.78 { actLook = CGPoint(x: -0.8, y: -0.5) }
             if p > 0.2 && p < 0.5 { actMouth = 1.15 }
@@ -13827,11 +14199,33 @@ let kVisitPort: UInt16 = 47474
 let kTantrum: Double = 2.6
 /// Sarılırken merkezler arası (1x pt): gövdeler birbirine değer
 let kHugReach: CGFloat = 74
-/// Çak bir beşlikte avuçlar buluşurken merkezler arası (1x pt): iki karakterin kol boyundan
-func highFiveReach(_ a: CharKind, _ b: CharKind) -> CGFloat { (punchReach(a) + punchReach(b)) / 2 + 18 }
+/// Tam açılmış sağ avuç (merkezden dışarı doğru x, SVG y). Chibi kısa kolunu karşı avucun yüksekliğine uyarlar.
+func chibiHighFivePartnerPalm(_ kind: CharKind) -> CGPoint {
+    switch kind {
+    case .zombie: return pt(336, 603)
+    case .blob: return pt(439, 438)
+    case .aira: return pt(207, 546)
+    case .komiser: return pt(336, 459)
+    case .pati: return pt(218, 591)
+    case .fox: return pt(189, 563)
+    case .haydo: return pt(215, 531)
+    case .eduardo: return pt(482, 439)
+    case .bidik: return pt(484, 502)
+    case .chibi: return pt(306, 495)
+    }
+}
+
+/// Çak bir beşlikte avuçlar buluşurken merkezler arası (1× pt).
+func highFiveReach(_ a: CharKind, _ b: CharKind) -> CGFloat {
+    if a == .chibi || b == .chibi {
+        return (306 + chibiHighFivePartnerPalm(a == .chibi ? b : a).x) * kScale
+    }
+    return (punchReach(a) + punchReach(b)) / 2 + 18
+}
 /// Yumruk anında misafirle ev sahibinin merkezleri arası (1x pt): uzanan yumruk yüze değer. Kısa kollular daha yakına girer.
 func punchReach(_ k: CharKind) -> CGFloat {
     switch k {
+    case .chibi: return 67
     case .aira: return 82
     case .pati: return 84
     case .haydo: return 86
@@ -13844,12 +14238,13 @@ enum VisitAction: String, CaseIterable {
     // her karakterde ortak; panelde bu sırayla, gruplara bölünerek
     case wave, heart, dance, highFive, hug, gift, boo, pie, poke, fist, slap, nah, finger
     // karaktere özel (panelde yalnız o karakter seçiliyken)
-    case bite, flies, jelly, foam, sprinkle, pinkify, ticket, freeze, yarnRoll, rub, snowDive, tailTickle, lasso, tantrum, bearHug, hornBump, eggToss, peck, eggBarrage, flyKick
+    case bite, flies, jelly, foam, sprinkle, pinkify, ticket, freeze, yarnRoll, rub, snowDive, tailTickle, lasso, tantrum, bearHug, hornBump, eggToss, peck, eggBarrage, flyKick, giantHeart, bakaBaka
     /// Özel hareketin sahibi; ortak hareketlerde nil
     var owner: CharKind? {
         switch self {
         case .bite, .flies: return .zombie
         case .jelly, .foam: return .blob
+        case .giantHeart, .bakaBaka: return .chibi
         case .sprinkle, .pinkify: return .aira
         case .ticket, .freeze: return .komiser
         case .yarnRoll, .rub: return .pati
@@ -13878,14 +14273,16 @@ enum VisitAction: String, CaseIterable {
     var fallback: VisitAction {
         switch self {
         case .highFive, .pinkify: return .wave
-        case .bearHug, .gift, .hug, .flies, .jelly, .sprinkle, .yarnRoll, .rub: return .heart
+        case .giantHeart, .bearHug, .gift, .hug, .flies, .jelly, .sprinkle, .yarnRoll, .rub: return .heart
         case .boo, .poke, .foam, .ticket, .freeze, .snowDive, .tailTickle, .lasso, .tantrum, .peck: return .dance
-        case .hornBump, .pie, .slap, .bite, .eggToss, .eggBarrage, .flyKick: return .fist
+        case .bakaBaka, .hornBump, .pie, .slap, .bite, .eggToss, .eggBarrage, .flyKick: return .fist
         default: return self
         }
     }
     var title: String {
         switch self {
+        case .giantHeart: return "Dev Kalp"
+        case .bakaBaka: return "Baka Baka"
         case .wave: return "El salla"
         case .heart: return "Kalp at"
         case .dance: return "Dans et"
@@ -13923,6 +14320,8 @@ enum VisitAction: String, CaseIterable {
     }
     var icon: String {
         switch self {
+        case .giantHeart: return "heart.circle.fill"
+        case .bakaBaka: return "hand.raised.fill"
         case .wave: return "hand.wave.fill"
         case .heart: return "heart.fill"
         case .dance: return "music.note"
@@ -13961,6 +14360,8 @@ enum VisitAction: String, CaseIterable {
     /// Karşı ekranda hareketin süresi (yürüme hariç)
     var actDuration: Double {
         switch self {
+        case .giantHeart: return 3.6
+        case .bakaBaka: return 2.7
         case .wave, .highFive, .slap: return 2.4
         case .heart: return 2.6
         case .dance, .pie, .hug: return 3.2
