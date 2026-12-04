@@ -3775,11 +3775,16 @@ func drawFoster(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
     head.translateBy(x: 0, y: s.headDY + s.sleep * 17 + s.bored * 7)
     let lag = s.grab == nil ? 0 : max(-22, min(22, (s.hangLimb - s.hang) * 0.45))
     head.rotate(s.sleep * 7 + step * 2 + sin(ft * 8) * 6 * s.music + lag, around: pt(455, 567))
-    if !s.noGlow {
-        for (radius, opacity) in [(55.0, 0.52), (14.0, 0.30)] {
-            var glow = head
-            glow.addFilter(.blur(radius: radius))
-            glow.fill(F.face, with: .color(hex(F.aura, opacity)))
+    // Işıltı gövdeyi ve kafayı (topuz, kulaklar dahil) birlikte sarar.
+    for (blur, alpha, spread) in [(55.0, 0.4, 10.0), (14.0, 0.2, 4.0)] as [(CGFloat, Double, CGFloat)] where !s.noGlow {
+        let c = GraphicsContext.Shading.color(hex(F.aura)), st = StrokeStyle(lineWidth: spread, lineJoin: .round)
+        var body = g, top = head
+        body.addFilter(.blur(radius: blur)); body.opacity = alpha + 0.05 * sin(t * 2)
+        top.addFilter(.blur(radius: blur)); top.opacity = body.opacity
+        var jacket = body; jacket.scale(-1, 1, around: pt(455, 0))
+        for (ctx, p) in [(body, F.shirt), (body, F.skirt), (body, F.jacket), (jacket, F.jacket), (top, F.face), (top, F.bun),
+                         (top, ellipse(243, 454, 23, 21)), (top, ellipse(667, 454, 23, 21))] {
+            ctx.fill(p, with: c); ctx.stroke(p, with: c, style: st)
         }
     }
     if !s.airborne {
@@ -3879,11 +3884,12 @@ func drawFoster(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
     F.paint(bun, F.bun, F.silver, F.hairShade, edge: F.strand)
     F.stroke(bun, F.bunStrands, F.strand, 8)
     bun.fill(ellipse(372, 131, 23, 9, rot: -23), with: .color(.white.opacity(0.72)))
+    let heat = angerTintAlpha(474, anger: s.anger, rage: s.rage)
     for x in [243, 667] as [CGFloat] {
         F.paint(head, ellipse(x, 454, 23, 21), F.cream, F.rose, edge: F.crease)
+        head.fill(ellipse(x, 454, 23, 21), with: .color(hex(0xFA433D, Double(heat))))
     }
     F.paint(head, F.face, F.cream, F.rose, edge: F.crease)
-    let heat = angerTintAlpha(474, anger: s.anger, rage: s.rage)
     head.fill(F.face, with: .color(hex(0xFA433D, Double(heat))))
     F.stroke(head, F.wrinkles, F.crease, 8)
     let blink = min(1, abs(ft.truncatingRemainder(dividingBy: 4.2) - 0.13) / 0.11)
