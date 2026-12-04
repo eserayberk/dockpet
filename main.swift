@@ -121,6 +121,7 @@ final class PetState {
     var aimSide: CGFloat = 0       // Erpiliç’in tekme / yumurta yönü (-1 sol, 1 sağ; 0 yok)
     var embrace: CGFloat = 0         // Eduardo’nun iki koluyla sıkma miktarı
     var highFivePalmY: CGFloat?    // Çak bir beşlik sırasında karşı avucun SVG yüksekliği.
+    var pushing = false            // pencere itme oyunu: açık avuç pencere kenarına (el hareketi açısı yerine göğüs hizasında)
     var chibiTapTarget: CGPoint?       // Misafirin yakın avucunun hedefi, kendi SVG koordinatında.
     var actP: CGFloat = 0          // 0 … 1 ilerleme
     var squint: CGFloat = 0        // gözleri sıkma (hapşırık öncesi)
@@ -5374,10 +5375,11 @@ func drawCoco(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
 // MARK: - Panter
 
 // Panter: smug, dapper pink panther in a dark-rose top hat; long red tongue, ivory muzzle.
-// Quirks: panterTongueLick (3.5 s; 0–20 tongue out, 20–70 sweep outside the cheek up to the brim, 70–100 back and in;
-// with s.aimSide != 0 it stretches straight sideways for the visit lick),
-// panterHatPolish (5 s; 0–15 the hat comes down into both hands, 15–70 held in front of the belly and rocked ±18° twice, 70–100 back on the head),
-// panterSmugSwish (6 s; 0–12 head tips, 12–78 hips and tail sway to an invisible beat, 78–100 smug pose with hand on chest).
+// Quirks: panterTongueLick (3.5 s; 0–20 tongue out, 20–45 sweep outside the cheek up to the brim, 45–60 tip polishes the brim end with a sparkle,
+// 60–85 back the same way, 85–100 in; with s.aimSide != 0 it stretches straight sideways for the visit lick),
+// panterHatPolish (5 s; 0–10 hands rise, 2–14 the hat is tossed into them turning 180°, 18–68 polishing, 72–86 tossed back turning −180°,
+// 86–92 landing squash, hands at rest by 90),
+// panterSmugSwish (6 s; 0–10 head tips, 12–78 little dance on a 1 Hz beat, 78–100 smug pose: hand on chest, fist on hip).
 enum PanterArt {
     static let fur: UInt32 = 0xFF8FBE, furShade: UInt32 = 0xE0699C, deep: UInt32 = 0xB44A78
     static let ivory: UInt32 = 0xFFF6EC, ivoryShade: UInt32 = 0xF0DCC8
@@ -5410,39 +5412,82 @@ enum PanterArt {
 func drawPanter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
     typealias A = PanterArt
     let sleep = s.sleep, panic = s.airborne || s.dragging
-    let breath = CGFloat(sin(t * (2.4 - Double(sleep)))) * (0.011 + sleep * 0.008)
+    let breathWave = CGFloat(sin(t * (2.4 - Double(sleep))))          // chest and arms share this sine
+    let breath: CGFloat = breathWave * (0.02 + sleep * 0.006)
     let step = s.walking ? sin(s.walkPhase) : 0
+    let bounce: CGFloat = abs(step) * 10
+    let headBob: CGFloat = s.walking ? abs(sin(s.walkPhase - 0.7)) * 4 : 0     // lags behind the body bounce
     let p = s.actP
-    // Quirk envelopes
-    let lickU: CGFloat = s.act == .panterTongueLick ? max(0, min(1, p < 0.7 ? (p - 0.2) / 0.5 : 1 - (p - 0.7) / 0.3)) : 0
-    let lickTilt: CGFloat = s.aimSide == 0 ? lickU * 8 : 0          // the aimed lick keeps the head level so the tip lands where aimed
-    let hatLift: CGFloat = s.act == .panterHatPolish ? seg(p, 0.02, 0.15) * (1 - seg(p, 0.7, 0.85)) : 0
-    let hatRock: CGFloat = s.act == .panterHatPolish ? 18 * sin(seg(p, 0.15, 0.7) * 4 * CGFloat.pi) : 0
-    let swishPose = s.act == .panterSmugSwish ? seg(p, 0.78, 0.95) : 0
-    let swishSway = s.act == .panterSmugSwish ? (1 - swishPose) * seg(p, 0.02, 0.12) * CGFloat(sin(t * 4.6)) : 0
+
+    // Tongue lick envelopes
+    let licking = s.act == .panterTongueLick
+    let idleLick = licking && s.aimSide == 0
+    let lickU: CGFloat = licking ? smooth01(seg(p, 0.15, 0.45)) * (1 - smooth01(seg(p, 0.7, 1))) : 0
+    let lickTilt: CGFloat = idleLick ? lickU * 10 : 0                 // the aimed lick keeps head and body level so the tip lands where aimed
+    let lickLean: CGFloat = idleLick ? lickU * 4 : 0
+    let shrug: CGFloat = idleLick ? smooth01(seg(p, 0.16, 0.26)) * (1 - smooth01(seg(p, 0.66, 0.76))) : 0
+
+    // Hat polish: hatU 0 = on the head, 1 = in the hands; one parabola for the toss down and the toss back
+    let polishing = s.act == .panterHatPolish
+    var hatU: CGFloat = 0
+    var hatHold: CGFloat = 0
+    var hatRock: CGFloat = 0
+    var rub: CGFloat = 0
+    var tossFlick: CGFloat = 0
+    var landing: CGFloat = 0
+    if polishing {
+        hatU = p < 0.72 ? seg(p, 0.02, 0.14) : 1 - seg(p, 0.72, 0.86)
+        hatHold = smooth01(seg(p, 0, 0.1)) * (1 - smooth01(seg(p, 0.78, 0.9)))
+        hatRock = 10 * sin(seg(p, 0.18, 0.68) * 4 * CGFloat.pi)
+        rub = smooth01(seg(p, 0.15, 0.2)) * (1 - smooth01(seg(p, 0.66, 0.71)))
+        tossFlick = sin(CGFloat.pi * seg(p, 0.69, 0.78))
+        landing = sin(CGFloat.pi * seg(p, 0.86, 0.92))
+    }
+    let hatY: CGFloat = 171 - 472 * hatU + 913 * hatU * hatU          // 171 on the head, apex 110, 612 in the hands
+
+    // Smug swish: dance on a 1 Hz beat, then the end pose
+    let swishing = s.act == .panterSmugSwish
+    let dance: CGFloat = swishing ? smooth01(seg(p, 0.09, 0.14)) * (1 - smooth01(seg(p, 0.76, 0.82))) : 0
+    let swishPose: CGFloat = swishing ? smooth01(seg(p, 0.78, 0.86)) * (1 - smooth01(seg(p, 0.96, 1))) : 0
+    let headTip: CGFloat = swishing ? 8 * smooth01(seg(p, 0, 0.1)) * (1 - smooth01(seg(p, 0.12, 0.18))) : 0
+    let beat = CGFloat(sin(t * 6.3))
+    let hipX: CGFloat = 18 * beat * dance
+    let headShift: CGFloat = -8 * beat * dance
 
     // Skeleton transform (§6)
     g.translateBy(x: size.width / 2, y: size.height - kFootPad)
     g.scaleBy(x: gSize, y: gSize)
     moveTransform(&g, t: t, s: s)
     g.scaleBy(x: 1 + s.squash * 0.9 - breath, y: 1 - s.squash + breath)
-    g.rotate(s.tilt + s.spin + step * 4 + swishSway * 6, around: pt(0, -50))
+    g.rotate(s.tilt + s.spin + step * 4 + lickLean, around: pt(0, -50))
     g.scaleBy(x: kScale, y: kScale)
     g.translateBy(x: -kSvgFootX, y: -kSvgFootY)                       // SVG units from here on
     func fill(_ c: GraphicsContext, _ shape: Path, _ top: UInt32, _ bottom: UInt32) {
         c.fill(shape, with: grad(shape, [(0, top), (1, bottom)]))
     }
+    // Upper body bounces while walking (the planted foot stays on the ground); hips and head shift separately in the dance
+    var upper = g
+    upper.translateBy(x: 0, y: -bounce)
+    var torso = upper
+    torso.translateBy(x: hipX, y: 0)
+    var headBase = upper
+    headBase.translateBy(x: headShift, y: 0)
 
-    // Glow (§4.4): saturated two-layer aura; the hat leaves the glow while it is off the head
+    // Glow (§4.4): saturated two-layer aura; the hat's glow fades out while it is off the head
     if !s.noGlow {
+        let hatGlow = Double(1 - min(1, hatU * 8))
         for (radius, alpha) in [(55.0, 0.46), (14.0, 0.28)] {
-            var glow = g
+            var glow = torso
             glow.addFilter(.blur(radius: radius)); glow.opacity = alpha
             glow.fill(A.body, with: .color(hex(A.glow)))
-            glow.fill(A.head, with: .color(hex(A.glow)))
-            if hatLift <= 0.05 {
-                glow.fill(A.hatCrown, with: .color(hex(A.glow)))
-                glow.fill(A.hatBrim, with: .color(hex(A.glow)))
+            var headGlow = headBase
+            headGlow.addFilter(.blur(radius: radius)); headGlow.opacity = alpha
+            headGlow.fill(A.head, with: .color(hex(A.glow)))
+            if hatGlow > 0.01 {
+                var top = headBase
+                top.addFilter(.blur(radius: radius)); top.opacity = alpha * hatGlow
+                top.fill(A.hatCrown, with: .color(hex(A.glow)))
+                top.fill(A.hatBrim, with: .color(hex(A.glow)))
             }
         }
     }
@@ -5451,37 +5496,48 @@ func drawPanter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         g.fill(ellipse(455, 792, 165, 18), with: .radialGradient(Gradient(colors: [hex(A.deep, 0.30), hex(A.deep, 0)]),
                                                                   center: pt(455, 792), startRadius: 0, endRadius: 165))
     }
-    // Tail: behind the body and arms; swings with music and the smugSwish quirk
-    var tail = g
-    let tailSway: CGFloat = s.music * CGFloat(sin(t * 8)) * 14 + swishSway * 26 + CGFloat(sin(t * 1.6)) * 6
+    // Tail: behind the body and arms; sways at rest, with the walk, music and the dance beat
+    var tail = torso
+    var tailSway: CGFloat = CGFloat(sin(t * 1.6)) * 10 * (1 - dance)
+    tailSway += step * 10
+    tailSway += s.music * CGFloat(sin(t * 8)) * 14
+    tailSway += beat * 26 * dance
     tail.rotate(tailSway, around: pt(590, 640))
     fill(tail, A.tail, A.fur, A.furShade)
     tail.fill(A.tailTip, with: .color(hex(A.ivory)))
     tail.stroke(A.tailTip, with: .color(hex(A.furShade)), lineWidth: 8)                               // light tip rimmed dark (§4.5)
-    // Legs: each half lifts on its own; hip shift for the smugSwish sway
+    // Legs: each half lifts on its own; the lifted foot turns 6° outwards; hips and beat-side leg move in the dance
     for side in [-1, 1] as [CGFloat] {
         var leg = g
         let kick: CGFloat = panic ? CGFloat(sin(t * 10 + Double(side))) * 14 : 0
         let stamp: CGFloat = side > 0 && (s.tapping || s.stomping) ? max(0, sin(CGFloat(t) * 12)) * 20 : 0
         let stomp: CGFloat = s.rage * max(0, side * CGFloat(sin(t * 21))) * 22
-        leg.translateBy(x: swishSway * 20, y: kick - max(0, step * side) * 24 - stamp - stomp)
+        let walkLift: CGFloat = max(0, step * side)
+        let danceLift: CGFloat = max(0, beat * side) * 20 * dance
+        var legY: CGFloat = kick - walkLift * 32
+        legY -= stamp + stomp + danceLift
+        leg.translateBy(x: hipX, y: legY)
         leg.scale(side, 1, around: pt(455, 0))
+        leg.rotate(-6 * walkLift, around: pt(525, 690))
         fill(leg, A.leg, A.furShade, A.deep)
+        leg.stroke(A.leg, with: .color(hex(A.furShade)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
         fill(leg, A.paw, A.ivory, A.ivoryShade)
     }
     // Body with a small white highlight at the top left (§4.3); ivory chest rimmed in deep rose (§4.5)
-    fill(g, A.body, A.fur, A.furShade)
-    fill(g, A.chest, A.ivory, A.ivoryShade)
-    g.stroke(A.chest, with: .color(hex(A.furShade)), lineWidth: 8)
-    g.fill(ellipse(360, 495, 26, 15, rot: -30), with: .color(.white.opacity(0.55)))
+    fill(torso, A.body, A.fur, A.furShade)
+    fill(torso, A.chest, A.ivory, A.ivoryShade)
+    torso.stroke(A.chest, with: .color(hex(A.furShade)), lineWidth: 8)
+    torso.fill(ellipse(360, 495, 26, 15, rot: -30), with: .color(.white.opacity(0.55)))
     // Arms rotate at the shoulder: angle 0 hangs, 90 horizontal, 180 up. Hands are drawn last.
     var hands: [(GraphicsContext, PetGesture)] = []
     for side in [-1, 1] as [CGFloat] {
         let shoulder = pt(455 + side * 150, 540)
-        var angle: CGFloat = 4 + step * side * 14 + CGFloat(sin(t * 2.3)) * 3
+        // rest 13° (gap under the armpit) breathing ±3°; walking 2°…34°, never into the body
+        var angle: CGFloat = s.walking ? 18 + step * side * 16 : 13 + breathWave * 3
         var reach: CGFloat = 1
+        var handTurn: CGFloat = 0
         let wave = s.waving && side > 0
-        let pose = side > 0 ? swishPose : 0
+        let pose = swishPose
         if panic {
             angle = s.grab == nil ? 62 + CGFloat(sin(t * 12 + Double(side))) * 20 : side * s.hangLimb   // flail / hang toward the ground
         } else if s.rage > 0.05 {
@@ -5495,56 +5551,83 @@ func drawPanter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         } else if s.stretching {
             angle = 100 + CGFloat(sin(t * 2.2)) * 14
         } else {
-            angle += s.yawn * 62
+            angle += s.yawn * 53                                                                     // about 66° while yawning
             angle += s.typing * (26 + 26 * max(0, CGFloat(sin(t * 17 + (side > 0 ? .pi : 0)))))
-            angle += (-95 - angle) * pose                                                            // smugSwish end: right hand on the chest
             angle -= sleep * 4
-            if hatLift > 0 {
-                // hatPolish: each hand holds its brim end (285 / 625, 682) and follows it while the hat rocks around (455, 612)
-                let rock: CGFloat = hatRock * CGFloat.pi / 180
-                let endX: CGFloat = side * 170 * cos(rock) - 70 * sin(rock)
-                let endY: CGFloat = side * 170 * sin(rock) + 70 * cos(rock)
-                let dx: CGFloat = side * endX - 150
-                let dy: CGFloat = 612 + endY - 540
-                let holdAngle: CGFloat = atan2(dx, dy) * 180 / CGFloat.pi
-                let holdReach: CGFloat = sqrt(dx * dx + dy * dy) / A.armLength
-                angle += (holdAngle - angle) * hatLift
-                reach += (holdReach - reach) * hatLift
+            if side < 0 { angle += (30 - angle) * shrug }                                            // lick: the far shoulder shrugs
+            if hatHold > 0 {
+                // hatPolish: hands rise to the hold pose (285 / 625, 682)
+                angle += (8 - angle) * hatHold
+                reach += (0.96 - reach) * hatHold
+                angle += 12 * tossFlick * hatHold
+                if side > 0 {                                                                        // right hand moves in and rubs the crown in circles
+                    angle += rub * (-8 + 6 * CGFloat(sin(t * 12)))
+                    reach += rub * 0.06 * CGFloat(cos(t * 12))
+                }
+            }
+            if dance > 0 {
+                let snap: CGFloat = 60 + 20 * CGFloat(sin(t * 6.3 + Double(side) * Double.pi / 2))
+                angle += (snap - angle) * dance
+            }
+            if pose > 0 {
+                // end pose: right palm on the chest (≈ 510, 560), left fist on the hip (≈ 300, 650)
+                let poseAngle: CGFloat = side > 0 ? -78 : 3
+                let poseReach: CGFloat = side > 0 ? 0.65 : 0.73
+                angle += (poseAngle - angle) * pose
+                reach += (poseReach - reach) * pose
+                if side > 0 { handTurn = -75 * pose }                                                // fingers lie across the chest
             }
         }
         let ge: CGFloat = !panic && s.gesture != nil && side == s.gestureSide ? gestureEnv(s.gestureP) : 0
         let hg = hugArm(s, side: side, panic: panic)
         let hp = hugPose(s, side: side)
-        angle += (143 - angle) * ge                                                                  // gesture: tip at face height (540 + 150·cos 143° ≈ 420)
+        let gestureAngle: CGFloat = s.pushing ? 95 : 143                                             // push: sideways at chest height
+        let gestureStretch: CGFloat = s.pushing ? 0.5 : 0.4
+        angle += (gestureAngle - angle) * ge                                                         // gesture: tip at face height (540 + 150·cos 143° ≈ 420)
         angle += (hp.deg - angle) * hg
-        reach *= (1 + 0.4 * ge) * (1 + (hp.reach - 1) * hg)
-        var arm = g
+        reach *= (1 + gestureStretch * ge) * (1 + (hp.reach - 1) * hg)
+        var arm = torso
         arm.translateBy(x: shoulder.x, y: shoulder.y); arm.scaleBy(x: side, y: 1)
         arm.rotate(by: .degrees(Double(-angle)))
-        var limb = arm
-        limb.scaleBy(x: 1, y: reach)
-        fill(limb, A.arm, A.fur, A.furShade)
-        let kind: PetGesture? = ge > 0.28 ? s.gesture : (wave || hg > 0.3 || hatLift > 0.4 || pose > 0.4 ? .open
-            : (s.rage > 0.05 || (s.stomping && side > 0) ? .fist : nil))
+        let armShape = A.arm.applying(CGAffineTransform(scaleX: 1, y: reach))                        // stretched path, outline stays 8 wide
+        fill(arm, armShape, A.fur, A.furShade)
+        arm.stroke(armShape, with: .color(hex(A.furShade)), lineWidth: 8)
+        let swishHands = dance + pose > 0.45
+        let swishKind: PetGesture = side < 0 && pose > dance ? .fist : .open
+        var kind: PetGesture? = nil
+        if ge > 0.28 { kind = s.gesture }
+        else if wave || hg > 0.3 || hatHold > 0.4 { kind = .open }
+        else if s.rage > 0.05 || (s.stomping && side > 0) { kind = .fist }
+        else if swishHands && !panic { kind = swishKind }
         if let kind {
             var hand = arm
             hand.translateBy(x: 0, y: A.armLength * reach)
-            hand.rotate(by: .degrees(Double(angle + (wave ? CGFloat(sin(t * 9)) * 14 : 0))))
+            let wrist: CGFloat = wave ? CGFloat(sin(t * 9)) * 14 : 0
+            hand.rotate(by: .degrees(Double(angle + wrist + handTurn)))
             hand.scaleBy(x: 0.9, y: 0.9)
             hands.append((hand, kind))
         } else {
+            var limb = arm
+            limb.scaleBy(x: 1, y: reach)
             fill(limb, ellipse(0, A.armLength, 30, 27), A.furShade, A.deep)                          // plain paw
         }
     }
-    // Head group: bounces with headDY, droops asleep/bored, nods to music and the swish beat, lags while hanging
-    var head = g
-    head.translateBy(x: 0, y: s.headDY + sleep * 17 + s.bored * 8)
+    // Head group: bounces with headDY, droops asleep/bored, nods to music and the dance beat, lags while walking and hanging
+    var head = headBase
+    head.translateBy(x: 0, y: s.headDY + sleep * 17 + s.bored * 8 - headBob)
     let lag: CGFloat = s.grab == nil ? 0 : max(-24, min(24, (s.hangLimb - s.hang) * 0.5))
-    let headRot: CGFloat = step * 3 + sleep * 7 + s.music * CGFloat(sin(t * 8)) * 6 + swishSway * 7 + lickTilt + lag + CGFloat(sin(t)) * 1.4
+    var headRot: CGFloat = -step * 4 + sleep * 7                       // walking: against the body rock
+    headRot += s.music * CGFloat(sin(t * 8)) * 6
+    headRot += headTip + beat * 6 * dance
+    headRot += lickTilt + lag
+    headRot += CGFloat(sin(t * 0.9)) * 2
     head.rotate(headRot, around: pt(455, 520))
+    let twitchClock = CGFloat(t.truncatingRemainder(dividingBy: 5))
+    let twitch: CGFloat = twitchClock < 0.25 ? sin(CGFloat.pi * twitchClock / 0.25) * 12 : 0
     for side in [-1, 1] as [CGFloat] {
         var ear = head
         ear.scale(side, 1, around: pt(455, 0))
+        if side > 0 { ear.rotate(twitch, around: pt(560, 308)) }
         fill(ear, A.ear, A.fur, A.furShade)
         ear.fill(A.earIn, with: .color(hex(A.deep, 0.55)))
     }
@@ -5589,18 +5672,20 @@ func drawPanter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
             eye.fill(ellipse(pupil.x - 6, pupil.y - 7, 5.5, 6), with: .color(.white))
         }
         var brow = head
-        brow.translateBy(x: 0, y: s.anger * 13 - (panic ? 11 : 0))
+        let browLift: CGFloat = side > 0 ? swishPose * 10 : 0                                       // pose end: the right brow goes up
+        brow.translateBy(x: 0, y: s.anger * 13 - (panic ? 11 : 0) - browLift)
         brow.rotate(-side * s.anger * 13, around: pt(x, y - 56))
         var b = Path()
         b.move(to: pt(x - 32, y - 52 + smug * 10))
         b.addQuadCurve(to: pt(x + 32, y - 62 + smug * 6), control: pt(x, y - 66))
         brow.stroke(b, with: .color(hex(A.deep)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
     }
-    // Mouth: flat top edge (the jaw opens from it), readable at 0.4, wide-open at 1.3
-    let depth: CGFloat = 20 + 62 * seg(s.mouth, 0.4, 1.3)
-    let half: CGFloat = 46 + 16 * seg(s.mouth, 1, 1.3)
+    // Mouth: flat top edge (the jaw opens from it), 14 deep at 0.4, 30 at rest, 84 at 1.3; a smirk lifts the right corner
+    let depth: CGFloat = s.mouth <= 1 ? 14 + 16 * seg(s.mouth, 0.4, 1) : 30 + 54 * seg(s.mouth, 1, 1.3)
+    let half: CGFloat = 40 + 22 * seg(s.mouth, 1, 1.3)
+    let smirk: CGFloat = s.mouth <= 1.05 && s.anger < 0.3 ? 8 : 0
     var mouth = Path()
-    mouth.move(to: pt(455 - half, 490)); mouth.addLine(to: pt(455 + half, 490))
+    mouth.move(to: pt(455 - half, 490)); mouth.addLine(to: pt(455 + half, 490 - smirk))
     mouth.addQuadCurve(to: pt(455, 490 + depth), control: pt(455 + half, 490 + depth * 0.96))
     mouth.addQuadCurve(to: pt(455 - half, 490), control: pt(455 - half, 490 + depth * 0.96))
     mouth.closeSubpath()
@@ -5608,11 +5693,12 @@ func drawPanter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
     if s.mouth > 0.9 { head.fill(ellipse(455, 490 + depth * 0.5, half * 0.42, depth * 0.18), with: .color(hex(0xFF7F9C))) }
     drawAngerVein(head, at: pt(556, 312), t: t, anger: s.anger)
     // Top hat: the clickable object. Worn on the head (part of the head group); bounces with brainDY/brainTilt,
-    // glows on hover; during hatPolish it comes down in front of the belly, rocks in both hands and goes back.
+    // glows on hover; during hatPolish it is tossed into the hands, polished upside down and tossed back.
     var hat = head
-    hat.translateBy(x: 0, y: s.brainDY + hatLift * 441 + swishSway * 6)
+    hat.translateBy(x: 0, y: s.brainDY + (hatY - 171) + beat * 6 * dance)
     let hatC = pt(455, 171)
-    hat.rotate(s.brainTilt + hatRock, around: hatC)
+    hat.scale(1, 1 - 0.1 * landing, around: pt(455, 241))                                            // landing squash around the brim
+    hat.rotate(s.brainTilt + 180 * hatU + hatRock, around: hatC)
     if s.brainHover {
         hat.scale(1.05, 1.05, around: hatC)
         var halo = hat
@@ -5628,7 +5714,7 @@ func drawPanter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
     // Dark edge around crown and brim: closes the band's light ends and keeps the hat one object on light backgrounds (§4.5)
     hat.stroke(A.hatCrown, with: .color(hex(A.hatShade)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
     hat.stroke(A.hatBrim, with: .color(hex(A.hatShade)), lineWidth: 8)
-    if hatLift > 0.4 {
+    if polishing && p > 0.15 && p < 0.7 {
         for i in 0..<4 {
             let sp = 0.45 + 0.55 * abs(sin(t * 7 + Double(i) * 1.7))
             hat.fill(ellipse(455 + CGFloat(cos(Double(i) * 1.9)) * 190, 171 + CGFloat(sin(Double(i) * 1.9)) * 90, 9, 9),
@@ -5636,7 +5722,7 @@ func drawPanter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         }
     }
     // The long red tongue: only during the lick. Drawn after the hat so its tip can pass in front of the brim end.
-    if s.act == .panterTongueLick {
+    if licking {
         let root = pt(455, 500)
         var tip = root
         var ctrl = root
@@ -5647,13 +5733,13 @@ func drawPanter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
             tip = pt(455 + s.aimSide * (120 + 260 * u), 480 - 40 * u)
             ctrl = pt((root.x + tip.x) / 2, (root.y + tip.y) / 2 + 40)
         } else {
-            // idle lick: out below the muzzle, then up around the outside of the right cheek, and back the same way
+            // idle lick: out below the muzzle, up around the outside of the right cheek to the brim end, hold, and back
             let e: CGFloat = p < 0.5 ? seg(p, 0, 0.2) : 1 - seg(p, 0.85, 1)
-            let q: CGFloat = p < 0.7 ? seg(p, 0.2, 0.7) : 1 - seg(p, 0.7, 0.85)
+            let q: CGFloat = p < 0.6 ? seg(p, 0.2, 0.45) : 1 - seg(p, 0.6, 0.85)
             if q <= 0 {
                 tip = pt(455 + 105 * e, 520 + 40 * e)
             } else {
-                let route: [CGPoint] = [pt(560, 560), pt(640, 520), pt(668, 400), pt(632, 262)]
+                let route: [CGPoint] = [pt(560, 560), pt(640, 520), pt(668, 400), pt(625, 241)]
                 let f: CGFloat = q * 3
                 let i = min(2, Int(f))
                 let k: CGFloat = f - CGFloat(i)
@@ -5699,6 +5785,20 @@ func drawPanter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
                 groove.addLine(to: points[i])
             }
             head.stroke(groove, with: .color(hex(A.tongueShade)), style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+        }
+        if s.aimSide == 0 && p >= 0.45 && p < 0.6 {
+            // twinkling 4-point sparkle where the tip polishes the brim end
+            let r: CGFloat = 14 * (0.7 + 0.3 * CGFloat(abs(sin(t * 14))))
+            let k: CGFloat = r * 0.18
+            let cx: CGFloat = 625, cy: CGFloat = 241
+            var star = Path()
+            star.move(to: pt(cx, cy - r))
+            star.addQuadCurve(to: pt(cx + r, cy), control: pt(cx + k, cy - k))
+            star.addQuadCurve(to: pt(cx, cy + r), control: pt(cx + k, cy + k))
+            star.addQuadCurve(to: pt(cx - r, cy), control: pt(cx - k, cy + k))
+            star.addQuadCurve(to: pt(cx, cy - r), control: pt(cx - k, cy - k))
+            star.closeSubpath()
+            head.fill(star, with: .color(.white))
         }
     }
     // Fingered hands last, on top of head and face (§5, §8)
@@ -10192,7 +10292,7 @@ func renderPreviews(to dir: String) {
         cases += [
             ("\(x)win_lean", { gChar = k; $0.tilt = 9; $0.look = CGPoint(x: -0.6, y: 0.15); $0.mouth = 0.85 }),
             ("\(x)win_peek", { gChar = k; $0.waving = true; $0.mouth = 1.12; $0.look = CGPoint(x: 0.8, y: 0) }),
-            ("\(x)win_push", { gChar = k; $0.tilt = 6; $0.gesture = .open; $0.gestureP = 0.5; $0.gestureSide = 1; $0.look = CGPoint(x: 1, y: 0.1) }),
+            ("\(x)win_push", { gChar = k; $0.tilt = 6; $0.pushing = true; $0.gesture = .open; $0.gestureP = 0.5; $0.gestureSide = 1; $0.look = CGPoint(x: 1, y: 0.1) }),
             ("\(x)win_knocked", { gChar = k; $0.airborne = true; $0.spin = 70; $0.mouth = 1.25; $0.brainDY = -18 }),
         ]
     }
@@ -17821,6 +17921,7 @@ extension PetController {
             if panel.isVisible && !petHidden { panel.orderFrontRegardless() }
         }
         if g.kind == .push && state.gesture == .open { endGesture() }
+        state.pushing = false
         if g.peeking { greetUntil = 0 }
         leanTilt = 0
         actLook = nil
@@ -17930,6 +18031,7 @@ extension PetController {
                 state.facing = -g.s
                 actLook = CGPoint(x: -g.s, y: 0.1)
                 leanTilt = -g.s * 6
+                state.pushing = true
                 startGesture(.open, side: -g.s)                               // açık avuçla itiş itiş
                 let sf = currentScreen(for: f).frame
                 if winPushReal && AXIsProcessTrusted() && w.r.size != sf.size, let ax = axWindow(w) {
