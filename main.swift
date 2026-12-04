@@ -116,9 +116,11 @@ final class PetState {
     var charOverride: CharKind?    // önizleme: karakteri zorla
     var act: PetAct?               // kendi kendine yaptığı tuhaflık
     var tantrumTime: CGFloat?      // Haydo’nun ziyaret sahnesindeki yerel saat
+    var fosterBunFromWindow: CGAffineTransform?  // Son çizilen topuzun tıklama dönüşümü.
+    var fosterCheekY: CGFloat?        // Baston ve ayakkabının ziyaret sırasındaki hedef yüksekliği.
     var aimSide: CGFloat = 0       // Erpiliç’in tekme / yumurta yönü (-1 sol, 1 sağ; 0 yok)
     var embrace: CGFloat = 0         // Eduardo’nun iki koluyla sıkma miktarı
-    var chibiHighFiveY: CGFloat?    // Çak bir beşlik sırasında karşı avucun SVG yüksekliği.
+    var highFivePalmY: CGFloat?    // Çak bir beşlik sırasında karşı avucun SVG yüksekliği.
     var chibiTapTarget: CGPoint?       // Misafirin yakın avucunun hedefi, kendi SVG koordinatında.
     var actP: CGFloat = 0          // 0 … 1 ilerleme
     var squint: CGFloat = 0        // gözleri sıkma (hapşırık öncesi)
@@ -250,6 +252,7 @@ struct HandPal {
     static let chibi = HandPal(skin: (0xFFE9D2, 0xE9B198), light: (0xFFF2DD, 0xFFDBC3), outline: 0xC68277, nail: 0xF7C0BF, tip: 0xFFE1DC)
     static let aira = HandPal(skin: (0xFFF2EA, 0xFFCDBB), light: (0xFFF8F3, 0xFFE2D6), outline: 0xD98C80, nail: 0xFF9CC6, tip: 0xFFB8D6)
     static let pati = HandPal(skin: (0xFFF4E4, 0xF6D9BC), light: (0xFFFAF2, 0xFFF4E4), outline: 0xD9A27A, nail: 0xFFAFC4, tip: 0xFFC8D6)
+    static let foster = HandPal(skin: (0xFFF1E9, 0xE9BEB9), light: (0xFFF7EF, 0xF4D8CB), outline: 0xB77779, nail: 0xE8ACAF, tip: 0xFFF3E6)
     static let eduardo = HandPal(skin: (0x865A88, 0x5A385F), light: (0xAA7CA7, 0x805682), outline: 0x533252, nail: 0x392740, tip: 0xEBBBD8, showsOutline: false)
     static let haydo = HandPal(skin: (0xFFD3A8, 0xF2A877), light: (0xFFE4C8, 0xFFD3A8), outline: 0xB86A3E, nail: 0xFFF0E0, tip: 0xFFFFFF, showsOutline: false)
     static let bidik = HandPal(skin: (0xF0975A, 0xC9642F), light: (0xFFB27A, 0xF0975A), outline: 0x9A4A1F, nail: 0xFFE14D, tip: 0xFFF1D6)
@@ -346,6 +349,10 @@ enum PetAct: String, CaseIterable {
     case twirl, bubbleGum, heartCatch       // aira
     case sirenTest, scan, salute            // komiser
     case groom, purr, catStretch            // pati
+    // Baston (3 sn): %0–35 kol kurulur, %46 baston yana iner, %65–100 yeniden yere dayanır.
+    // Tekme (3,2 sn): %12 dizler bükülür, %32 sıçrar, %48 ayakkabı uzanır, %82 iner.
+    // Gözlük (3,6 sn): %25 gözlük kayar, %50 el çerçeveyi iter, %80 el bastona döner.
+    case caneSwing, fosterKick, adjustSpecs
     case hornPolish, snuffle, tailTuck          // Eduardo
     case hatTip, quickDraw, yeehaw          // haydo
     case layEgg, flapPanic, groundPeck, pushUps   // erpiliç (boşta)
@@ -371,6 +378,9 @@ enum PetAct: String, CaseIterable {
         case .scan, .purr: return 4.0
         case .salute: return 3.0
         case .catStretch, .yeehaw: return 3.6
+        case .caneSwing: return 3
+        case .fosterKick: return 3.2
+        case .adjustSpecs: return 3.6
         case .hornPolish: return 3.4
         case .snuffle: return 2.8
         case .tailTuck: return 3.2
@@ -396,6 +406,7 @@ enum PetAct: String, CaseIterable {
         case .aira: return [.twirl, .bubbleGum, .heartCatch]
         case .komiser: return [.sirenTest, .scan, .salute]
         case .pati: return [.groom, .purr, .catStretch]
+        case .foster: return [.caneSwing, .fosterKick, .adjustSpecs]
         case .eduardo: return [.hornPolish, .snuffle, .tailTuck]
         case .haydo: return [.hatTip, .quickDraw, .yeehaw]
         case .bidik: return [.layEgg, .flapPanic, .groundPeck, .pushUps]
@@ -428,6 +439,9 @@ enum PetAct: String, CaseIterable {
         case .groom: return "Yalanma"
         case .purr: return "Mırlama"
         case .catStretch: return "Gerinme"
+        case .caneSwing: return "Bastonla vur"
+        case .fosterKick: return "Uçan tekme at"
+        case .adjustSpecs: return "Gözlüğünü düzelt"
         case .hornPolish: return "Boynuz parlatma"
         case .snuffle: return "Burun çekme"
         case .tailTuck: return "Kuyruğunu toplama"
@@ -1130,23 +1144,23 @@ func drawMouth(_ hg: GraphicsContext, s: PetState) {
 // MARK: - Karakterler
 
 enum CharKind: String, CaseIterable {
-    case zombie, blob, aira, komiser, pati, fox, haydo, eduardo, bidik, chibi, coco
+    case zombie, blob, aira, komiser, pati, fox, haydo, eduardo, bidik, chibi, coco, foster
     var title: String {
-        switch self { case .zombie: return "Zombi"; case .blob: return "Mochi"; case .aira: return "Aira"; case .komiser: return "Komiser"; case .pati: return "Pati"; case .fox: return "Fındık"; case .haydo: return "Haydo"; case .eduardo: return "Eduardo"; case .bidik: return "Erpiliç"; case .chibi: return "Cute Chibi"; case .coco: return "Coco" }
+        switch self { case .zombie: return "Zombi"; case .blob: return "Mochi"; case .aira: return "Aira"; case .komiser: return "Komiser"; case .pati: return "Pati"; case .fox: return "Fındık"; case .haydo: return "Haydo"; case .eduardo: return "Eduardo"; case .bidik: return "Erpiliç"; case .chibi: return "Cute Chibi"; case .coco: return "Coco"; case .foster: return "Madam Foster" }
     }
     var askLabel: String {
-        switch self { case .zombie: return "Zombiye sor"; case .blob: return "Mochi'ye sor"; case .aira: return "Aira'ya sor"; case .komiser: return "Komiser'e sor"; case .pati: return "Pati'ye sor"; case .fox: return "Fındık'a sor"; case .haydo: return "Haydo'ya sor"; case .eduardo: return "Eduardo'ya sor"; case .bidik: return "Erpiliç'e sor"; case .chibi: return "Cute Chibi’ye sor"; case .coco: return "Coco'ya sor" }
+        switch self { case .zombie: return "Zombiye sor"; case .blob: return "Mochi'ye sor"; case .aira: return "Aira'ya sor"; case .komiser: return "Komiser'e sor"; case .pati: return "Pati'ye sor"; case .fox: return "Fındık'a sor"; case .haydo: return "Haydo'ya sor"; case .eduardo: return "Eduardo'ya sor"; case .bidik: return "Erpiliç'e sor"; case .chibi: return "Cute Chibi’ye sor"; case .coco: return "Coco'ya sor"; case .foster: return "Madam Foster’a sor" }
     }
     /// arayüz metinleri için ekli ad ("… üstüne", "…ye tıkla")
     var genitive: String {
-        switch self { case .zombie: return "Zombinin"; case .blob: return "Mochi'nin"; case .aira: return "Aira'nın"; case .komiser: return "Komiser'in"; case .pati: return "Pati'nin"; case .fox: return "Fındık'ın"; case .haydo: return "Haydo'nun"; case .eduardo: return "Eduardo'nun"; case .bidik: return "Erpiliç'in"; case .chibi: return "Cute Chibi’nin"; case .coco: return "Coco'nun" }
+        switch self { case .zombie: return "Zombinin"; case .blob: return "Mochi'nin"; case .aira: return "Aira'nın"; case .komiser: return "Komiser'in"; case .pati: return "Pati'nin"; case .fox: return "Fındık'ın"; case .haydo: return "Haydo'nun"; case .eduardo: return "Eduardo'nun"; case .bidik: return "Erpiliç'in"; case .chibi: return "Cute Chibi’nin"; case .coco: return "Coco'nun"; case .foster: return "Madam Foster’ın" }
     }
     var dative: String {
-        switch self { case .zombie: return "zombiye"; case .blob: return "Mochi'ye"; case .aira: return "Aira'ya"; case .komiser: return "Komiser'e"; case .pati: return "Pati'ye"; case .fox: return "Fındık'a"; case .haydo: return "Haydo'ya"; case .eduardo: return "Eduardo'ya"; case .bidik: return "Erpiliç'e"; case .chibi: return "Cute Chibi’ye"; case .coco: return "Coco'ya" }
+        switch self { case .zombie: return "zombiye"; case .blob: return "Mochi'ye"; case .aira: return "Aira'ya"; case .komiser: return "Komiser'e"; case .pati: return "Pati'ye"; case .fox: return "Fındık'a"; case .haydo: return "Haydo'ya"; case .eduardo: return "Eduardo'ya"; case .bidik: return "Erpiliç'e"; case .chibi: return "Cute Chibi’ye"; case .coco: return "Coco'ya"; case .foster: return "Madam Foster’a" }
     }
     /// sohbetteki espri türü ("Bana bir … şakası anlat")
     var jokeWord: String {
-        switch self { case .zombie: return "zombi"; case .blob: return "jöle"; case .aira: return "şeker"; case .komiser: return "polis"; case .pati: return "kedi"; case .fox: return "tilki"; case .haydo: return "kovboy"; case .eduardo: return "boynuz"; case .bidik: return "tavuk"; case .chibi: return "yıldız"; case .coco: return "palmiye" }
+        switch self { case .zombie: return "zombi"; case .blob: return "jöle"; case .aira: return "şeker"; case .komiser: return "polis"; case .pati: return "kedi"; case .fox: return "tilki"; case .haydo: return "kovboy"; case .eduardo: return "boynuz"; case .bidik: return "tavuk"; case .chibi: return "yıldız"; case .coco: return "palmiye"; case .foster: return "baston" }
     }
     /// karakter seçilince patlayan kıvılcımlar
     var burst: [UInt32] {
@@ -1158,6 +1172,7 @@ enum CharKind: String, CaseIterable {
         case .komiser: return [0xFF3348, 0x3FA9FF, 0xFFD23F]
         case .fox: return [0xFF8A2E, 0xFFF6EA, 0x9BCB5A]
         case .pati: return [0xFFB066, 0xFFAFC4, 0xC9A8FF]
+        case .foster: return [0x29BA87, 0xBCE6ED, 0x7889BE]
         case .eduardo: return [0xAF71C8, 0xE7ADCF, 0xDFE1A5]
         case .haydo: return [0xFFD23F, 0xD8352A, 0x35B8B0]
         case .bidik: return [0xFF7A2E, 0xFF3A4E, 0xFFD84A]
@@ -1229,6 +1244,11 @@ func charFX(_ k: CharKind = gChar) -> CharFX {
                       dust: 0xF6D9BC, sigh: 0xFFE6D2, mouthY: 508, brain: pt(455, 206), brainX: 330...580, brainYs: 150...250, zY: 220,
                       eyes: [pt(370, 430), pt(540, 430)], mouth: pt(455, 510), steamX: (240, 670), steamY: 330...380, top: 150, hand: .pati,
                       hugRest: pt(595, 645), hugPivot: pt(547, 630), hugHand: pt(571, 722))
+    case .foster:
+        return CharFX(motes: [0x38CA92, 0x9FDCE7, 0xF4D99B], accent: 0x20B282, drool: [0x95D6DD, 0xCBE9ED],
+                      dust: 0xA396AC, sigh: 0xA9DCD5, mouthY: 549, brain: pt(455, 184), brainX: 330...580, brainYs: 123...245, zY: 115,
+                      eyes: [pt(365, 443), pt(545, 443)], mouth: pt(455, 545), steamX: (270, 640), steamY: 370...424, top: 92, hand: .foster,
+                      hugRest: pt(626, 613), hugPivot: pt(597, 543), hugHand: pt(597, 699))
     case .eduardo:
         return CharFX(motes: [0xC45CEF, 0xE7ADCF, 0xDADA96], accent: 0xC45CEF, drool: [0xDEA3C9, 0xAA78AC],
                       dust: 0xA28AA2, sigh: 0xE9C2DA, mouthY: 532, brain: pt(455, 230), brainX: 235...675, brainYs: 142...305, zY: 125,
@@ -1279,6 +1299,7 @@ func drawCharacter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetSt
     case .komiser: drawKomiser(&g, size: size, t: t, s: s)
     case .fox: drawFox(&g, size: size, t: t, s: s)
     case .pati: drawPati(&g, size: size, t: t, s: s)
+    case .foster: drawFoster(&g, size: size, t: t, s: s)
     case .eduardo: drawEduardo(&g, size: size, t: t, s: s)
     case .coco: drawCoco(&g, size: size, t: t, s: s)
     case .haydo: drawHaydo(&g, size: size, t: t, s: s)
@@ -1949,7 +1970,7 @@ func drawChibi(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         let tuck = max(ribbon, bow, side > 0 ? polish : 0)
         wrist.x += (455 + side * (polish > 0 ? 67 : 25) - wrist.x) * tuck
         wrist.y += (polish > 0 ? 624 + sin(p * 53) * 14 - wrist.y : 640 + bow * 48 - wrist.y) * tuck
-        if ge > 0, s.gesture == .open, let y = s.chibiHighFiveY {
+        if ge > 0, s.gesture == .open, let y = s.highFivePalmY {
             wrist.x += (455 + side * 306 - wrist.x) * ge
             wrist.y += (y - wrist.y) * ge
         }
@@ -3668,6 +3689,252 @@ func drawPatiMouth(_ g: GraphicsContext, s: PetState) {
     }
 }
 
+// MARK: - Madam Foster
+
+enum FosterArt {
+    static let silver: UInt32 = 0xE3EBF0, hairShade: UInt32 = 0xACBDCE, strand: UInt32 = 0x788FA7
+    static let cream: UInt32 = 0xFFF2EB, rose: UInt32 = 0xEBCAC4, crease: UInt32 = 0xCD9699
+    static let mint: UInt32 = 0x84CDA9, jade: UInt32 = 0x47977D, knit: UInt32 = 0x367961
+    static let ink: UInt32 = 0x283344, indigo: UInt32 = 0x58658B
+    static let aura: UInt32 = 0x13BA88
+    static let bun = svgPath("M389 306 C357 267 298 224 301 176 C303 121 367 92 455 92 C543 92 607 121 609 176 C612 224 553 267 521 306 Z")
+    static let bunStrands = svgPath("M391 111 Q401 174 437 296 M319 157 Q339 222 410 293 M455 101 Q465 179 455 293 M537 113 Q536 187 475 296 M591 158 Q576 222 501 294")
+    static let face = svgPath("M247 449 C247 357 335 288 455 288 C575 288 663 357 663 449 C672 544 573 600 455 602 C337 600 238 544 247 449 Z")
+    static let hairWing = svgPath("M455 285 C557 279 649 346 662 426 C592 402 499 347 455 309 C444 305 443 290 455 285 Z")
+    static let part = svgPath("M467 293 Q541 346 641 383")
+    static let wrinkles = svgPath("M424 350 Q455 332 486 350 M406 372 Q455 351 504 372")
+    static let cheek = svgPath("M611 480 Q632 472 644 479 M595 498 Q620 494 632 507 M545 508 Q553 547 581 565")
+    static let nose = svgPath("M425 480 Q428 454 448 457 Q455 460 458 466 Q473 457 479 476 Q491 483 482 490 Q474 499 466 489 Q454 507 444 490 Q429 500 425 486 Z")
+    static let shirt = svgPath("M306 548 Q455 497 604 548 L597 683 Q455 708 313 683 Z")
+    static let skirt = svgPath("M308 652 Q455 666 602 652 L608 731 Q540 742 455 737 Q370 742 302 731 Z")
+    static let jacket = svgPath("M538 533 Q595 505 629 542 Q651 598 620 709 L534 723 Q546 641 533 583 Z")
+    static let stitches = svgPath("M558 612 L557 621 M603 584 L602 593 M595 652 L594 661 M566 684 L565 693 M611 677 L610 686")
+    static let leg = svgPath("M-32 -10 Q0 -20 33 -8 L18 79 L-18 79 Z")
+    static let shoe = svgPath("M-23 62 Q-9 76 15 64 Q37 69 52 85 Q59 98 48 101 L-38 101 Q-43 88 -31 71 Z")
+    // Baston el bileğine, topuz başa, ayakkabı kendi bacağının ucuna bağlıdır.
+    static let cane = svgPath("M-26 16 C-29 -19 24 -25 23 12 L23 144")
+    static let mouth = svgPath("M-37 0 L37 0 C36 35 19 51 0 51 C-20 51 -36 34 -37 0 Z")
+    static let sleeve = svgPath("M-33 -9 Q-20 -39 11 -35 C43 -29 68 44 63 81 Q62 98 51 104 L13 142 L-13 128 L20 78 Q-9 48 -33 9 Z")
+    static let cuff = svgPath("M-16 128 L13 139 L5 154 L-19 143 Z")
+    static let wrist = svgPath("M-15 138 L7 147 L5 161 Q-2 170 -12 158 Z")
+
+    // Sapın ucu bilekten (23,144), vuruşta bilek merkezden 280 sağda, y=470.
+    static func caneAngle(cheekY: CGFloat) -> CGFloat {
+        let length = hypot(23.0, 144.0)
+        return (acos(max(-1, min(1, (cheekY - 470) / length))) - atan2(23, 144)) * 180 / .pi
+    }
+
+    static func kickHeight(_ p: CGFloat, cheekY: CGFloat) -> CGFloat {
+        sin(.pi * seg(p, 0.22, 0.84)) * (648 - cheekY)
+    }
+
+    static func contact(_ act: PetAct, host: CharFX) -> (y: CGFloat, reach: CGFloat) {
+        let y = (host.eyes[0].y + host.mouth.y) / 2
+        let angle = caneAngle(cheekY: y) * .pi / 180
+        let tip = act == .caneSwing ? 280 + 23 * cos(angle) + 144 * sin(angle) : 360
+        let span = host.faceW > 0 ? host.faceW : host.eyes[1].x - host.eyes[0].x
+        return (y, (tip + span * 0.72) * kScale)
+    }
+
+    static func paint(_ g: GraphicsContext, _ path: Path, _ top: UInt32, _ bottom: UInt32, edge: UInt32? = nil) {
+        g.fill(path, with: grad(path, [(0, top), (1, bottom)]))
+        if let edge { stroke(g, path, edge, 8) }
+    }
+    static func stroke(_ g: GraphicsContext, _ path: Path, _ color: UInt32, _ width: CGFloat) {
+        g.stroke(path, with: .color(hex(color)), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+    }
+}
+
+func drawFoster(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
+    typealias F = FosterArt
+    let windowTransform = g.transform
+    let ft = CGFloat(t), panic = s.dragging || s.airborne, p = s.actP
+    let step = s.walking ? sin(s.walkPhase) : 0
+    let breath = sin(ft * (2.35 - 1.2 * s.sleep)) * 0.018
+    let aim: CGFloat = (s.aimSide == 0 ? s.facing : s.aimSide) < 0 ? -1 : 1
+    let swinging = s.act == .caneSwing, kicking = s.act == .fosterKick
+    let wind = swinging ? smooth01(seg(p, 0, 0.34)) * (1 - smooth01(seg(p, 0.34, 0.47))) : 0
+    let strike = swinging ? smooth01(seg(p, 0.34, 0.47)) * (1 - smooth01(seg(p, 0.62, 1))) : 0
+    let extensionP = kicking ? smooth01(seg(p, 0.30, 0.46)) * (1 - smooth01(seg(p, 0.62, 0.80))) : 0
+    let jump = kicking ? sin(.pi * seg(p, 0.22, 0.84)) : 0
+    let crouch = kicking ? sin(.pi * seg(p, 0.02, 0.25)) : 0
+    let specs = s.act == .adjustSpecs ? smooth01(seg(p, 0.18, 0.50)) * (1 - smooth01(seg(p, 0.62, 0.90))) : 0
+    let slip = s.act == .adjustSpecs ? smooth01(seg(p, 0, 0.27)) * (1 - smooth01(seg(p, 0.47, 0.60))) : 0
+    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
+    g.scaleBy(x: gSize, y: gSize)
+    moveTransform(&g, t: t, s: s)
+    let squash = s.squash + crouch * 0.12
+    g.scaleBy(x: 1 + squash * 0.9 - breath, y: 1 - squash + breath)
+    g.rotate(s.tilt + s.spin + step * 4 + (s.dragging ? sin(ft * 5) * 3 : 0), around: pt(0, -50))
+    g.scaleBy(x: kScale, y: kScale)
+    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)
+    let ground = g
+    let localJump = kicking && s.fosterCheekY == nil ? F.kickHeight(p, cheekY: 471) : 0
+    g.translateBy(x: 0, y: -abs(step) * 11 - localJump)
+    var head = g
+    head.translateBy(x: 0, y: s.headDY + s.sleep * 17 + s.bored * 7)
+    let lag = s.grab == nil ? 0 : max(-22, min(22, (s.hangLimb - s.hang) * 0.45))
+    head.rotate(s.sleep * 7 + step * 2 + sin(ft * 8) * 6 * s.music + lag, around: pt(455, 567))
+    if !s.noGlow {
+        for (radius, opacity) in [(55.0, 0.52), (14.0, 0.30)] {
+            var glow = head
+            glow.addFilter(.blur(radius: radius))
+            glow.fill(F.face, with: .color(hex(F.aura, opacity)))
+        }
+    }
+    if !s.airborne {
+        let shadow = Gradient(colors: [hex(F.ink, 0.30 - 0.18 * jump), hex(F.ink, 0)])
+        var shade = ground
+        shade.translateBy(x: 455, y: 792)
+        shade.scaleBy(x: 1, y: 0.1)
+        shade.fill(ellipse(0, 0, 166, 166), with: .radialGradient(shadow, center: .zero, startRadius: 0, endRadius: 166))
+    }
+    for side in [-1, 1] as [CGFloat] {
+        let stamp = s.rage * max(0, side * sin(ft * 22)) * 32
+        let tap = side > 0 && (s.stomping || s.tapping) ? max(0, sin(ft * 14)) * 28 : 0
+        var leg = g
+        let kick = side == aim ? extensionP : 0
+        leg.translateBy(x: 455 + side * (83 + kick * 68), y: 691 + kick * 20 - max(0, side * step) * 29 - tap - stamp)
+        leg.scaleBy(x: side, y: 1)
+        leg.rotate(by: .degrees(-(side == aim ? 101 : -38) * extensionP - (panic && !kicking ? sin(ft * 11 + side) * 12 : 0)))
+        var stocking = leg
+        let length = 1 + kick * 1.55 - (side == aim ? 0 : 0.2 * extensionP)
+        stocking.scaleBy(x: 1, y: length)
+        F.paint(stocking, F.leg, F.cream, F.rose, edge: F.crease)
+        leg.translateBy(x: 0, y: 73 * (length - 1))
+        F.paint(leg, F.shoe, 0x48546D, F.ink)
+        F.stroke(leg, line(20, 79, 33, 84), 0x6C7992, 8)
+    }
+    F.paint(g, F.skirt, 0x7887AE, F.indigo)
+    F.paint(g, F.shirt, 0xFFF5CE, 0xE6D8A6, edge: 0xBBA778)
+    var hands: [(GraphicsContext, PetGesture)] = []
+    var cane: GraphicsContext?
+    let caneSide: CGFloat = swinging ? aim : ((s.gesture != nil && s.gestureSide > 0) || (s.hug > 0 && s.hugSide > 0) || s.waving || specs > 0 ? -1 : 1)
+    for side in [-1, 1] as [CGFloat] {
+        var panel = g
+        panel.scale(side, 1, around: pt(455, 0))
+        F.paint(panel, F.jacket, F.mint, F.jade)
+        F.stroke(panel, F.stitches, F.knit, 8)
+        let wave = side > 0 && s.waving
+        let gesture = s.gesture != nil && side == s.gestureSide ? gestureEnv(s.gestureP) : 0
+        let hug = hugArm(s, side: side, panic: panic), hp = hugPose(s, side: side)
+        var angle = -54 + step * side * 14 + sin(ft * 2.35) * 3
+        var reach: CGFloat = 1
+        var kind = PetGesture.fist
+        if panic && !kicking { angle = s.grab == nil ? 83 + sin(ft * 13 + side) * 23 : side * s.hangLimb }
+        else if s.rage > 0.05 { angle = 149 + sin(ft * 19 + side) * 10; reach = 1.30 }
+        else if s.stomping && side > 0 { angle = 111 + sin(ft * 16) * 12 }
+        else if wave { angle = 168; reach = 1.04; kind = .open }
+        else if s.stretching || s.posing { angle = s.posing ? 108 : 103 + sin(ft * 2) * 19; kind = .open }
+        else {
+            angle += s.sleep * 40 + s.yawn * 118 + s.typing * (39 + 23 * sin(ft * 16 + side * 1.57))
+            angle += (side == aim ? -12 : 74) * jump
+            if side == aim { angle += (139 - angle) * wind + (118 - angle) * strike }
+            if side > 0 { angle += (202 - angle) * specs }
+        }
+        var gestureAngle: CGFloat = 116, gestureReach: CGFloat = 1.39
+        if gesture > 0, s.gesture == .open, let y = s.highFivePalmY {
+            let dx = highFivePartnerPalm(.foster).x - 142, dy = y - 543
+            gestureAngle = atan2(dx, dy) * 180 / .pi
+            gestureReach = hypot(dx, dy) / 156
+        }
+        angle += (gestureAngle - angle) * gesture
+        reach += (gestureReach - reach) * gesture
+        if gesture > 0.28 { kind = s.gesture ?? .fist }
+        angle += (hp.deg - angle) * hug
+        reach += (hp.reach - reach) * hug
+        if hug > 0.3 { kind = .open }
+        var arm = panel
+        arm.translateBy(x: 597, y: 543)
+        arm.rotate(by: .degrees(-angle))
+        var sleeve = arm
+        sleeve.scaleBy(x: 1 + 0.35 * hug, y: reach)
+        F.paint(sleeve, F.sleeve, F.mint, F.jade)
+        F.stroke(sleeve, line(42, 62, 44, 72), F.knit, 8)
+        F.paint(sleeve, F.wrist, F.cream, F.rose)
+        F.paint(sleeve, F.cuff, F.jade, F.knit)
+        arm.translateBy(x: 0, y: 156 * reach)
+        arm.rotate(by: .degrees(angle))
+        if side == caneSide {
+            var stick = arm
+            stick.rotate(by: .degrees(swinging ? -155 * wind - F.caneAngle(cheekY: s.fosterCheekY ?? 449) * strike : -10 * jump))
+            cane = stick
+        }
+        let rest = (1 - max(gesture, hug)) * (wave || panic || s.posing || s.stretching || s.rage > 0.05 || s.stomping ? 0 : 1)
+        arm.rotate(by: .degrees(wave ? sin(ft * 9) * 14 : 65 * rest))
+        let handSize = 0.81 - rest * 0.33 + hug * 0.14
+        arm.scaleBy(x: handSize, y: handSize)
+        hands.append((arm, kind))
+    }
+    var bun = head
+    bun.translateBy(x: 0, y: s.brainDY)
+    bun.rotate(s.brainTilt, around: pt(455, 302))
+    if s.brainHover {
+        bun.scale(1.05, 1.05, around: pt(455, 302))
+        var halo = bun
+        halo.addFilter(.blur(radius: 12))
+        F.stroke(halo, F.bun, F.aura, 20)
+    }
+    s.fosterBunFromWindow = windowTransform.concatenating(bun.transform.inverted())
+    F.paint(bun, F.bun, F.silver, F.hairShade, edge: F.strand)
+    F.stroke(bun, F.bunStrands, F.strand, 8)
+    bun.fill(ellipse(372, 131, 23, 9, rot: -23), with: .color(.white.opacity(0.72)))
+    for x in [243, 667] as [CGFloat] {
+        F.paint(head, ellipse(x, 454, 23, 21), F.cream, F.rose, edge: F.crease)
+    }
+    F.paint(head, F.face, F.cream, F.rose, edge: F.crease)
+    let heat = angerTintAlpha(474, anger: s.anger, rage: s.rage)
+    head.fill(F.face, with: .color(hex(0xFA433D, Double(heat))))
+    F.stroke(head, F.wrinkles, F.crease, 8)
+    let blink = min(1, abs(ft.truncatingRemainder(dividingBy: 4.2) - 0.13) / 0.11)
+    for side in [-1, 1] as [CGFloat] {
+        var half = head
+        half.scale(side, 1, around: pt(455, 0))
+        F.paint(half, F.hairWing, F.silver, F.hairShade, edge: F.strand)
+        F.stroke(half, F.part, F.strand, 8)
+        F.stroke(half, F.cheek, F.crease, 8)
+    }
+    var glasses = head
+    glasses.translateBy(x: 0, y: slip * 22)
+    F.stroke(glasses, line(246, 437, 664, 437), F.ink, 12)
+    for side in [-1, 1] as [CGFloat] {
+        let x = 455 + side * 90
+        F.paint(glasses, ellipse(x, 443, 62, 69), 0xDEEFF0, 0xB4D6DD, edge: F.ink)
+        F.stroke(glasses, ellipse(x, 443, 62, 69), F.ink, 13)
+        let shut = s.eyesRest || s.sleep > 0.5 || s.posing || (!panic && blink < 0.14)
+        if shut {
+            var lid = Path()
+            lid.move(to: pt(x - 25, 443))
+            lid.addQuadCurve(to: pt(x + 25, 443), control: pt(x, s.posing ? 417 : 470))
+            F.stroke(head, lid, F.ink, 10)
+        } else {
+            let openness = panic ? 1.2 : max(0.16, blink * (1 - max(s.squint * 0.85, s.yawn * 0.7, s.bored * 0.56)))
+            let pupil = pt(x + s.look.x * 13, 444 + s.look.y * 11)
+            F.paint(head, ellipse(pupil.x, pupil.y, panic ? 26 : 23, 30 * openness), 0x35465A, 0x222C40)
+            head.fill(ellipse(pupil.x - 7, pupil.y - 8 * openness, 8, 8 * openness), with: .color(.white.opacity(0.80)))
+            if s.anger > 0.1 {
+                F.stroke(head, line(x - side * 27, 425 + 11 * s.anger, x + side * 23, 421 - 12 * s.anger), F.ink, 11)
+            }
+        }
+        glasses.fill(ellipse(x - 25, 403, 13, 8, rot: -32), with: .color(.white.opacity(0.8)))
+    }
+    F.paint(head, F.nose, F.cream, F.rose, edge: F.crease)
+    head.fill(F.nose, with: .color(hex(0xFA433D, Double(heat))))
+    let opening = max(s.mouth, panic ? 1.18 : 0, 1 + s.yawn * 0.3)
+    let wide = smooth01(seg(opening, 1.01, 1.30))
+    var mouth = head
+    mouth.translateBy(x: 455, y: 529)
+    mouth.scaleBy(x: 0.70 + 0.30 * min(1, s.mouth) - wide * 0.39, y: 0.19 + 0.17 * min(1, s.mouth) + wide * 0.77)
+    F.paint(mouth, F.mouth, 0x794A57, 0xA75661)
+    drawAngerVein(head, at: pt(551, 350), t: t, anger: s.anger)
+    if let cane {
+        F.stroke(cane, F.cane, F.ink, 18)
+        F.stroke(cane, line(20, 31, 20, 128), 0x5E6C83, 8)
+        F.stroke(cane, line(19, 133, 26, 133), 0xBAA771, 8)
+    }
+    for (hand, kind) in hands { drawHand(hand, kind: kind, pal: .foster) }
+}
+
 // MARK: - Eduardo
 // Boynuzlarını parlatır (3,4 sn; ortada avuç boynuza değer), burnunu çeker
 // (2,8 sn; iki küçük koklama), sonra ürküp kuyruğunu toplayabilir (3,2 sn).
@@ -5368,7 +5635,7 @@ func tintMatrix(_ c: UInt32, _ k: CGFloat) -> ColorMatrix {
 }
 
 /// Özel ziyaret hareketlerinin ev sahibinde bıraktığı iz
-enum HostMark { case heartCheeks, bite, jelly, snow, sprinkles, ticket, yarn, fur, rope, yolk, feathers, soot, coconut }
+enum HostMark { case heartCheeks, bite, jelly, snow, sprinkles, ticket, yarn, fur, rope, yolk, feathers, soot, coconut, impactStars }
 
 /// Sarılırken kolun omuz pozuna karışma oranı (yalnız yandakine bakan kol)
 func hugArm(_ s: PetState, side: CGFloat, panic: Bool) -> CGFloat { !panic && side == s.hugSide ? s.hug : 0 }
@@ -5533,6 +5800,13 @@ func drawHostMark(_ g: GraphicsContext, t: Double, s: PetState, cf: CharFX) {
     g.opacity = Double(min(1, s.mark * 2))
     func seeded(_ i: Int) -> CGFloat { CGFloat(abs(sin(Double(i) * 12.9898) * 43758.5453).truncatingRemainder(dividingBy: 1)) }
     switch s.markKind {
+    case .impactStars:
+        let cheek = pt(m.x + s.slapSide * span * 0.72, (e0.y + m.y) / 2)
+        for (dx, dy, r) in [(0.0, 0.0, 23.0), (26, -25, 13), (34, 15, 10)] {
+            let star = sparkle(pt(cheek.x + s.slapSide * dx, cheek.y + dy), r, rot: CGFloat(sin(t * 6)) * 0.2)
+            g.fill(star, with: .color(hex(0xFFE678)))
+            g.stroke(star, with: .color(hex(0xB97432)), lineWidth: 4)
+        }
     case .heartCheeks:
         for eye in cf.eyes {
             let side: CGFloat = eye.x < m.x ? -1 : 1
@@ -5766,6 +6040,16 @@ func renderScene(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     var fr = world
     drawParticles(&fr, size: size, s: s, front: true)
     if !s.bodyInFx { drawPetBody(g, size: size, t: t, s: s, front: true); drawHeldBomb(world, t: t, s: s) }
+    // Bastonun ve ayakkabının ev sahibine değen ucu onun önünde, misafirin gövdesi arkada kalır.
+    if let guest = s.guest?.s, guest.charOverride == .foster, !s.bodyInFx,
+       guest.act == .caneSwing || guest.act == .fosterKick, (0.34...0.76).contains(guest.actP) {
+        var contact = world
+        contact.translateBy(x: guest.origin.x - s.origin.x, y: s.origin.y - guest.origin.y)
+        let outer = 220 * kScale * gSize, mid = size.width / 2
+        let x: CGFloat = guest.aimSide > 0 ? mid + outer : 0
+        contact.clip(to: Path(CGRect(x: x, y: 0, width: max(0, mid - outer), height: size.height)))
+        drawFoster(&contact, size: size, t: t, s: guest)
+    }
     // misafir alttaki efekt katmanında: sarılan, dokunan ya da vuran eli ev sahibinin arkasında kalmasın diye burada yalnız elleri yeniden çizilir
     if let gd = s.guest, !s.bodyInFx, gd.s.hug > 0.3 || gd.s.embrace > 0.3 || gd.s.gesture != nil {
         var hg = world
@@ -7325,6 +7609,10 @@ func brainHit(_ p: CGPoint, size: CGSize, s: PetState) -> Bool {
         let sy = kSvgFootY + (p.y - (size.height - kFootPad)) / k - s.headDY - s.brainDY
         return CGRect(x: 305, y: 120, width: 300, height: 150).contains(pt(sx, sy))      // yumak + üstü
     }
+    if (s.charOverride ?? gChar) == .foster {
+        guard let transform = s.fosterBunFromWindow else { return false }
+        return FosterArt.bun.contains(pt(p.x - s.slide, p.y).applying(transform))
+    }
     if gChar == .eduardo {
         let sy = kSvgFootY + (p.y - (size.height - kFootPad)) / k - s.headDY - s.brainDY
         // İki boynuzun arasındaki boşluk da küçük ölçekte erişilebilir kalır.
@@ -8335,6 +8623,7 @@ final class ClaudeCLI {
         case .zombie: who = "Sen DockPet'sin: macOS Dock'unun üstünde yaşayan, beyni açıkta, sevimli ve esprili bir zombi masaüstü asistanı."
         case .fox: who = "Sen Fındık'sın: macOS Dock'unun üstünde yaşayan, kabarık kuyruklu, başında minik bir fındık toka taşıyan, meraklı, oyunbaz ve sevimli bir tilki masaüstü asistanı."
         case .pati: who = "Sen Pati'sin: macOS Dock'unun üstünde yaşayan, krem tüylü, turuncu tekir lekeli, kocaman parlak gözlü, boynunda zilli pembe tasma ve başında lila bir yün yumağı taşıyan, mırıl mırıl, çok tatlı bir kedi yavrusu masaüstü asistanı."
+        case .foster: who = "Sen Madam Foster’sın: macOS Dock’unun üstünde yaşayan, gümüş topuzlu, yuvarlak gözlüklü, bastonlu bir masaüstü asistanısın. Hayali dostlarına evini açarsın. Neşeli, gözü pek ve muzip konuşursun."
         case .eduardo: who = "Sen Eduardo’sun: Dock’ta yaşayan, mor kürklü, iri krem boynuzlu, kuru kafa kemerli bir canavarsın. Biraz ürkek, çok nazik ve korumacısın. Dostlarını sımsıkı kucaklarsın."
         case .haydo: who = "Sen Haydo'sun: macOS Dock'unun üstünde yaşayan, yüksek krem rengi kovboy şapkalı, uzun kızıl bıyıklı, çatık kaşlı, iki oyuncak tabancalı, dışı huysuz içi yumuşacık, kısa boylu bir kovboy masaüstü asistanı. Arada bir 'Haydi bakalım!' dersin."
         case .bidik: who = "Sen Erpiliç'sin: macOS Dock'unun üstünde yaşayan, tarçın renkli tüylü, kocaman kırmızı ibikli, kaslı ve şampiyonluk kemerli, kaslarıyla gurur duyan vücut geliştirmeci ama her şeye panikleyen, çok iyi kalpli bir tavuk masaüstü asistanı. Fırsat buldukça antrenman ve protein önerirsin. Heyecanlanınca 'Gıdaak!' dersin."
@@ -9315,6 +9604,22 @@ func renderPreviews(to dir: String) {
         ("pati_hover", { gChar = .pati; $0.brainHover = true; $0.clipCount = 7; $0.hint = "Pano geçmişi · 7" }),
         ("pati_angry", { s in gChar = .pati; s.anger = 0.8; s.stomping = true; s.mouth = 0.5; s.look = CGPoint(x: 0.3, y: 0.3) }),
         ("pati_nah", { s in gChar = .pati; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15 }),
+        ("foster_idle", { _ in gChar = .foster }),
+        ("foster_look", { gChar = .foster; $0.look = CGPoint(x: 0.9, y: 0.4) }),
+        ("foster_wave", { gChar = .foster; $0.waving = true; $0.mouth = 1.12 }),
+        ("foster_bored", { gChar = .foster; $0.bored = 1; $0.mouth = 0.78; $0.look = CGPoint(x: -0.6, y: 0.5) }),
+        ("foster_rage", { s in gChar = .foster; s.anger = 1; s.rage = 1; s.mouth = 1.3; s.brainDY = -40 }),
+        ("foster_drag", { gChar = .foster; $0.dragging = true; $0.airborne = true; $0.tilt = 12; $0.mouth = 1.12; $0.brainDY = -18 }),
+        ("foster_sleep", { gChar = .foster; $0.sleep = 1; $0.mouth = 0.4 }),
+        ("foster_hover", { gChar = .foster; $0.brainHover = true; $0.clipCount = 7; $0.hint = "Pano geçmişi · 7" }),
+        ("foster_angry", { s in gChar = .foster; s.anger = 0.8; s.stomping = true; s.mouth = 0.5; s.look = CGPoint(x: 0.3, y: 0.3) }),
+        ("foster_nah", { s in gChar = .foster; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15 }),
+        ("foster_cane_windup", { gChar = .foster; $0.act = .caneSwing; $0.actP = 0.34 }),
+        ("foster_cane", { gChar = .foster; $0.act = .caneSwing; $0.actP = 0.48 }),
+        ("foster_kick", { gChar = .foster; $0.act = .fosterKick; $0.actP = 0.50 }),
+        ("foster_specs", { gChar = .foster; $0.act = .adjustSpecs; $0.actP = 0.50 }),
+        ("foster_mouth_04", { gChar = .foster; $0.mouth = 0.4 }),
+        ("foster_mouth_13", { gChar = .foster; $0.mouth = 1.3 }),
         ("eduardo_polish", { gChar = .eduardo; $0.act = .hornPolish; $0.actP = 0.55 }),
         ("eduardo_snuffle", { gChar = .eduardo; $0.act = .snuffle; $0.actP = 0.34 }),
         ("eduardo_tuck", { gChar = .eduardo; $0.act = .tailTuck; $0.actP = 0.5 }),
@@ -9451,6 +9756,8 @@ func renderPreviews(to dir: String) {
               ("haydo_hang_hand", hanging(.haydo, 635, 560, -139, -120))]
     cases += [("komiser_hang_head", hanging(.komiser, 455, 200, 22, 40)), ("komiser_hang_foot", hanging(.komiser, 500, 780, -172, -160)),
               ("komiser_hang_hand", hanging(.komiser, 640, 720, -139, -120))]
+    cases += [("foster_hang_head", hanging(.foster, 455, 176, 22, 40)), ("foster_hang_foot", hanging(.foster, 554, 781, -172, -160)),
+              ("foster_hang_hand", hanging(.foster, 479, 647, -139, -120))]
     cases += [("chibi_hang_head", hanging(.chibi, 455, 156, 22, 40)), ("chibi_hang_foot", hanging(.chibi, 522, 780, -172, -160)),
               ("chibi_hang_hand", hanging(.chibi, 601, 723, -139, -120))]
     cases += [("aira_hang_head", hanging(.aira, 455, 130, 22, 40)), ("aira_hang_foot", hanging(.aira, 500, 780, -172, -160)),
@@ -9498,6 +9805,8 @@ func renderPreviews(to dir: String) {
         gChar = .zombie
         setup(s)
         var wall = walls.first { name.hasSuffix($0.key) }?.value
+        if name.hasSuffix("win_lean") { wall?.minX = half + windowBodyHalf(gChar) * 0.85 }
+        if name.hasSuffix("win_peek") { wall?.maxX = half - windowBodyHalf(gChar) * 0.35 }
         if name.hasSuffix("win_push") {                                  // avuç kenara değsin: önce bir kez çizip avucun yerini bul
             gOpenHands = []
             _ = ImageRenderer(content: PetStill(state: s, t: 1.0)).cgImage
@@ -9554,7 +9863,7 @@ func renderPreviews(to dir: String) {
                               ("visit_punch_zombie", .fist, .zombie), ("visit_punch_blob", .fist, .blob),
                               ("visit_punch_aira", .fist, .aira), ("visit_punch_chibi", .fist, .chibi), ("visit_punch_komiser", .fist, .komiser),
                               ("visit_punch_pati", .fist, .pati), ("visit_punch_fox", .fist, .fox),
-                              ("visit_punch_eduardo", .fist, .eduardo), ("visit_punch_haydo", .fist, .haydo), ("visit_punch_bidik", .fist, .bidik), ("visit_punch_coco", .fist, .coco)] {
+                              ("visit_punch_foster", .fist, .foster), ("visit_punch_eduardo", .fist, .eduardo), ("visit_punch_haydo", .fist, .haydo), ("visit_punch_bidik", .fist, .bidik), ("visit_punch_coco", .fist, .coco)] {
         gSize = 1
         let w: CGFloat = 900, h: CGFloat = 380
         let host = PetState()
@@ -9616,7 +9925,9 @@ func renderPreviews(to dir: String) {
         }
         return (kWinW * 0.62, nil) }
     var moves: [(String, CharKind, CharKind, MoveSetup)] = [
-        ("visit_highfive_chibi", .chibi, .fox, { h, g in g.chibiHighFiveY = chibiHighFivePartnerPalm(.fox).y; hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(.chibi, .fox), nil) }),
+        ("visit_highfive_foster", .foster, .fox, { h, g in g.highFivePalmY = highFivePartnerPalm(.fox).y; hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(.foster, .fox), nil) }),
+        ("visit_poke_foster", .foster, .aira, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 9; return (punchReach(.foster), nil) }),
+        ("visit_highfive_chibi", .chibi, .fox, { h, g in g.highFivePalmY = highFivePartnerPalm(.fox).y; hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(.chibi, .fox), nil) }),
         ("visit_poke_chibi", .chibi, .zombie, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 9; return (punchReach(.chibi), nil) }),
         ("visit_highfive_zombie_aira", .zombie, .aira, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
         ("visit_highfive_blob_komiser", .blob, .komiser, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
@@ -9696,6 +10007,18 @@ func renderPreviews(to dir: String) {
             hand(g, .open); g.gestureSide = 1; h.slapMark = 1; h.slapSide = -1; return (punchReach(.aira), nil) }))
     }
     for hk in [CharKind.blob, .komiser] {
+        for act in [PetAct.caneSwing, .fosterKick] {
+            moves.append(("visit_\(act.rawValue)_\(hk.rawValue)", .foster, hk, { h, g in
+                let contact = FosterArt.contact(act, host: charFX(hk))
+                g.act = act; g.actP = 0.48; g.aimSide = 1; g.fosterCheekY = contact.y
+                if act == .fosterKick {
+                    g.origin.y = FosterArt.kickHeight(g.actP, cheekY: contact.y) * kScale
+                    g.airborne = true
+                }
+                h.slapSide = -1; h.markKind = .impactStars; h.mark = 1; h.mouth = 1.3
+                return (contact.reach, nil)
+            }))
+        }
         moves.append(("visit_giantHeart_\(hk.rawValue)", .chibi, hk, { h, g in
             g.gesture = .open; g.gestureSide = 1; g.gestureP = 0.5
             let face = petWorld(h, 455, charFX(hk).eyes[0].y)
@@ -9969,7 +10292,7 @@ func renderPreviews(to dir: String) {
     }
     m.tab = savedTab
     m.picking = true
-    m.character = .chibi
+    m.character = .foster
     let rc = ImageRenderer(content: SettingsView(m: m).background(Color(white: 0.82)))
     rc.scale = 3
     if let img = rc.nsImage, let tiff = img.tiffRepresentation,
@@ -13233,7 +13556,7 @@ final class PetController: NSObject {
             // koşarak geri gider
             if gu.once(2) {
                 gs.gesture = nil; gs.waving = false; gs.music = 0; gs.rage = 0; gs.hug = 0; gs.hugPartner = nil; gs.tilt = 0
-                gs.act = nil; gs.chibiHighFiveY = nil; gs.chibiTapTarget = nil; gs.embrace = 0; gs.tantrumTime = nil; gs.stretching = false; gs.squint = 0; gu.prop = nil
+                gs.act = nil; gs.highFivePalmY = nil; gs.chibiTapTarget = nil; gs.embrace = 0; gs.tantrumTime = nil; gs.stretching = false; gs.squint = 0; gu.prop = nil
                 state.hug = 0; state.hugPartner = nil
             }
             gs.anger = max(0, gs.anger - dt)
@@ -13330,8 +13653,12 @@ final class PetController: NSObject {
     func guestHighFive(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
         let gs = gu.s, hit = 0.8
         let visitor = gs.charOverride ?? .zombie
-        if visitor == .chibi { gs.chibiHighFiveY = chibiHighFivePartnerPalm(gChar).y }
-        if gChar == .chibi { state.chibiHighFiveY = at < 1.9 ? chibiHighFivePartnerPalm(visitor).y : nil }
+        // İki uyarlanabilir kol karşılaşınca aynı yüksekliği hedefler.
+        let visitorAdapts = visitor == .chibi || visitor == .foster
+        let hostAdapts = gChar == .chibi || gChar == .foster
+        let palmY = highFivePartnerPalm(visitorAdapts && gChar != .chibi ? gChar : visitor).y
+        if visitorAdapts { gs.highFivePalmY = palmY }
+        if hostAdapts { state.highFivePalmY = at < 1.9 ? palmY : nil }
         gs.gestureSide = gu.face
         gs.gesture = at < 1.9 ? .open : nil
         gs.gestureP = steadyHand(at, up: 0.4, down: 1.4)
@@ -13909,6 +14236,27 @@ final class PetController: NSObject {
         }
     }
 
+    // Ziyarette de aynı hazırlık, temas (%48) ve toparlanma oynar; mesafe ev sahibinin yanağına göre değişir.
+    func guestFosterStrike(_ gu: Guest, act: PetAct, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s, p = at / act.duration
+        let contact = FosterArt.contact(act, host: charFX())
+        gs.act = act; gs.actP = min(1, p); gs.aimSide = gu.face; gs.fosterCheekY = contact.y
+        gu.mouthT = (0.34..<0.65).contains(p) ? 1.22 : 1
+        guestLunge(gu, reach: contact.reach, e: lungeEnv(p, from: 0.22, hit: 0.47, hold: 0.58, back: 0.92), dt: dt)
+        if act == .fosterKick {
+            gu.lift = FosterArt.kickHeight(p, cheekY: contact.y) * kScale * gSize
+            gu.vy = 0
+            gs.airborne = gu.lift > 0
+            if gs.airborne { gs.walking = false }
+        }
+        guard gu.once(10, p >= 0.48), outgoing == nil, !state.dragging else { return }
+        state.slapSide = gu.dir; state.markKind = .impactStars; state.mark = 1
+        hostHop(act == .caneSwing ? 230 : 425)
+        headV -= 120; brainV -= 105
+        beginReaction(look: pt(gu.dir, -0.4), mouth: 1.3, for: 0.9)
+        flash = (act == .caneSwing ? "Ah, o baston!" : "Ne çevikmiş!", 0x69C69F, now + 1.8)
+    }
+
     // Boynuzlama: bir ayağını sürter, başını eğer, kısa bir hamlede değip geri çekilir.
     func guestHornBump(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
         let gs = gu.s
@@ -14240,6 +14588,8 @@ final class PetController: NSObject {
         case .snowDive: guestSnowDive(gu, at: at, dt: dt, now: now); return
         case .tailTickle: guestTickle(gu, at: at, dt: dt, now: now, hostHead: hostHead); return
         case .bearHug: guestBearHug(gu, at: at, dt: dt, now: now); return
+        case .caneSwing: guestFosterStrike(gu, act: .caneSwing, at: at, dt: dt, now: now); return
+        case .fosterKick: guestFosterStrike(gu, act: .fosterKick, at: at, dt: dt, now: now); return
         case .hornBump: guestHornBump(gu, at: at, dt: dt, now: now); return
         case .tantrum: guestTantrum(gu, at: at, now: now); return
         case .lasso: guestLasso(gu, at: at, dt: dt, now: now); return
@@ -14500,7 +14850,7 @@ final class PetController: NSObject {
 
     func endGesture() {
         gestureStart = nil
-        state.chibiHighFiveY = nil
+        state.highFivePalmY = nil
         state.gesture = nil
         state.gestureP = 0
     }
@@ -14852,6 +15202,15 @@ final class PetController: NSObject {
                 glyph(["r", "rr", "rrr"].randomElement()!, at: world(455 + .random(in: -60...60), 380), color: 0xFFB066,
                       size: .random(in: 11...14), v: CGVector(dx: .random(in: -10...10), dy: .random(in: 26...40)), life: 1.2)
             }
+        case .caneSwing, .fosterKick:
+            let side: CGFloat = state.facing < 0 ? -1 : 1
+            actLook = pt(side, -0.22)
+            if p > 0.34 && p < 0.65 { actMouth = 1.22 }
+            if once(0, p > 0.46) { brainV -= 85 }
+            if once(1, p > 0.82) { sqV += 0.7 }
+        case .adjustSpecs:
+            actLook = pt(0, 0.8 * sin(p * .pi))
+            if once(0, p > 0.53) { headV -= 58 }
         case .hornPolish:
             actLook = pt(0.6, -0.8)
             if once(0, p > 0.51) { burst(.spark, at: world(655, 244), count: 5, speed: 22...52, life: 0.3...0.55, size: 3...5, colors: [0xD9D99D, 0xE9BBDB]) }
@@ -15100,8 +15459,8 @@ let kVisitPort: UInt16 = 47474
 let kTantrum: Double = 2.6
 /// Sarılırken merkezler arası (1x pt): gövdeler birbirine değer
 let kHugReach: CGFloat = 74
-/// Tam açılmış sağ avuç (merkezden dışarı doğru x, SVG y). Chibi kısa kolunu karşı avucun yüksekliğine uyarlar.
-func chibiHighFivePartnerPalm(_ kind: CharKind) -> CGPoint {
+/// Tam açılmış sağ avuç (merkezden dışarı doğru x, SVG y). Chibi ve Madam Foster karşı avucun yüksekliğine uzanır.
+func highFivePartnerPalm(_ kind: CharKind) -> CGPoint {
     switch kind {
     case .zombie: return pt(336, 603)
     case .blob: return pt(439, 438)
@@ -15110,6 +15469,7 @@ func chibiHighFivePartnerPalm(_ kind: CharKind) -> CGPoint {
     case .pati: return pt(218, 591)
     case .fox: return pt(189, 563)
     case .haydo: return pt(215, 531)
+    case .foster: return pt(337, 450)
     case .eduardo: return pt(482, 439)
     case .bidik: return pt(484, 502)
     case .coco: return pt(369, 434)
@@ -15119,8 +15479,8 @@ func chibiHighFivePartnerPalm(_ kind: CharKind) -> CGPoint {
 
 /// Çak bir beşlikte avuçlar buluşurken merkezler arası (1× pt).
 func highFiveReach(_ a: CharKind, _ b: CharKind) -> CGFloat {
-    if a == .chibi || b == .chibi {
-        return (306 + chibiHighFivePartnerPalm(a == .chibi ? b : a).x) * kScale
+    if a == .chibi || b == .chibi || a == .foster || b == .foster {
+        return (highFivePartnerPalm(a).x + highFivePartnerPalm(b).x) * kScale
     }
     return (punchReach(a) + punchReach(b)) / 2 + 18
 }
@@ -15131,6 +15491,7 @@ func punchReach(_ k: CharKind) -> CGFloat {
     case .aira: return 82
     case .pati: return 84
     case .haydo: return 86
+    case .foster: return 76
     case .fox: return 88
     case .coco: return 82
     default: return 100
@@ -15141,7 +15502,7 @@ enum VisitAction: String, CaseIterable {
     // her karakterde ortak; panelde bu sırayla, gruplara bölünerek
     case wave, heart, dance, highFive, hug, gift, boo, pie, poke, bomb, fist, slap, nah, finger
     // karaktere özel (panelde yalnız o karakter seçiliyken)
-    case bite, flies, jelly, foam, sprinkle, pinkify, ticket, freeze, yarnRoll, rub, snowDive, tailTickle, lasso, tantrum, bearHug, hornBump, eggToss, peck, eggBarrage, flyKick, giantHeart, bakaBaka, coconutThrow, fanCool
+    case bite, flies, jelly, foam, sprinkle, pinkify, ticket, freeze, yarnRoll, rub, snowDive, tailTickle, lasso, tantrum, bearHug, hornBump, eggToss, peck, eggBarrage, flyKick, giantHeart, bakaBaka, coconutThrow, fanCool, caneSwing, fosterKick
     /// Özel hareketin sahibi; ortak hareketlerde nil
     var owner: CharKind? {
         switch self {
@@ -15152,6 +15513,7 @@ enum VisitAction: String, CaseIterable {
         case .ticket, .freeze: return .komiser
         case .yarnRoll, .rub: return .pati
         case .snowDive, .tailTickle: return .fox
+        case .caneSwing, .fosterKick: return .foster
         case .bearHug, .hornBump: return .eduardo
         case .lasso, .tantrum: return .haydo
         case .eggToss, .peck, .eggBarrage, .flyKick: return .bidik
@@ -15180,7 +15542,7 @@ enum VisitAction: String, CaseIterable {
         case .giantHeart, .bearHug, .gift, .hug, .flies, .jelly, .sprinkle, .yarnRoll, .rub, .fanCool: return .heart
         case .boo, .poke, .foam, .ticket, .freeze, .snowDive, .tailTickle, .lasso, .tantrum, .peck: return .dance
         case .bomb: return .pie
-        case .bakaBaka, .hornBump, .pie, .slap, .bite, .eggToss, .eggBarrage, .flyKick, .coconutThrow: return .fist
+        case .caneSwing, .fosterKick, .bakaBaka, .hornBump, .pie, .slap, .bite, .eggToss, .eggBarrage, .flyKick, .coconutThrow: return .fist
         default: return self
         }
     }
@@ -15216,6 +15578,8 @@ enum VisitAction: String, CaseIterable {
         case .tailTickle: return "Gıdıkla"
         case .lasso: return "Kement at"
         case .bearHug: return "Sıkıca Sarılma"
+        case .caneSwing: return PetAct.caneSwing.title
+        case .fosterKick: return PetAct.fosterKick.title
         case .hornBump: return "Boynuzlama"
         case .tantrum: return "Sinir Krizi"
         case .eggToss: return "Yumurta at"
@@ -15255,6 +15619,8 @@ enum VisitAction: String, CaseIterable {
         case .tailTickle: return "wind"
         case .lasso: return "lasso"
         case .bearHug: return "heart.circle.fill"
+        case .caneSwing: return "figure.cane"
+        case .fosterKick: return "figure.kickboxing"
         case .hornBump: return "bolt.fill"
         case .tantrum: return "burst.fill"
         case .eggToss: return "oval.portrait.fill"
@@ -15277,6 +15643,8 @@ enum VisitAction: String, CaseIterable {
         case .heart: return 2.6
         case .dance, .pie, .hug: return 3.2
         case .bearHug: return 3.8
+        case .caneSwing: return PetAct.caneSwing.duration
+        case .fosterKick: return PetAct.fosterKick.duration
         case .hornBump: return 3.0
         case .tantrum: return 4.4
         case .gift: return 3.4
@@ -16799,6 +17167,9 @@ func keyLabel(_ code: UInt32) -> String {
     return "#\(code)"
 }
 
+/// Pencereyle temas mesafesi (1× pt); Madam Foster’ın genişliği kulak hizasında ölçülür.
+func windowBodyHalf(_ character: CharKind) -> CGFloat { character == .foster ? 42 : 54 }
+
 // MARK: - Pencereler: yaslanma, saklanma, itme, sürüklenen pencereyle itilme
 
 /// Başka bir uygulamanın penceresi (Cocoa koordinatı, y yukarı). `prev`: bir önceki okumadaki yeri, `dt`: aradaki süre
@@ -16824,7 +17195,7 @@ struct WinGame {
 }
 
 extension PetController {
-    var bodyHalf: CGFloat { 54 * gSize }
+    var bodyHalf: CGFloat { windowBodyHalf(gChar) * gSize }
 
     /// Tam ekran ya da ekranı neredeyse kaplayan pencere: oyunlara katılmaz (yalnız önündeki pencereleri örtmesi hesaba katılır)
     func isFull(_ w: Win) -> Bool {
