@@ -1264,9 +1264,8 @@ func charFX(_ k: CharKind = gChar) -> CharFX {
     case .coco:
         return CharFX(motes: [0x19B8E6, 0x12B05A, 0xFFB23F, 0xEE4136], accent: 0x1FD3C6, drool: [0xBDEBFA, 0x7FD3EF],
                       dust: 0xC9A574, sigh: 0xD8F3FB, mouthY: 470, brain: pt(455, 160), brainX: 200...710,
-                      brainYs: 90...225, zY: 200, eyes: [pt(403, 280), pt(507, 280)], mouth: pt(455, 470), steamX: (340, 570), steamY: 250...300, top: 78, hand: .coco,
-                      hugRest: pt(630, 548), hugPivot: pt(573, 478), hugHand: pt(573, 648), faceW: 220,
-                  faceH: 130)   // gaga gözlerden 190 aşağıda, uzun boynun arkasında: krema yalnız göz ve gaga bölgesini örtsün
+                      brainYs: 90...225, zY: 200, eyes: [pt(403, 280), pt(507, 280)], mouth: pt(455, 470), steamX: (340, 570), steamY: 250...300, top: 73, hand: .coco,
+                      hugRest: pt(640, 575), hugPivot: pt(573, 478), hugHand: pt(573, 648), faceW: 220, faceH: 130)
     }
 }
 
@@ -4680,7 +4679,7 @@ func drawBidikBeak(_ g: GraphicsContext, s: PetState) {
 // %30-70 şaşı gözler, %70-84 silkelenir, ceviz yere düşer, %84-100 yuvarlanır), cocoRuffle (3 s; %0-15 çömelir, %15-75 hızlı
 // silkinme, yapraklar açılır ve uçuşur, %75-100 yapraklar sarkıp yerine oturur), cocoFlamingo (6 s; %0-18 sol bacak
 // kalkıp katlanır, %20-80 kollar yana açık dengede, %76-90 az kalsın düşer, panik gözü, gaga 1,3; %90-100 ayak iner).
-// Oranlar (SVG): taç 78-380 (göbek 455/300), gözler y 280, boyun 300-428 (görünen gövde 335-404), gaga 400-515, gövde 445-617, bacaklar 600-792.
+// Oranlar (SVG): taç 73-380 (göbek 455/300), gözler y 280, boyun 300-428 (görünen gövde 335-404), gaga 400-515, gövde 445-617, bacaklar 600-792.
 enum CocoArt {
     // Palette (§4)
     static let blue: UInt32 = 0x19B8E6, blueLow: UInt32 = 0x0E8FC0, blueDeep: UInt32 = 0x0A6E9A
@@ -4745,17 +4744,17 @@ enum CocoArt {
         return p
     }
     typealias FrondSpec = (b: CGPoint, c: CGPoint, tip: CGPoint, w: CGFloat)
-    // Right half; 8 per side × 2 = 16 fronds from the hub (455, 300). Crown x 165-745 (580), y 78-380.
+    // Right half; 8 per side × 2 = 16 fronds from the hub (455, 300). Crown x 165-745 (580), y 73-380 (measured top 73).
     // The two lowest fronds start higher and swing out wide, so they droop to ~372 only outside x 385…525 (trunk stays free).
     static let backFronds: [FrondSpec] = [
-        (pt(462, 296), pt(478, 170), pt(532, 86), 34),
-        (pt(466, 298), pt(570, 130), pt(684, 112), 42),
+        (pt(462, 296), pt(478, 170), pt(532, 92), 34),
+        (pt(466, 298), pt(570, 130), pt(684, 118), 42),
         (pt(468, 302), pt(680, 160), pt(745, 262), 42),
         (pt(468, 304), pt(700, 240), pt(728, 372), 38)
     ]
     static let frontFronds: [FrondSpec] = [
-        (pt(458, 298), pt(452, 170), pt(480, 78), 30),
-        (pt(464, 300), pt(520, 150), pt(612, 96), 38),
+        (pt(458, 298), pt(452, 170), pt(480, 84), 30),
+        (pt(464, 300), pt(520, 150), pt(612, 102), 38),
         (pt(468, 304), pt(640, 150), pt(732, 196), 40),
         (pt(468, 306), pt(650, 250), pt(680, 372), 34)
     ]
