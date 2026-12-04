@@ -6739,7 +6739,7 @@ struct CharacterPanel: View {
             }
             .buttonStyle(PressStyle())
             if CharKind.allCases.count > 9 && !m.previewNoScroll {
-                LaneScroll { grid }.frame(height: 3 * 113 + 16)
+                LaneScroll { grid }.frame(height: 3.5 * 113 + 3 * 8)     // 3,5 satır: yarım görünen satır kaydırılabildiğini belli eder (kart 113, ara 8)
             } else {
                 grid
             }
