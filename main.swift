@@ -10446,7 +10446,7 @@ final class PetController: NSObject {
 
     /// Tam ekran katmanına büyük efekt ekler (katmanı açar)
     func addFx(_ f: ScreenFx) {
-        guard effects else { return }
+        guard effects || f.kind != .vignette else { return }     // kalp yağmuru ve patlama hareketin sonucu: Efektler kapalıyken de görünür
         state.fx.append(f)
         showFxLayer()
     }
@@ -10524,7 +10524,7 @@ final class PetController: NSObject {
                 fxIdleSince = nil
             }
         }
-        guard effects else { lastOrigin = f.origin; state.fx.removeAll(); state.particles.removeAll(where: \.wide); return }
+        guard effects else { lastOrigin = f.origin; state.fx.removeAll { $0.kind == .vignette }; state.particles.removeAll(where: \.wide); return }
 
         // ortamda süzülen zehirli zerreler + kabarcıklar
         moteAcc += dt * (state.dragging ? 7 : 3.2)
