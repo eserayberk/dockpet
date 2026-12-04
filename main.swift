@@ -4992,6 +4992,11 @@ func drawBomb(_ g: GraphicsContext, fuse: CGFloat, t: Double) {
     }
 }
 
+/// O karede çizilen açık avuçların parmak uçları, çizim ortasından (`center`, pt) `dir` yönünde en fazla ne kadar uzanıyor
+func openPalmReach(dir: CGFloat, center: CGFloat) -> CGFloat? {
+    gOpenHands.flatMap { t in [pt(-45, -50), pt(45, -50)].map { ($0.applying(t).x - center) * dir } }.max()
+}
+
 /// Avuçta seken bomba (pet penceresinde): o karede çizilen açık avucun üstünden `lift` pt kalkar
 func drawHeldBomb(_ g: GraphicsContext, t: Double, s: PetState) {
     guard let b = s.bomb, s.grab == nil,
@@ -5474,6 +5479,9 @@ final class SettingsModel: ObservableObject {
     @Published var react = true
     @Published var rude = true
     @Published var visitors = true
+    @Published var windows = true
+    @Published var windowPush = false
+    @Published var axTrusted = false
     @Published var hotkeys: [HotkeyRowData] = []
     var previewNoScroll = false                // önizleme: ImageRenderer ScrollView içeriğini çizemez
     @Published var recording: HotkeyAction?
@@ -5497,6 +5505,8 @@ final class SettingsModel: ObservableObject {
     var onReact: () -> Void = {}
     var onRude: () -> Void = {}
     var onVisitors: () -> Void = {}
+    var onWindows: () -> Void = {}
+    var onWindowPush: () -> Void = {}
     var onHotkeyRecord: (HotkeyAction) -> Void = { _ in }
     var onHotkeyToggle: (HotkeyAction) -> Void = { _ in }
     var onHotkeyRun: (HotkeyAction) -> Void = { _ in }
@@ -5653,8 +5663,13 @@ struct SettingsView: View {
                       isOn: m.rude, index: 4, shown: m.shown, action: m.onRude)
             ToggleRow(icon: "figure.walk.arrival", title: "Ziyaretçi kabul et", subtitle: "Ağdaki arkadaşlar gelebilir",
                       isOn: m.visitors, index: 5, shown: m.shown, action: m.onVisitors)
+            ToggleRow(icon: "macwindow", title: "Pencerelerle oynasın", subtitle: "Yaslanır, saklanır, iter",
+                      isOn: m.windows, index: 6, shown: m.shown, action: m.onWindows)
+            ToggleRow(icon: "hand.raised.fingers.spread.fill", title: "Pencereleri gerçekten itsin",
+                      subtitle: m.axTrusted ? "Erişilebilirlik izni var" : "Erişilebilirlik izni ister",
+                      isOn: m.windowPush && m.axTrusted, index: 7, shown: m.shown, action: m.onWindowPush)
             ToggleRow(icon: "sunrise.fill", title: "Açılışta başlat", subtitle: "Bilgisayar açılınca gelir",
-                      isOn: m.autostart, index: 6, shown: m.shown, action: m.onAutostart)
+                      isOn: m.autostart, index: 8, shown: m.shown, action: m.onAutostart)
             UpdateRow(m: m)
         }
     }
@@ -8593,11 +8608,21 @@ struct PetStill: View {
     let t: Double
     var backdrop = false
     var dark = false
+    var wall: (minX: CGFloat, maxX: CGFloat, front: Bool)?    // önizleme: başka uygulamanın penceresi (front: karakteri örter)
     var body: some View {
         Canvas { g, size in renderScene(&g, size: size, t: t, s: state) }
             .frame(width: winSize().width, height: winSize().height)
+            .overlay(alignment: .bottomLeading) { if let w = wall, w.front { fakeWindow(w) } }
+            .background(alignment: .bottomLeading) { if let w = wall, !w.front { fakeWindow(w) } }
             .background(backdrop ? AnyView(DesktopBackdrop(dark: dark)) : AnyView(Color(white: 0.82)))
             .clipped()
+    }
+    func fakeWindow(_ w: (minX: CGFloat, maxX: CGFloat, front: Bool)) -> some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(white: 0.97))
+            .overlay(alignment: .top) { Color(white: 0.86).frame(height: 24) }
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.black.opacity(0.25), lineWidth: 1))
+            .frame(width: w.maxX - w.minX, height: winSize().height * 0.9)
+            .offset(x: w.minX, y: -kFootPad)
     }
 }
 
@@ -8949,12 +8974,32 @@ func renderPreviews(to dir: String) {
         }
     }
 
+    // pencere oyunları (art bible 11): yaslanma, kenardan el sallama, itme, sürüklenen pencereyle devrilme
+    for k in CharKind.allCases {
+        let x = k == .zombie ? "" : k.rawValue + "_"
+        cases += [
+            ("\(x)win_lean", { gChar = k; $0.tilt = 9; $0.look = CGPoint(x: -0.6, y: 0.15); $0.mouth = 0.85 }),
+            ("\(x)win_peek", { gChar = k; $0.waving = true; $0.mouth = 1.12; $0.look = CGPoint(x: 0.8, y: 0) }),
+            ("\(x)win_push", { gChar = k; $0.tilt = 6; $0.gesture = .open; $0.gestureP = 0.5; $0.gestureSide = 1; $0.look = CGPoint(x: 1, y: 0.1) }),
+            ("\(x)win_knocked", { gChar = k; $0.airborne = true; $0.spin = 70; $0.mouth = 1.25; $0.brainDY = -18 }),
+        ]
+    }
+    let half = kWinW / 2
+    let walls: [String: (minX: CGFloat, maxX: CGFloat, front: Bool)] = [
+        "win_lean": (half + 46, kWinW + 20, false), "win_push": (half + 76, kWinW + 20, false), "win_peek": (-20, half - 19, true)]
+
     for (name, setup) in cases {
         let s = PetState()
         gSize = 1
         gChar = .zombie
         setup(s)
-        let r = ImageRenderer(content: PetStill(state: s, t: 1.0, backdrop: CharKind.allCases.contains { $0 != .zombie && name.hasPrefix($0.rawValue + "_") }))
+        var wall = walls.first { name.hasSuffix($0.key) }?.value
+        if name.hasSuffix("win_push") {                                  // avuç kenara değsin: önce bir kez çizip avucun yerini bul
+            gOpenHands = []
+            _ = ImageRenderer(content: PetStill(state: s, t: 1.0)).cgImage
+            if let r = openPalmReach(dir: 1, center: half) { wall?.minX = half + r - 2 }
+        }
+        let r = ImageRenderer(content: PetStill(state: s, t: 1.0, backdrop: CharKind.allCases.contains { $0 != .zombie && name.hasPrefix($0.rawValue + "_") }, wall: wall))
         r.scale = 3
         if let img = r.nsImage, let tiff = img.tiffRepresentation,
            let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
@@ -9727,6 +9772,19 @@ final class PetController: NSObject {
     var rudeOn: Bool {
         didSet { UserDefaults.standard.set(!rudeOn, forKey: "rudeOff") }
     }
+    // pencereler: başka uygulamaların pencereleriyle oyunlar
+    var winOn: Bool {
+        didSet { UserDefaults.standard.set(!winOn, forKey: "windowsOff"); if !winOn { endWinGame() } }
+    }
+    var winPushReal: Bool {                    // Erişilebilirlik izni varsa pencere gerçekten kayar; yoksa itiyormuş gibi yapar
+        didSet { UserDefaults.standard.set(winPushReal, forKey: "windowPush") }
+    }
+    var wins: [Win] = []                       // önden arkaya, Cocoa koordinatında
+    var lastWinPoll: CFTimeInterval = 0
+    var winGame: WinGame?
+    var nextWinGame: CFTimeInterval = CACurrentMediaTime() + .random(in: 40...80)
+    var leanTilt: CGFloat = 0                  // pencereye yaslanırken gövdenin eğildiği açı
+    var lastWinBump: CFTimeInterval = 0
 
     override init() {
         walkMode = UserDefaults.standard.bool(forKey: "walkMode")
@@ -9734,6 +9792,8 @@ final class PetController: NSObject {
         moodOn = !UserDefaults.standard.bool(forKey: "moodOff")
         reactOn = !UserDefaults.standard.bool(forKey: "reactOff")
         rudeOn = !UserDefaults.standard.bool(forKey: "rudeOff")
+        winOn = !UserDefaults.standard.bool(forKey: "windowsOff")
+        winPushReal = UserDefaults.standard.bool(forKey: "windowPush")
         visitorsOn = !UserDefaults.standard.bool(forKey: "visitorsOff")
         blockedVisitors = Set(UserDefaults.standard.stringArray(forKey: "visitBlocked") ?? [])
         gChar = CharKind(rawValue: UserDefaults.standard.string(forKey: "character") ?? "") ?? .zombie
@@ -9793,6 +9853,18 @@ final class PetController: NSObject {
         }
         HotkeyCenter.shared.onFire = { [weak self] in self?.runHotkey($0) }
         settings.onVisitors = { [weak self] in self?.visitorsOn.toggle(); self?.syncSettings() }
+        settings.onWindows = { [weak self] in self?.winOn.toggle(); self?.syncSettings() }
+        settings.onWindowPush = { [weak self] in
+            guard let self else { return }
+            // izin yalnız burada, kullanıcı anahtara basınca istenir; izin yoksa karakter itiyormuş gibi yapar
+            if !AXIsProcessTrusted() {
+                self.winPushReal = true
+                AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+            } else {
+                self.winPushReal.toggle()
+            }
+            self.syncSettings()
+        }
         visitModel.blocked = blockedVisitors
         visitModel.recent = UserDefaults.standard.stringArray(forKey: "visitRecent") ?? []
         visitModel.onSend = { [weak self] in self?.sendVisit($0) }
@@ -10210,7 +10282,7 @@ final class PetController: NSObject {
                 if thrown && vx == 0 { thrown = false; saveX(); nextSwitch = now + 3; walkingNow = false }
             }
 
-            state.tilt += (0 - state.tilt) * min(1, dt * 8)
+            state.tilt += (leanTilt - state.tilt) * min(1, dt * 8)
         }
 
         // yaylar
@@ -10225,6 +10297,7 @@ final class PetController: NSObject {
 
         updateMood(now: now, dt: dt)
         updateAct(now: now, dt: dt)
+        updateWindows(now: now, dt: dt, f: &f)
         updateAnger(now: now, dt: dt, f: &f)
         updateOutgoing(now: now, dt: dt, f: &f)
         updateGuest(now: now, dt: dt)
@@ -10595,7 +10668,7 @@ final class PetController: NSObject {
     }
 
     func updateWalk(now: CFTimeInterval, dt: CGFloat, f: inout NSRect, screen: NSScreen) {
-        guard walkMode, !sleeping, outgoing == nil, guest == nil, bombUntil == nil, state.act == nil, anger < 0.55, rageStart == nil, !menuIsOpen, !settingsIsOpen, !dropIsOpen, !chatIsOpen, dropModel.busy == nil else { state.walking = false; walkingNow = false; return }
+        guard walkMode, winGame == nil, !sleeping, outgoing == nil, guest == nil, bombUntil == nil, state.act == nil, anger < 0.55, rageStart == nil, !menuIsOpen, !settingsIsOpen, !dropIsOpen, !chatIsOpen, dropModel.busy == nil else { state.walking = false; walkingNow = false; return }
         if now >= nextSwitch {
             walkingNow.toggle()
             nextSwitch = now + (walkingNow ? .random(in: 2...5) : .random(in: 2...6))
@@ -10886,6 +10959,10 @@ final class PetController: NSObject {
         if settings.react != reactOn { settings.react = reactOn }
         if settings.rude != rudeOn { settings.rude = rudeOn }
         if settings.visitors != visitorsOn { settings.visitors = visitorsOn }
+        if settings.windows != winOn { settings.windows = winOn }
+        if settings.windowPush != winPushReal { settings.windowPush = winPushReal }
+        let trusted = AXIsProcessTrusted()
+        if settings.axTrusted != trusted { settings.axTrusted = trusted }
         let hc = HotkeyCenter.shared
         let rows = HotkeyAction.allCases.filter(\.active).map { HotkeyRowData(action: $0, label: hc.combos[$0]?.label, on: !hc.off.contains($0),
                                                              failed: hc.failed.contains($0)) }
@@ -13668,6 +13745,15 @@ final class PetController: NSObject {
             anger = 0; angerLevel = 0
             flash = (["Tamam, sakinim 😌", "Peki peki… 😌"].randomElement()!, 0x9BE04A, now + 2.2)
             sqV += 1; headV += 80
+        case .lean, .hide, .pushWindow:
+            if rageStart != nil { finishRage(now) }
+            endGesture()
+            endAct()
+            endWinGame()
+            pollWindows(now, force: true)
+            if !startWinGame(a == .lean ? .lean : a == .hide ? .hide : .push) {
+                flash = ("Yakında uygun pencere yok 🤷", 0xB49CFF, now + 2.2)
+            }
         case .quirk(let q):
             guard q.owner == gChar else { return }
             if rageStart != nil { finishRage(now) }
@@ -13998,12 +14084,18 @@ final class PetController: NSObject {
         add(q)
     }
 
+    /// Boşta ve meşgul değil: kendiliğinden bir numara (tuhaflık ya da pencere oyunu) başlayabilir
+    var idleFree: Bool {
+        !sleeping && !state.dragging && !state.airborne && !menuIsOpen && !settingsIsOpen && !clipIsOpen
+            && !dropIsOpen && !chatIsOpen && activeReminder == nil && claudeWaiting.isEmpty && dropModel.busy == nil
+            && !chatModel.busy && state.yawn < 0.01 && !state.dropHover && anger < 0.25 && rageStart == nil && outgoing == nil && guest == nil && bombUntil == nil
+            && state.act == nil && winGame == nil
+    }
+
     func updateAct(now: CFTimeInterval, dt: CGFloat) {
         guard let a = state.act else {
             // boşta, meşgul değilken ara ara bir tuhaflık
-            let free = moodOn && !sleeping && !state.dragging && !state.airborne && !menuIsOpen && !settingsIsOpen && !clipIsOpen
-                && !dropIsOpen && !chatIsOpen && activeReminder == nil && claudeWaiting.isEmpty && dropModel.busy == nil
-                && !chatModel.busy && state.yawn < 0.01 && !state.dropHover && anger < 0.25 && rageStart == nil && outgoing == nil && guest == nil && bombUntil == nil
+            let free = moodOn && idleFree
             if !free { nextAct = max(nextAct, now + 12) }
             if free && now > nextAct {
                 nextAct = now + .random(in: 50...110)
@@ -16101,12 +16193,350 @@ func keyLabel(_ code: UInt32) -> String {
     return "#\(code)"
 }
 
+// MARK: - Pencereler: yaslanma, saklanma, itme, sürüklenen pencereyle itilme
+
+/// Başka bir uygulamanın penceresi (Cocoa koordinatı, y yukarı). `prev`: bir önceki okumadaki yeri, `dt`: aradaki süre
+struct Win { let id: Int; let pid: pid_t; let r: CGRect; let prev: CGRect; let dt: CGFloat }
+
+enum WinPlay { case lean, hide, push }
+
+struct WinGame {
+    let kind: WinPlay
+    let id: Int
+    let s: CGFloat             // pencerenin hangi kenarı (-1 sol, 1 sağ): yaslanırken/iterken karakter bu kenarın dışında, saklanırken içinde
+    var edge: CGFloat          // kenarın son bilinen x'i
+    var phase = 0              // 0 yerine yürüyor · 1 oynuyor (saklanma: 1 içeri giriyor, 2 saklı, 3 çıkıyor)
+    var until: CFTimeInterval = 0
+    var nextPeek: CFTimeInterval = 0
+    var peekUntil: CFTimeInterval = 0
+    var peeking = false
+    var pushed: CGFloat = 0
+    var reach: CGFloat = 0     // itişte avucun karakterin ortasından uzandığı en uzak yer (pt): avuç kenara değsin
+    var ax: AXUIElement?       // gerçekten itilecek pencere (Erişilebilirlik izni)
+    var axStart: CGPoint = .zero
+    var axMax: CGFloat = 0
+}
+
+extension PetController {
+    var bodyHalf: CGFloat { 54 * gSize }
+
+    /// Tam ekran ya da ekranı neredeyse kaplayan pencere: oyunlara katılmaz (yalnız önündeki pencereleri örtmesi hesaba katılır)
+    func isFull(_ w: Win) -> Bool {
+        guard let v = NSScreen.screens.first(where: { $0.frame.intersects(w.r) })?.visibleFrame else { return false }
+        return w.r.width >= v.width * 0.9 && w.r.height >= v.height * 0.9
+    }
+
+    /// Cocoa dikdörtgeninin CG/AX (sol üst köşe, y aşağı) konumu
+    func cgOrigin(_ r: CGRect) -> CGPoint { CGPoint(x: r.minX, y: (NSScreen.screens.first?.frame.maxY ?? 0) - r.maxY) }
+
+    /// Pencereleri okur. İzin gerekmez: yalnız konum ve sahip okunur, pencere adı okunmaz.
+    /// Fare basılıyken ya da pencere oyunu sürerken sık, yoksa seyrek.
+    func pollWindows(_ now: CFTimeInterval, force: Bool = false) {
+        let busy = NSEvent.pressedMouseButtons & 1 != 0 || winGame != nil
+        guard force || now - lastWinPoll > (busy ? 0.05 : 0.3) else { return }
+        let dt = CGFloat(max(0.01, now - lastWinPoll))
+        lastWinPoll = now
+        let top = NSScreen.screens.first?.frame.maxY ?? 0
+        var old: [Int: CGRect] = [:]
+        for w in wins { old[w.id] = w.r }
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let me = getpid()
+        wins = list.compactMap { d in
+            guard (d[kCGWindowLayer as String] as? Int) == 0, (d[kCGWindowAlpha as String] as? Double ?? 1) > 0.1,
+                  let pid = d[kCGWindowOwnerPID as String] as? pid_t, pid != me,
+                  let id = d[kCGWindowNumber as String] as? Int,
+                  let b = d[kCGWindowBounds as String] as? NSDictionary, let cg = CGRect(dictionaryRepresentation: b),
+                  cg.width >= 120, cg.height >= 80 else { return nil }
+            let r = CGRect(x: cg.minX, y: top - cg.maxY, width: cg.width, height: cg.height)
+            return Win(id: id, pid: pid, r: r, prev: old[id] ?? r, dt: dt)
+        }
+    }
+
+    func updateWindows(now: CFTimeInterval, dt: CGFloat, f: inout NSRect) {
+        guard (winOn || winGame != nil) && !petHidden && outgoing == nil else { endWinGame(); return }
+        let before = lastWinPoll
+        pollWindows(now)
+        if lastWinPoll != before && !state.dragging && !state.airborne { windowBumps(now, f: &f) }
+        if winGame != nil {
+            updateWinGame(now: now, dt: dt, f: &f)
+        } else if !(winOn && walkMode && idleFree) {                     // kendiliğinden yalnız gezinirken
+            nextWinGame = max(nextWinGame, now + 10)
+        } else if now > nextWinGame {
+            nextWinGame = now + 30                                          // uygun pencere yoksa yarım dakika sonra yine bakar
+            startWinGame([.lean, .lean, .hide, .push].randomElement()!)
+        }
+    }
+
+    /// Kullanıcının sürüklediği pencerenin kenarı karakterin içinden geçerse onu iter; hızlıysa devirir.
+    /// Yukarıdan inen alt kenar kafaya çarparsa ezer.
+    func windowBumps(_ now: CFTimeInterval, f: inout NSRect) {
+        guard NSEvent.pressedMouseButtons & 1 != 0 else { return }
+        let foot = f.minY + kFootPad, head = foot + svgHeight(charFX().top), h = bodyHalf
+        let hidingIn = winGame?.kind == .hide ? winGame?.id : nil       // saklandığı pencere çekilince "Böö!" olur, itmez
+        for w in wins where w.id != hidingIn && !isFull(w) && w.r.minY < foot + svgHeight(400) && w.r.maxY > foot + 10 {
+            // sağ kenar sağa ya da sol kenar sola gidiyor (pencere gövdesi kenarın arkasında): karakteri önüne katar
+            for (e, e0, d) in [(w.r.maxX, w.prev.maxX, CGFloat(1)), (w.r.minX, w.prev.minX, -1)] {
+                let c = f.midX, v = (e - e0) / w.dt
+                guard v * d > 40, (e - c) * d > -h, (e0 - c) * d < h * 0.5 else { continue }
+                if sleeping { wake(startle: true) }
+                endAct()
+                endWinGame()
+                let wanted = f.origin.x + e + d * h - c
+                let l = xLimits(currentScreen(for: f), f)
+                f.origin.x = max(l.lo, min(l.hi, wanted))
+                if abs(f.origin.x - wanted) > 1 {                        // ekran kenarıyla pencere arasında sıkıştı
+                    if now - lastWinBump > 0.4 {
+                        lastWinBump = now
+                        bonk(side: d, speed: max(600, abs(v)), at: pt(f.midX + d * h, foot + svgHeight(400)))
+                    }
+                    continue
+                }
+                state.facing = -d
+                thrown = true                                             // durunca yeri kaydedilir
+                if abs(v) > 900 {                                         // sert çarptı: havalanıp takla atar, inince başı döner
+                    vx = max(-2400, min(2400, v * 0.9))
+                    vy = 420 * max(0.35, gSize)
+                    punchSpin = d * 540
+                    sqV -= 2; headV -= 200; brainV -= 300
+                    if now - lastWinBump > 0.6 { flash = (["Hey! 😵", "Dikkat! 💥", "Ayy! 😵‍💫"].randomElement()!, 0xFFB547, now + 1.6) }
+                    lastWinBump = now
+                    addAnger(0.12, reason: .thrown)
+                } else {
+                    vx = v
+                    if now - lastWinBump > 1.5 {
+                        flash = (["Hop hop! 😠", "İtme beni! 😤", "Yer mi kalmadı?! 😒"].randomElement()!, 0xFF8A4A, now + 1.6)
+                        addAnger(0.05, reason: .shake)
+                    }
+                    lastWinBump = now
+                }
+            }
+            let c = f.midX
+            if w.r.minY < w.prev.minY - 2, w.prev.minY >= head - 4, w.r.minY < head, w.r.minX < c + h, w.r.maxX > c - h, now - lastWinBump > 0.6 {
+                lastWinBump = now
+                sqV += 3; headV += 220; brainV += 320
+                flash = (["Ezildim! 🫠", "Kafam! 😵", "Ay tepem! 💢"].randomElement()!, 0xFFB547, now + 1.6)
+                addAnger(0.08, reason: .shake)
+            }
+        }
+    }
+
+    /// En yakın uygun pencere kenarını seçip oyunu başlatır. Uygun pencere: Dock hizasına kadar inen, karakterden uzun,
+    /// kullanılacak kenarı önündeki başka bir pencerenin altında kalmayan
+    @discardableResult
+    func startWinGame(_ k: WinPlay) -> Bool {
+        let f = petFrame, screen = currentScreen(for: f), sf = screen.frame, l = xLimits(screen, f)
+        let foot = f.minY + kFootPad, top = foot + svgHeight(charFX().top), mid = foot + svgHeight(400), h = bodyHalf
+        var best: (w: Win, s: CGFloat, d: CGFloat)?
+        for (i, w) in wins.enumerated() where !isFull(w) && w.r.minY <= foot + 6 && w.r.maxY >= top + 10 && w.r.width > h * 4 {
+            for s: CGFloat in k == .hide ? [1] : [-1, 1] {               // saklanınca hep sağ kenardan bakar: el sallayan sağ el görünsün
+                let edge = s > 0 ? w.r.maxX : w.r.minX
+                let x = edge + s * h * (k == .hide ? 1.2 : 0.85)          // yürüyeceği yer: kenarın dışı
+                // ekranda görünür olmalı: kenar karakterin boyu boyunca, durduğu yer ve (saklanırken) arkasına gireceği alan
+                let ys = [foot + 4, mid, top]
+                var spots = ys.map { CGPoint(x: edge - s * 4, y: $0) } + ys.map { CGPoint(x: x, y: $0) }
+                if k == .hide { spots += ys.flatMap { y in [0.5, 1.4, 2.2].map { CGPoint(x: edge - s * h * $0, y: y) } } }
+                let ox = x - f.width / 2
+                guard ox >= l.lo, ox <= l.hi, edge > sf.minX + 2, edge < sf.maxX - 2,
+                      !wins[..<i].contains(where: { o in spots.contains { o.r.contains($0) } }) else { continue }
+                let d = abs(x - f.midX)
+                if d < 900 && d < best?.d ?? .infinity { best = (w, s, d) }
+            }
+        }
+        guard let b = best else { return false }
+        endAct()
+        walkingNow = false
+        winGame = WinGame(kind: k, id: b.w.id, s: b.s, edge: b.s > 0 ? b.w.r.maxX : b.w.r.minX)
+        return true
+    }
+
+    func endWinGame() {
+        guard let g = winGame else { return }
+        winGame = nil
+        if panel.level != .statusBar {                                   // saklanırken pencerenin arkasındaydı
+            panel.level = .statusBar
+            if panel.isVisible && !petHidden { panel.orderFrontRegardless() }
+        }
+        if g.kind == .push && state.gesture == .open { endGesture() }
+        if g.peeking { greetUntil = 0 }
+        leanTilt = 0
+        actLook = nil
+        actMouth = nil
+        state.walking = false
+        nextWinGame = CACurrentMediaTime() + .random(in: 120...200)      // biri bitince en az 2 dakika yenisi yok
+        saveX()
+    }
+
+    /// Pencere oyununda bir yere yürür; varınca true
+    func winWalk(to x: CGFloat, dt: CGFloat, f: inout NSRect) -> Bool {
+        let d = x - f.midX
+        if abs(d) < 2 { f.origin.x += d; state.walking = false; return true }
+        state.facing = d > 0 ? 1 : -1
+        f.origin.x += state.facing * min(abs(d), 70 * max(0.4, gSize) * dt)
+        state.walking = true
+        state.walkPhase += dt * 12
+        actLook = nil
+        return false
+    }
+
+    func updateWinGame(now: CFTimeInterval, dt: CGFloat, f: inout NSRect) {
+        guard var g = winGame else { return }
+        if state.dragging || sleeping || state.act != nil || rageStart != nil || menuIsOpen || state.airborne {
+            let found = g.kind == .hide && g.phase >= 2
+            endWinGame()
+            if found { flash = ("Buldun beni! 😆", 0xB49CFF, now + 2) }
+            return
+        }
+        let foot = f.minY + kFootPad, mid = foot + svgHeight(400), h = bodyHalf
+        let w = wins.first { $0.id == g.id && $0.r.minY <= foot + 10 }      // hâlâ ekranda ve Dock hizasına iniyor
+        let edge = w.map { g.s > 0 ? $0.r.maxX : $0.r.minX }
+        defer { if winGame != nil { winGame = g } }
+
+        switch g.kind {
+        case .lean:
+            if g.phase == 0 {
+                guard let edge else { endWinGame(); return }
+                g.edge = edge
+                guard winWalk(to: edge + g.s * h * 0.85, dt: dt, f: &f) else { return }
+                g.phase = 1
+                g.until = now + .random(in: 8...14)
+                leanTilt = -g.s * 9                                        // sırtını kenara verir
+                actLook = CGPoint(x: g.s * 0.6, y: 0.15)
+                actMouth = 0.85
+                sqV += 0.6
+            } else if edge.map({ abs($0 - g.edge) > 3 }) ?? true {        // pencere çekildi: sendeler
+                endWinGame()
+                state.tilt = -g.s * 26
+                headV -= 160; brainTiltV += -g.s * 120; sqV -= 1
+                flash = (["Hop! 😳", "Duvarım nereye gitti?! 😳", "Az kalsın düşüyordum! 😵"].randomElement()!, 0xFFB547, now + 1.8)
+            } else if now > g.until {
+                endWinGame()
+                sqV += 0.5
+            }
+
+        case .hide:
+            guard let w, let edge else {
+                if g.phase == 0 { endWinGame() } else { winBoo(now) }       // pencere kapandı ya da küçüldü
+                return
+            }
+            let hideX = edge - g.s * h * 1.4, outX = edge + g.s * h * 1.2
+            switch g.phase {
+            case 0:
+                guard winWalk(to: outX, dt: dt, f: &f) else { return }
+                panel.level = .normal                                          // gerçekten pencerenin arkasına geçer: örtmeyi sistem yapar
+                panel.order(.below, relativeTo: g.id)
+                g.phase = 1
+            case 1:
+                guard winWalk(to: hideX, dt: dt, f: &f) else { return }
+                g.phase = 2
+                g.edge = edge
+                g.until = now + .random(in: 25...40)
+                g.nextPeek = now + .random(in: 2.5...5)
+            case 2:
+                if abs(edge - g.edge) > 30 || (!g.peeking && !w.r.contains(CGPoint(x: f.midX, y: mid))) { winBoo(now); return }   // pencere çekildi
+                if now > g.until && !g.peeking { g.phase = 3; return }
+                if g.peeking {
+                    if g.peekUntil == 0 {
+                        guard winWalk(to: edge + g.s * h * 0.35, dt: dt, f: &f) else { return }
+                        g.peekUntil = now + 1.8
+                        greetUntil = g.peekUntil                              // kenardan el sallar
+                        actLook = CGPoint(x: g.s * 0.8, y: 0)
+                    } else if now > g.peekUntil {
+                        actLook = nil
+                        guard winWalk(to: hideX, dt: dt, f: &f) else { return }
+                        g.peeking = false
+                        g.peekUntil = 0
+                        g.nextPeek = now + .random(in: 3...6)
+                    }
+                } else if now > g.nextPeek {
+                    g.peeking = true
+                }
+            default:
+                guard winWalk(to: outX, dt: dt, f: &f) else { return }
+                endWinGame()
+                flash = ("Ce-ee! 👀", 0xB49CFF, now + 2)
+                jump()
+            }
+
+        case .push:
+            if g.phase == 0 {
+                guard let w, let edge else { endWinGame(); return }
+                g.edge = edge
+                guard winWalk(to: edge + g.s * h * 0.85, dt: dt, f: &f) else { return }
+                g.phase = 1
+                state.facing = -g.s
+                actLook = CGPoint(x: -g.s, y: 0.1)
+                leanTilt = -g.s * 6
+                startGesture(.open, side: -g.s)                               // açık avuçla itiş itiş
+                let sf = currentScreen(for: f).frame
+                if winPushReal && AXIsProcessTrusted() && w.r.size != sf.size, let ax = axWindow(w) {
+                    // ekran kenarına dayalı pencere de itilir: en fazla %30'u ekran dışına taşar
+                    let room = (g.s > 0 ? w.r.minX - sf.minX : sf.maxX - w.r.maxX) + w.r.width * 0.3
+                    g.axMax = min(60, max(0, room))
+                    if g.axMax >= 8 { g.ax = ax.e; g.axStart = ax.origin }          // AX'in kendi köşesinden kaydırılır
+                }
+            } else if gestureStart == nil || state.gesture != .open {
+                endWinGame()
+                flash = g.ax != nil ? (["Oh be, yer açıldı 😌", "İşte böyle! 💪"].randomElement()!, 0x9BE04A, now + 2)
+                                    : (["Iıh… kıpırdamıyor 😣", "Çok ağır bu! 😩"].randomElement()!, 0xFFB547, now + 2)
+            } else {
+                // avuç kenara değsin: kolu kısa olan yaklaşır, uzun olan geri durur
+                if state.gestureP > 0.2, let r = openPalmReach(dir: -g.s, center: panel.frame.width / 2 + state.slide) { g.reach = max(g.reach, r) }
+                if g.reach > 0 { f.origin.x += (g.edge + g.s * (g.reach - 2) - f.midX) * min(1, dt * 6) }
+                if let ax = g.ax, NSEvent.pressedMouseButtons & 1 == 0 {
+                    let off = g.axMax * smooth01((state.gestureP - 0.18) / 0.62), delta = off - g.pushed
+                    if delta >= 1 {
+                        g.pushed = off
+                        g.edge -= g.s * delta                                      // karakter kenarın peşinden gider
+                        var p = CGPoint(x: g.axStart.x - g.s * off, y: g.axStart.y)
+                        if let v = AXValueCreate(.cgPoint, &p) { AXUIElementSetAttributeValue(ax, kAXPositionAttribute as CFString, v) }
+                    }
+                } else if g.ax == nil {
+                    actSweat(now)                                              // izin yok: zorlanır ama pencere kıpırdamaz
+                }
+            }
+        }
+    }
+
+    /// Saklandığı pencere çekildi: "Böö!"
+    func winBoo(_ now: CFTimeInterval) {
+        endWinGame()
+        flash = ("Böö! 👻", 0xB49CFF, now + 2)
+        poseUntil = now + 1.4
+        jump()
+        burst(.spark, at: world(455, 300), count: 14, speed: 80...240, life: 0.5...0.9, size: 3...6,
+              colors: [0xFFFFFF, 0xC9B3FF, 0xFFF3A0], up: true)
+    }
+
+    /// CG penceresinin Erişilebilirlik karşılığı: aynı uygulamada ortası aynı yerde olan pencere.
+    /// Köşe karşılaştırılmaz: CG sınırları AX çerçevesinden birkaç pt içeride olabiliyor (görünmez kenar payı).
+    func axWindow(_ w: Win) -> (e: AXUIElement, origin: CGPoint)? {
+        let app = AXUIElementCreateApplication(w.pid)
+        var v: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &v) == .success, let list = v as? [AXUIElement] else { return nil }
+        let o = cgOrigin(w.r), mid = CGPoint(x: o.x + w.r.width / 2, y: o.y + w.r.height / 2)
+        func value<T>(_ e: AXUIElement, _ attr: String, _ type: AXValueType, _ zero: T) -> T? {
+            var r: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(e, attr as CFString, &r) == .success, let r, CFGetTypeID(r) == AXValueGetTypeID() else { return nil }
+            var out = zero
+            return AXValueGetValue(r as! AXValue, type, &out) ? out : nil
+        }
+        for e in list {
+            guard let p = value(e, kAXPositionAttribute, .cgPoint, CGPoint.zero), let sz = value(e, kAXSizeAttribute, .cgSize, CGSize.zero),
+                  abs(p.x + sz.width / 2 - mid.x) < 3, abs(p.y + sz.height / 2 - mid.y) < 3,
+                  abs(sz.width - w.r.width) < 30, abs(sz.height - w.r.height) < 30 else { continue }
+            return (e, p)
+        }
+        return nil
+    }
+}
+
 /// Kısayol eylemleri. Karakterin bütün boşta tuhaflıkları (`PetAct.forChar`) buraya kendiliğinden girer:
 /// yeni tuhaflık ekleyince ayrıca kısayol yazmak gerekmez, `PetAct.title` yeter.
 enum HotkeyAction: Hashable, CaseIterable {
     case rage, nah, finger, fist, angerUp, calm
+    case lean, hide, pushWindow                 // pencere oyunları
     case quirk(PetAct)
-    static let allCases: [HotkeyAction] = [.rage, .nah, .finger, .fist, .angerUp, .calm]
+    static let allCases: [HotkeyAction] = [.rage, .nah, .finger, .fist, .angerUp, .calm, .lean, .hide, .pushWindow]
         + CharKind.allCases.flatMap { PetAct.forChar($0).map(HotkeyAction.quirk) }
     /// Kayıt anahtarı (UserDefaults, `DockPet --hotkey <ad>`)
     var rawValue: String {
@@ -16117,6 +16547,9 @@ enum HotkeyAction: Hashable, CaseIterable {
         case .fist: return "fist"
         case .angerUp: return "angerUp"
         case .calm: return "calm"
+        case .lean: return "winLean"
+        case .hide: return "winHide"
+        case .pushWindow: return "winPush"
         case .quirk(let q): return q.rawValue
         }
     }
@@ -16136,6 +16569,9 @@ enum HotkeyAction: Hashable, CaseIterable {
         case .fist: return "Yumruk sallama"
         case .angerUp: return "Sinirlendir"
         case .calm: return "Sakinleştir"
+        case .lean: return "Pencereye yaslan"
+        case .hide: return "Pencerenin arkasına saklan"
+        case .pushWindow: return "Pencereyi it"
         case .quirk(let q): return q.title
         }
     }
@@ -16147,6 +16583,9 @@ enum HotkeyAction: Hashable, CaseIterable {
         case .fist: return "hand.raised.fill"
         case .angerUp: return "thermometer.high"
         case .calm: return "heart.fill"
+        case .lean: return "macwindow"
+        case .hide: return "eye.fill"
+        case .pushWindow: return "hand.raised.fingers.spread.fill"
         case .quirk: return "sparkles"
         }
     }
@@ -16154,10 +16593,11 @@ enum HotkeyAction: Hashable, CaseIterable {
         switch self {
         case .nah, .finger, .fist: return "El hareketleri"
         case .quirk: return "Numaralar"
+        case .lean, .hide, .pushWindow: return "Pencereler"
         default: return "Öfke"
         }
     }
-    static let groups = ["El hareketleri", "Öfke", "Numaralar"]
+    static let groups = ["El hareketleri", "Öfke", "Numaralar", "Pencereler"]
     /// Tuhaflıklar karakterdeki sırasıyla ⌃⌥1, ⌃⌥2 …
     var defaultCombo: KeyCombo? {
         let k: Int
@@ -16168,6 +16608,9 @@ enum HotkeyAction: Hashable, CaseIterable {
         case .fist: k = kVK_ANSI_Y
         case .angerUp: k = kVK_ANSI_A
         case .calm: k = kVK_ANSI_S
+        case .lean: k = kVK_ANSI_L
+        case .hide: k = kVK_ANSI_H
+        case .pushWindow: k = kVK_ANSI_P
         case .quirk(let q):
             let digits = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
             guard let o = q.owner, let i = PetAct.forChar(o).firstIndex(of: q), i < digits.count else { return nil }

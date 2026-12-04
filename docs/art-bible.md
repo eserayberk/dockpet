@@ -252,6 +252,7 @@ Ayarlardaki karakter paneli, ziyaret paneli ve ziyaret önizlemeleri `CharKind.a
 | `visit_pie_x`, `visit_slap_x` | Krema yüzü kaplıyor, el izi yanakta |
 | `visit_punch_x`, `visit_highfive_…`, `visit_poke_…` | Yumruk ve parmak yüze değiyor, avuçlar buluşuyor |
 | `visit_hug_x_pati`, `visit_hug_x_komiser`, `visit_hug_x_blob` | İki el de yandakinin omzunda ya da üst kolunda; yüzde, gözde ya da havada değil |
+| `x_win_lean`, `x_win_peek`, `x_win_push`, `x_win_knocked` (zombide önek yok) | Sırtını pencere kenarına vermiş; kenardan bakarken sallayan el pencerenin dışında görünüyor; açık avuç pencere kenarına değiyor; devrilirken takla atıyor |
 | `settings_characters` | Karakter kartı panelde düzgün |
 
 Önizleme otomatik geçmez; her birine gözle bakmak zorunludur. Bir karakterin önizlemesi eksikse `renderPreviews`'e ekle.
