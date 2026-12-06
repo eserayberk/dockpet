@@ -12,6 +12,7 @@ final class VisitModel: ObservableObject {
     @Published var selected: String?
     @Published var text = ""
     @Published var status: (text: String, bad: Bool)?
+    var attachJob: UUID?                       // son ek seçimi: geç biten ses sıkıştırması eskisinin yerine geçmesin
     @Published var sending = false
     @Published var showIP = false
     @Published var ip = ""
@@ -25,7 +26,7 @@ final class VisitModel: ObservableObject {
     @Published var youtube: String?                // ya da YouTube video kimliği
     @Published var audio: VisitAudio?              // ya da ses
     var hasAttachment: Bool { image != nil || file != nil || youtube != nil || audio != nil }
-    func clearAttachment() { image = nil; file = nil; youtube = nil; audio = nil }
+    func clearAttachment() { image = nil; file = nil; youtube = nil; audio = nil; attachJob = nil }   // bekleyen ses sıkıştırması da düşer
     @Published var dropTarget = false
     @Published var showGIFs = false               // GIF seçici açık
     let gifs = GifPicker()

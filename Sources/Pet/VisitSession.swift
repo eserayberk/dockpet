@@ -81,7 +81,7 @@ final class VisitSession {
     /// Kendi karakteri başka bir Mac'te (ya da yolda); nil: evde
     private(set) var outgoing: Outgoing?
     private(set) var guest: Guest?
-    private var lastVisitFrom: [String: CFTimeInterval] = [:]
+    private(set) var lastVisitFrom: [String: CFTimeInterval] = [:]   // 8 sn kuralı; eskiler eklerken budanır
     var visitorsOn: Bool {
         didSet { defaults.set(!visitorsOn, forKey: "visitorsOff") }
     }
@@ -247,7 +247,7 @@ final class VisitSession {
                                    src: .hostPort(host: addr, port: port), token: id))
         }
         if let d = m.snd {
-            guard let a = VisitAudio.validate(d, name: m.sname ?? "ses") else { return VisitMsg(t: "no", reason: "Sesi kabul edemedim (çalınamıyor ya da 5 MB'tan büyük)") }
+            guard let a = VisitAudio.validate(d, name: m.sname ?? "ses") else { return VisitMsg(t: "no", reason: "Sesi kabul edemedim (çalınamıyor ya da 1 MB'tan büyük)") }
             gift = .audio(a)
         }
         if let s = m.yt {
@@ -256,6 +256,7 @@ final class VisitSession {
         }
         let shakeOnly = act.rude && !h.rudeOn                      // ev sahibinin kuralı: nah/orta parmak yerine yumruk sallanır
         if shakeOnly { act = .fist }
+        lastVisitFrom = lastVisitFrom.filter { now - $0.value < 8 }
         lastVisitFrom[from] = now
         var recent = model.recent.filter { $0 != from }
         recent.insert(from, at: 0)
