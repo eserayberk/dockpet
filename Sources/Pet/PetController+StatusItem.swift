@@ -21,7 +21,7 @@ extension PetController {
         petHidden.toggle()
         hideItem?.title = petHidden ? "Göster" : "Gizle"
         guard petHidden else { panel.orderFrontRegardless(); return }
-        closeSettings(); closeMenu(); closeChat(); closeClipboard(); closeDrop(); closeVisit()
+        popups.dismiss(); closeMenu()
         hideFxLayer()
         panel.orderOut(nil)
     }

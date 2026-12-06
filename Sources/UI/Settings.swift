@@ -28,9 +28,7 @@ final class SettingsModel: ObservableObject {
     @Published var remOn: [ReminderKind: Bool] = [:]
     @Published var remMin: [ReminderKind: Int] = [:]
     @Published var waterToday = 0
-    @Published var tab: SettingsTab = SettingsTab(rawValue: UserDefaults.standard.string(forKey: "settingsTab") ?? "") ?? .general {
-        didSet { UserDefaults.standard.set(tab.rawValue, forKey: "settingsTab") }
-    }
+    @Published var tab: SettingsTab = .general     // son sekme Popups'ta saklanır
     @Published var shown = false
     @Published var tailX: CGFloat = 0          // ok ucunun kart merkezinden kayması
     @Published var size: CGFloat = 1

@@ -27,7 +27,7 @@ extension PetController {
     func eatYouTube(_ url: URL) {
         guard dropModel.busy == nil else { brainV -= 120; return }
         if let e = SummaryCache.shared.get(url) {                  // daha önce özetlendiyse hemen göster
-            closeMenu(); closeSettings(); closeClipboard(); closeChat()
+            closeMenu()
             dropModel.reset([url])
             dropModel.title = e.title
             dropModel.resultTitle = "Video özeti"
@@ -42,9 +42,6 @@ extension PetController {
             return
         }
         closeMenu()
-        closeSettings()
-        closeClipboard()
-        closeChat()
         dropModel.reset([url])
         sqV += 2.6
         headV += 140

@@ -6,84 +6,31 @@ extension PetController {
     // MARK: Ziyaret: gönderen taraf
 
     func openVisit() {
-        guard !visitIsOpen else { return }
-        closeSettings(); closeClipboard(); closeDrop(); closeChat(); closeMenu()
-        visitIsOpen = true
-        walkingNow = false
-        state.walking = false
-        visitModel.status = nil
-        visitModel.shown = false
-        let p = KeyPanel(contentRect: NSRect(origin: .zero, size: visitWindowSize()),
-                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        p.isOpaque = false
-        p.backgroundColor = .clear
-        p.hasShadow = false
-        p.level = .statusBar
-        p.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-        p.hidesOnDeactivate = false
-        p.isMovable = false
-        let host = VisitHostView(rootView: VisitView(m: visitModel))
-        host.model = visitModel
-        host.onImage = { [weak self] d, n in self?.attachImage(d, name: n) }
-        host.onFile = { [weak self] u in self?.attachFile(u) }
-        p.contentView = host
-        p.onCancel = { [weak self] in
+        let esc = { [weak self] in
             guard let self else { return }
             if self.visitModel.showGIFs { self.visitModel.showGIFs = false } else { self.closeVisit() }   // Esc: önce seçiciden geri
         }
-        visitPanel = p
-        positionVisit()
-        p.orderFrontRegardless()
-        p.makeKey()
-        DispatchQueue.main.async { [weak self] in self?.visitModel.shown = true }
-        brainV -= 200
-        sqV += 0.8
+        guard popups.open(.visit, card: visitModel, onCancel: esc, {
+            closeMenu()
+            visitModel.status = nil
+            brainV -= 200
+            sqV += 0.8
+            let host = VisitHostView(rootView: VisitView(m: visitModel))
+            host.model = visitModel
+            host.onImage = { [weak self] d, n in self?.attachImage(d, name: n) }
+            host.onFile = { [weak self] u in self?.attachFile(u) }
+            return host
+        }) else { return }
         // ⌘V: panoda resim (dosya, veri ya da resim bağlantısı) varsa eklenir; yoksa yazı metin kutusuna normal yapıştırılır
-        visitKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
-            guard let self, self.visitIsOpen, e.window === self.visitPanel,
+        popups.watch(NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            guard let self, self.visitIsOpen, e.window === self.popups.window(.visit),
                   e.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, e.charactersIgnoringModifiers == "v",
                   self.pasteVisitImage(strict: true) else { return e }
             return nil
-        }
-        visitMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
-            self?.closeVisit()
-        }
+        })
     }
 
-    func closeVisit() {
-        guard visitIsOpen else { return }
-        visitIsOpen = false
-        visitModel.shown = false
-        visitModel.showIP = false
-        visitModel.showGIFs = false
-        visitModel.peerQuery = ""
-        visitModel.showRecent = false
-        visitModel.showBlocked = false
-        if let m = visitMonitor { NSEvent.removeMonitor(m); visitMonitor = nil }
-        if let m = visitKeyMonitor { NSEvent.removeMonitor(m); visitKeyMonitor = nil }
-        visitModel.dropTarget = false
-        nextSwitch = CACurrentMediaTime() + 2
-        let p = visitPanel
-        visitPanel = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { p?.orderOut(nil) }
-    }
-
-    func positionVisit() {
-        guard let p = visitPanel else { return }
-        let f = petFrame
-        let screen = currentScreen(for: f)
-        let charTop = f.minY + kFootPad + svgHeight(charFX().top) + 6
-        let size = fitPopup(p, cap: visitWindowSize().height, screen: screen, charTop: charTop)
-        let minX = screen.visibleFrame.minX + 4 - kCardPad
-        let maxX = screen.visibleFrame.maxX - size.width - 4 + kCardPad
-        let x = max(minX, min(maxX, f.midX - size.width / 2))
-        let maxY = screen.visibleFrame.maxY - size.height + kCardPad
-        let y = min(maxY, charTop - kCardPad)
-        let tail = max(-kVisitCardWidth / 2 + 26, min(kVisitCardWidth / 2 - 26, f.midX - (x + size.width / 2)))
-        if abs(visitModel.tailX - tail) > 0.5 { visitModel.tailX = tail }
-        let o = NSPoint(x: round(x), y: round(y))
-        if p.frame.origin != o { p.setFrameOrigin(o) }
-    }
+    func closeVisit() { popups.close(.visit) }
 
     /// Sürüklenen/yapıştırılan/seçilen resmi ziyarete ekler (gönderilebilir boyuta getirir)
     func attachImage(_ data: Data, name: String, direct: Bool = false) {
@@ -225,7 +172,7 @@ extension PetController {
         NSApp.activate(ignoringOtherApps: true)
         op.begin { [weak self] r in
             guard r == .OK, let u = op.url, let self else { return }
-            defer { self.visitPanel?.makeKey() }
+            defer { self.popups.window(.visit)?.makeKey() }
             if UTType(filenameExtension: u.pathExtension)?.conforms(to: .image) != true { self.attachFile(u); return }
             guard FileChef.fileSize(u) <= 64 * 1024 * 1024, let d = try? Data(contentsOf: u) else {
                 self.visitModel.status = ("Dosya okunamadı ya da çok büyük", true); return
