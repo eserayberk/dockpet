@@ -1,8 +1,8 @@
 import SwiftUI
 
-extension PetController {
+extension PetController: BombHost {
     /// Bomba oyunu: misafir fitili yanan bombayı ev sahibinin avucuna fırlatır, kıkırdayıp kaçar.
-    /// Bomba artık ev sahibinde (catchBomb): kBombTime içinde başkasına atmazsa patlar.
+    /// Bomba artık ev sahibinde (BombGame.catchBomb): kBombTime içinde başkasına atmazsa patlar.
     func guestBomb(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
         let gs = gu.s, k = max(0.6, gSize), throwAt = 0.6, fly = 0.6
         gs.gestureSide = gu.face
@@ -19,7 +19,7 @@ extension PetController {
             gu.prop = nil
         }
         if gu.once(91, at >= throwAt + fly) {
-            if outgoing == nil { catchBomb(side: gu.dir) } else { addFx(ScreenFx(kind: .boom, p: to, life: 1.2, size: 70 * k, color: 0)) }
+            if outgoing == nil { bombGame.catchBomb(side: gu.dir) } else { addFx(ScreenFx(kind: .boom, p: to, life: 1.2, size: 70 * k, color: 0)) }
         }
         if at > throwAt + fly + 0.2 && now > gu.nextGlyph {                     // misafir kıkırdar
             gu.nextGlyph = now + 0.35
@@ -29,40 +29,31 @@ extension PetController {
         }
     }
 
-    /// Bomba ev sahibinin avucuna düştü: süre başlar (yeniden atılınca karşıda baştan başlar)
-    func catchBomb(side: CGFloat) {
-        let now = CACurrentMediaTime()
+    // MARK: BombHost (fitil, sekiş ve sayım BombGame'de; burada görsel etkileri)
+
+    func bombCaught(now: CFTimeInterval) {
         if sleeping { wake(startle: true) }
         endAct()
-        bombUntil = now + kBombTime; bombSide = side; bombPhase = 0; bombHops = 0; bombCount = 0
         sqV += 1.2; headV -= 140; brainV -= 200
         infoFlash("Bomba sende! 😱 \(Int(kBombTime)) sn içinde birine at!", 0xFF8A3D, now + 3)
     }
 
-    /// Elde bomba: korkuyla avucunda sektirir, süre azaldıkça hızlanır; süre dolunca patlar
-    func updateBomb(now: CFTimeInterval, dt: CGFloat) {
-        guard let end = bombUntil else { if state.bomb != nil { state.bomb = nil }; return }
-        let left = end - now
-        guard left > 0 else { explodeBomb(now); return }
+    /// Elde bomba: korkuyla avucunda sektirir, gözü bombada, terler
+    func bombTick(_ held: (lift: CGFloat, fuse: CGFloat, side: CGFloat), u: CGFloat, hop: Bool, count: Int?, now: CFTimeInterval) {
+        let bombSide = held.side
         if sleeping { wake(startle: false) }
         if state.act != nil { endAct() }
-        let hurry = CGFloat(1 - left / kBombTime)
-        bombPhase += Double(dt * (1.6 + 2.4 * hurry))
-        let u = CGFloat(bombPhase.truncatingRemainder(dividingBy: 1))
-        if Int(bombPhase) != bombHops {                                       // avuca her düşüşte irkilir
-            bombHops = Int(bombPhase)
+        if hop {
             sqV += 0.35; headV += 50
             if Int.random(in: 0..<3) == 0 {
                 glyph(["Sıcak!", "Ay ay!", "Aaa!", "Uf!"].randomElement()!, at: world(455 - bombSide * 150, 170), color: 0xFF8A3D,
                       size: 12, v: CGVector(dx: -bombSide * 20, dy: 40), life: 1)
             }
         }
-        let sec = Int(ceil(left))
-        if sec <= 3 && sec != bombCount {                                     // son üç saniye sayılır
-            bombCount = sec
+        if let sec = count {
             glyph("\(sec)", at: world(455, 140), color: 0xFF3A1E, size: 20, v: CGVector(dx: 0, dy: 50), life: 0.9)
         }
-        state.bomb = (lift: 4 * u * (1 - u) * (18 + 12 * hurry), fuse: CGFloat(left / kBombTime), side: bombSide)
+        state.bomb = held
         if state.dragging { state.gesture = nil } else { state.gesture = .open; state.gestureSide = bombSide; state.gestureP = 0.16 }
         gestureStart = nil
         reactLook = CGPoint(x: bombSide * 0.7, y: -0.3 - 1.2 * u * (1 - u))      // gözü bombada
@@ -72,9 +63,8 @@ extension PetController {
     }
 
     /// Süre doldu: büyük patlama, yüz is olur, başı döner
-    func explodeBomb(_ now: CFTimeInterval) {
+    func bombExploded(side bombSide: CGFloat, now: CFTimeInterval) {
         let c = world(455 + bombSide * 230, 300), k = max(0.6, gSize)
-        bombUntil = nil
         state.bomb = nil
         endGesture()
         addFx(ScreenFx(kind: .boom, p: c, life: 1.4, size: 120 * k, color: 0))

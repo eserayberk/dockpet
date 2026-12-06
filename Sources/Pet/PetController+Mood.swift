@@ -26,7 +26,7 @@ extension PetController {
     }
 
     func fallAsleep(away: Bool) {
-        guard !sleeping, guest == nil, bombUntil == nil else { return }   // misafir karşısındayken ya da elde bombayla uyumaz
+        guard !sleeping, guest == nil, !bombGame.holding else { return }   // misafir karşısındayken ya da elde bombayla uyumaz
         let now = CACurrentMediaTime()
         if walkingNow { saveX() }
         sleeping = true

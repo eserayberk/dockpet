@@ -192,7 +192,7 @@ extension PetController {
         updateAnger(now: now, dt: dt, f: &f)
         updateOutgoing(now: now, dt: dt, f: &f)
         updateGuest(now: now, dt: dt)
-        updateBomb(now: now, dt: dt)
+        bombGame.update(now: now, dt: dt)
         updateHostEscape(dt: dt, frame: &f)
         updateReactions(now: now, dt: dt)
         updateMouth(now: now, dt: dt)
