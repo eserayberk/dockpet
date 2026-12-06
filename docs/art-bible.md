@@ -258,6 +258,8 @@ Ayarlardaki karakter paneli, ziyaret paneli, kısayollar, baş dönmesi yıldız
 
 Önizleme otomatik geçmez; her birine gözle bakmak zorunludur. Bir karakterin önizlemesi eksikse karakterin `previews` ya da `visitPreviews` listesine ekle.
 
+Neyin değiştiğini görmek için tabanla karşılaştır: `scripts/check.sh` bu dalı ve `origin/main`'deki tabanı derleyip önizlemelerini piksel piksel kıyaslar; `FARK` satırları değişen önizlemeleri ve en büyük kanal farkını verir, ±1 yuvarlamadır. İki klasörü elle kıyaslamak için `swift scripts/pngdiff.swift <taban> <yeni>`. `--render` her çalıştırmada aynı PNG'leri üretir (rastgelelik önizlemenin adından tohumlanır, saat sabittir): aynı kodla çıkan fark gerçektir. Önizleme kurulumunda `.random` kullanma; parçacık tohumu `Particle.seed` kendiliğinden sabitlenir.
+
 ## 12. Yasaklar ve son kontrol listesi
 
 **Yasak:**
