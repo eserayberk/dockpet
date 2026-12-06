@@ -187,7 +187,7 @@ extension PetController {
         state.brainTilt = max(-25, min(25, state.brainTilt + brainTiltV * dt))
 
         mood.update(now: now, dt: dt)
-        updateAct(now: now, dt: dt)
+        quirks.update(now: now, dt: dt)
         windows.update(now: now, dt: dt, f: &f)
         temper.update(now: now, dt: dt, f: f)
         updateOutgoing(now: now, dt: dt, f: &f)
