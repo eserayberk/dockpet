@@ -29,13 +29,14 @@ Kural dili:
 ## 2. Üretim sırası
 
 1. **Kavram.** Tek cümlelik kimlik, tıklanan objenin ne olduğu (3. bölüm, "beyin") ve palet rolleri.
-2. **Palet ve şekiller.** Renkler ve sabit `Path`'ler tek bir `enum <Ad>Art` içinde durur; ikinci bir palet ya da şekil enum'u açma. Karakterin dosyalarında üst düzeyde tanımladığın başka her ad karakterin adını taşır: tür ve sabit `<Ad>…`, fonksiyon `<ad>…`, `draw<Ad>…` ya da `paint<Ad>…` (`airaHead`, `drawFoxEyes`, `BidikEggs`). İki istisna: ev sahibi izi ve getirilen nesne çizimi izin adını taşır (`paint<İz>Mark`, `paint<Nesne>Prop`; bu adların tekliğini `--render` denetler), `private` adlar da dosyada kalır. Bütün karakterler tek ad alanında derlenir: kısa ya da genel adlar (`Z`, `AK`, `paintBrain`) çakışır ve kime ait oldukları adlarından okunmaz.
-3. **İskelet.** `drawX`'i 6. bölümdeki `skeleton(&g, …)` çağrısıyla başlat. Ayak ortası (455, 792) SVG koordinatına oturmalı.
-4. **Parçalar.** 5. bölümdeki katman sırasıyla gövde, bacaklar, kollar, kafa, yüz ve tıklanan obje.
-5. **Hâller.** 7. bölümdeki her `PetState` alanına tepki ver.
-6. **Ortak ziyaret hareketleri.** 8. bölümdeki gereksinimleri karşıla.
-7. **Kayıt.** 10. bölümdeki iki dosyayı ve `Registry.swift`'teki iki satırı yaz. `CharacterDef`'in zorunlu alanlarını derleyici, adların tekliğini `--render` denetler.
-8. **Doğrulama.** 11. bölümdeki önizlemeleri çıkarıp tek tek bak. 12. bölümdeki listeyi işaretle; sayıları `DockPet --audit <case>` ölçer.
+2. **Kurulum.** Koddaki ilk adım: `scripts/new-character.sh <case> <Ad>` karakterin klasörünü, iki dosyasını ve `Registry.swift`'teki iki satırını yazar (10. bölüm). Bu dosyaları elle açma. Çizim dosyası bu sırayı izleyen, derlenen bir iskelettir; yer tutucular `// DOLDUR:` ile işaretlidir.
+3. **Palet ve şekiller.** Renkler ve sabit `Path`'ler tek bir `enum <Ad>Art` içinde durur; ikinci bir palet ya da şekil enum'u açma. Karakterin dosyalarında üst düzeyde tanımladığın başka her ad karakterin adını taşır: tür ve sabit `<Ad>…`, fonksiyon `<ad>…`, `draw<Ad>…` ya da `paint<Ad>…` (`airaHead`, `drawFoxEyes`, `BidikEggs`). İki istisna: ev sahibi izi ve getirilen nesne çizimi izin adını taşır (`paint<İz>Mark`, `paint<Nesne>Prop`; bu adların tekliğini `--render` denetler), `private` adlar da dosyada kalır. Bütün karakterler tek ad alanında derlenir: kısa ya da genel adlar (`Z`, `AK`, `paintBrain`) çakışır ve kime ait oldukları adlarından okunmaz.
+4. **İskelet.** `drawX`'i 6. bölümdeki `skeleton(&g, …)` çağrısıyla başlat. Ayak ortası (455, 792) SVG koordinatına oturmalı.
+5. **Parçalar.** 5. bölümdeki katman sırasıyla gövde, bacaklar, kollar, kafa, yüz ve tıklanan obje.
+6. **Hâller.** 7. bölümdeki her `PetState` alanına tepki ver.
+7. **Ortak ziyaret hareketleri.** 8. bölümdeki gereksinimleri karşıla.
+8. **Kayıt.** 10. bölümdeki kayıt noktalarını doldur: `// DOLDUR:` yazan her satırı doldurup işareti sil. `CharacterDef`'in zorunlu alanlarını derleyici, adların tekliğini `--render`, kalan yer tutucuları `swift test` denetler.
+9. **Doğrulama.** 11. bölümdeki önizlemeleri çıkarıp tek tek bak. 12. bölümdeki listeyi işaretle; sayıları `DockPet --audit <case>` ölçer.
 
 ## 3. Zorunlu teknik kurallar
 
@@ -226,6 +227,13 @@ Her tuhaflığı ve özel hareketi önce bir satırda tarif et: süre, anahtar a
 
 Ortak kod hiçbir karakterin adını yazmaz. Bir karakter kendi klasöründeki iki dosyadır, kayıtta da iki satırı vardır. Örnek için `Sources/Characters/Eduardo/`'ya bak.
 
+**Kurulum** (zorunlu): bu iki dosyayı ve iki satırı elle yazma, `scripts/new-character.sh <case> <Ad>` yazar (ör. `scripts/new-character.sh mantar Mantarcık`). `<case>` küçük harfli ASCII bir addır: `CharKind` case'i ve ayarlarda, ziyaret mesajlarında saklanan ham değer, sonradan değişmez. Klasör adı baş harfi büyük hâlidir (`Mantar`). Script önce adı denetler: geçerli bir ad mı, var olan bir karakter ya da kodda tanımlı bir ad mı, koyacağı tuhaflık, hareket ve önizleme adları başka yerde var mı. Sonra:
+- `<Ad>Art.swift`'e art bible iskeletini yazar: bu belgeye uyan, derlenen yer tutucu bir çizim. dockpet-character skill'inde `integrate.py` bu dosyayı her turda baştan yazar; elle çiziyorsan üstüne çiz.
+- `<Ad>.swift`'e aşağıdaki tablonun alanlarını Eduardo'nun düzeninde yazar: kimlik (Türkçe ekler ünlü uyumuyla tahmin edilir), üç tuhaflık, iki özel ziyaret hareketi, önizlemeler.
+- `Registry.swift`'e iki satırı ekler (listenin sonuna).
+
+Doldurulacak her yer `// DOLDUR: <ne yazılacak>` diye işaretlidir. İskelet derlenir, `--render` ve `--audit` çalışır; önizlemeye bakarak ilerlersin. Ama tek bir işaret kaldıkça `swift test` (`RegistryTests.testNoScaffoldPlaceholders`), dolayısıyla `scripts/check.sh` geçmez ve PR açılmaz. Test her yer tutucuyu dosyası, satırı ve ne yazılacağıyla sayar: `Karakter iskeleti bitmedi, doldurup işareti sil: Sources/Characters/Mantar/Mantar.swift:11 sohbet kişiliği (art bible §10)`. İşareti ancak yerini doldurunca sil. Tuhaflık ve hareket adları kesinleşince `CompatibilityTests`'teki üç listeye de ekle (AGENTS.md §4). Kurulumu geri almak: `git checkout Sources/Characters/Registry.swift && rm -r Sources/Characters/<Ad>`.
+
 | Yer | Ne yazılır |
 | --- | --- |
 | `Characters/Registry.swift` | `enum CharKind`'a `case x` (yeri Ayarlar'daki sırayı belirler) ve `def`'e `case .x: return .x`. Ham değer ayarlarda ve ziyarette saklanır: sonradan değiştirme |
@@ -285,7 +293,7 @@ Neyin değiştiğini görmek için tabanla karşılaştır: `scripts/check.sh` b
 - [ ] 13 ortak ziyaret hareketi, misafir ve ev sahibi olarak çalışıyor: yüz çapaları, `HandPal`, el hareketi açısı, `punchReach`.
 - [ ] Sarılma: `hugRest`, `hugPivot`, `hugHand` verildi, kol döngüsü `hugPose`'u kullanıyor; Pati, Komiser ve Mochi ile iki el de omuzda.
 - [ ] İki özel ziyaret hareketi var; ev sahibi izi yalnız ev sahibinin çapalarıyla yerleşiyor, eski sürümler için yedeği tanımlı.
-- [ ] 10. bölümdeki bütün kayıt noktaları dolduruldu.
+- [ ] 10. bölümdeki bütün kayıt noktaları dolduruldu; `// DOLDUR:` işareti kalmadı (`swift test`).
 - [ ] 11. bölümdeki bütün önizlemelere bakıldı.
 
 **Ölçüm:** `DockPet.app/Contents/MacOS/DockPet --audit <case>` (önce `./build.sh`; karakter verilmezse hepsi) listedeki sayıları ölçer ve her biri için PASS/FAIL ile ölçülen değeri yazar; biri geçmezse çıkış kodu 1'dir. Pozlar `--render`'ınkilerdir. Ölçtükleri:
