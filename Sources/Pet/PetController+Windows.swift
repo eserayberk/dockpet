@@ -11,8 +11,8 @@ extension PetController: WindowGamesHost {
     var visiting: Bool { outgoing != nil }
     var hasGuest: Bool { guest != nil }
     var hasBomb: Bool { bombGame.holding }
-    var winInterrupted: Bool { state.dragging || mood.sleeping || state.act != nil || rageStart != nil || menuIsOpen || state.airborne }
-    var openGestureP: CGFloat? { gestureStart != nil && state.gesture == .open ? state.gestureP : nil }
+    var winInterrupted: Bool { state.dragging || mood.sleeping || state.act != nil || temper.rageStart != nil || menuIsOpen || state.airborne }
+    var openGestureP: CGFloat? { temper.gestureStart != nil && state.gesture == .open ? state.gestureP : nil }
 
     func winScreen(for f: NSRect) -> (frame: CGRect, lo: CGFloat, hi: CGFloat) {
         let s = currentScreen(for: f), l = xLimits(s, f)
@@ -86,7 +86,7 @@ extension PetController: WindowGamesHost {
             panel.level = .statusBar
             if panel.isVisible && !petHidden { panel.orderFrontRegardless() }
         }
-        if g.kind == .push && state.gesture == .open { endGesture() }
+        if g.kind == .push && state.gesture == .open { temper.endGesture() }
         state.pushing = false
         if g.peeking { greetUntil = 0 }
         actLook = nil
@@ -137,7 +137,7 @@ extension PetController: WindowGamesHost {
             state.facing = -s
             actLook = CGPoint(x: -s, y: 0.1)
             state.pushing = true
-            startGesture(.open, side: -s)
+            temper.startGesture(.open, side: -s)
         case .strain:
             actSweat(now)
         }

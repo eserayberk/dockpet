@@ -44,7 +44,7 @@ extension PetController {
     var idleFree: Bool {
         !mood.sleeping && !state.dragging && !state.airborne && !menuIsOpen && !settingsIsOpen && !clipIsOpen
             && !dropIsOpen && !chatIsOpen && reminders.active == nil && claudeWaiting.isEmpty && dropModel.busy == nil
-            && !chatModel.busy && state.yawn < 0.01 && !state.dropHover && anger < 0.25 && rageStart == nil && outgoing == nil && guest == nil && !bombGame.holding
+            && !chatModel.busy && state.yawn < 0.01 && !state.dropHover && temper.anger < 0.25 && temper.rageStart == nil && outgoing == nil && guest == nil && !bombGame.holding
             && state.act == nil && windows.game == nil
     }
 
@@ -101,7 +101,7 @@ extension PetController {
             return
         }
         if k == "rage" {                                         // test: DockPet --mood rage → öfke nöbeti
-            startRage()
+            temper.startRage()
             return
         }
         switch k {
@@ -121,17 +121,15 @@ extension PetController {
             return
         case "debug":                                            // tanı: DockPet --mood debug → Console'a durum yazar
             let wide = state.particles.filter(\.wide)
-            let line = "katman=\(fxShown) fx=\(state.fx.count) genis=\(state.particles.filter(\.wide).count) patlama=\(rageStart != nil) öfke=\(anger) idle=\(fxIdleSince.map { now - $0 } ?? -1) giden=\(outgoing.map { "\($0.phase)" } ?? "-") misafir=\(guest.map { "\($0.act.rawValue)@\(Int($0.x))" } ?? "-") bomba=\(bombGame.until.map { String(format: "%.1f", $0 - now) } ?? "-") is=\(state.markKind == .soot ? String(format: "%.2f", state.mark) : "-") panel=\(Int(petFrame.minX)) görünür=\(panel.isVisible) eşler=\(visitModel.peers.map(\.name)) durum=\(visitModel.status?.text ?? "-")\n"
+            let line = "katman=\(fxShown) fx=\(state.fx.count) genis=\(state.particles.filter(\.wide).count) patlama=\(temper.rageStart != nil) öfke=\(temper.anger) idle=\(fxIdleSince.map { now - $0 } ?? -1) giden=\(outgoing.map { "\($0.phase)" } ?? "-") misafir=\(guest.map { "\($0.act.rawValue)@\(Int($0.x))" } ?? "-") bomba=\(bombGame.until.map { String(format: "%.1f", $0 - now) } ?? "-") is=\(state.markKind == .soot ? String(format: "%.2f", state.mark) : "-") panel=\(Int(petFrame.minX)) görünür=\(panel.isVisible) eşler=\(visitModel.peers.map(\.name)) durum=\(visitModel.status?.text ?? "-")\n"
             if let h = FileHandle(forWritingAtPath: NSTemporaryDirectory() + "dockpet-debug.txt") { h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); h.closeFile() }
             else { try? line.write(toFile: NSTemporaryDirectory() + "dockpet-debug.txt", atomically: true, encoding: .utf8) }
-            NSLog("DockPet debug: katman=\(fxShown) fx=\(state.fx.map { "\($0.kind)/\(Int($0.age * 10))/\(Int($0.life * 10))" }) genis=\(wide.count) \(Set(wide.map { "\($0.kind)" })) patlama=\(rageStart != nil) öfke=\(anger) idle=\(fxIdleSince.map { now - $0 } ?? -1)")
+            NSLog("DockPet debug: katman=\(fxShown) fx=\(state.fx.map { "\($0.kind)/\(Int($0.age * 10))/\(Int($0.life * 10))" }) genis=\(wide.count) \(Set(wide.map { "\($0.kind)" })) patlama=\(temper.rageStart != nil) öfke=\(temper.anger) idle=\(fxIdleSince.map { now - $0 } ?? -1)")
             return
         case "anger": addAnger(0.3, reason: .test); return           // test: DockPet --mood anger (3-4 kez → patlama)
         case "nah", "finger", "fist":                              // test: DockPet --mood nah|finger|fist
-            anger = max(anger, 0.7); angerLevel = 2; lastAngerAt = now
-            nextGesture = now + 4
-            startGesture(PetGesture(rawValue: k)); return
-        case "calm": soothe(1); angerLevel = 0; return
+            temper.provoke(PetGesture(rawValue: k)); return
+        case "calm": soothe(1); return                               // öfke 0 olunca kademe de 0 olur
         case "lowbattery": lastBattery = (12, false); infoFlash("Şarjım bitiyor… 🪫 %12", 0xFFB547, CACurrentMediaTime() + 3); return
         default: break
         }

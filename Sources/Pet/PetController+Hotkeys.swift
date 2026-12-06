@@ -12,23 +12,17 @@ extension PetController {
         mood.poke()
         switch a {
         case .rage:
-            startRage()
+            temper.startRage()
         case .nah, .finger, .fist:
-            if rageStart != nil { finishRage(now) }
-            anger = max(anger, 0.7); angerLevel = 2; lastAngerAt = now
-            nextGesture = now + 4
-            startGesture(PetGesture(rawValue: a.rawValue))
+            if temper.rageStart != nil { temper.finishRage(now) }
+            temper.provoke(PetGesture(rawValue: a.rawValue))
         case .angerUp:
-            if rageStart == nil { addAnger(0.3, reason: .hotkey) }
+            if temper.rageStart == nil { addAnger(0.3, reason: .hotkey) }
         case .calm:
-            if rageStart != nil { finishRage(now) }
-            endGesture()
-            anger = 0; angerLevel = 0
-            flash = (["Tamam, sakinim 😌", "Peki peki… 😌"].randomElement()!, 0x9BE04A, now + 2.2)
-            sqV += 1; headV += 80
+            temper.calm()
         case .lean, .hide, .pushWindow:
-            if rageStart != nil { finishRage(now) }
-            endGesture()
+            if temper.rageStart != nil { temper.finishRage(now) }
+            temper.endGesture()
             endAct()
             windows.end()
             windows.poll(now, force: true)
@@ -37,8 +31,8 @@ extension PetController {
             }
         case .quirk(let q):
             guard q.owner == gChar else { return }
-            if rageStart != nil { finishRage(now) }
-            endGesture()
+            if temper.rageStart != nil { temper.finishRage(now) }
+            temper.endGesture()
             endAct()
             startAct(q)
             actManual = state.act == q

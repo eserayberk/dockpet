@@ -45,7 +45,7 @@ extension PetController {
             guard let id = VisitGift.youtubeID(s) else { return VisitMsg(t: "no", reason: "YouTube bağlantısı kabul edilmedi") }
             gift = .youtube(id)
         }
-        let shakeOnly = act.rude && !rudeOn                             // ev sahibinin kuralı: nah/orta parmak yerine yumruk sallanır
+        let shakeOnly = act.rude && !temper.rudeOn                      // ev sahibinin kuralı: nah/orta parmak yerine yumruk sallanır
         if shakeOnly { act = .fist }
         lastVisitFrom[from] = now
         var recent = visitModel.recent.filter { $0 != from }
@@ -257,7 +257,7 @@ extension PetController {
         gs.gesture = at < 1.9 ? .open : nil
         gs.gestureP = steadyHand(at, up: 0.4, down: 1.4)
         guestLunge(gu, reach: highFiveReach(gs.charOverride ?? .fallback, gChar), e: lungeEnv(at, from: 0.35, hit: hit, hold: 1.2, back: 1.7), dt: dt)
-        if gu.once(11, at > 0.15) && outgoing == nil { startGesture(.open, side: gu.dir) }     // ev sahibi de avucunu kaldırır
+        if gu.once(11, at > 0.15) && outgoing == nil { temper.startGesture(.open, side: gu.dir) }  // ev sahibi de avucunu kaldırır
         guard gu.once(12, at >= hit) else { return }
         let mid = pt((petWorld(gs, 455, 300).x + hostHead.x) / 2, hostHead.y + 20 * gSize)
         wideGlyph("Şak!", at: mid, color: 0xFFB547, size: 18 * max(0.6, gSize), v: CGVector(dx: 0, dy: 60), life: 0.9)

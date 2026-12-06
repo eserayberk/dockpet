@@ -189,7 +189,7 @@ extension PetController {
         mood.update(now: now, dt: dt)
         updateAct(now: now, dt: dt)
         windows.update(now: now, dt: dt, f: &f)
-        updateAnger(now: now, dt: dt, f: &f)
+        temper.update(now: now, dt: dt, f: f)
         updateOutgoing(now: now, dt: dt, f: &f)
         updateGuest(now: now, dt: dt)
         bombGame.update(now: now, dt: dt)

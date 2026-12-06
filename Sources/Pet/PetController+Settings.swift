@@ -34,7 +34,7 @@ extension PetController {
         if settings.effects != effects { settings.effects = effects }
         if settings.mood != mood.on { settings.mood = mood.on }
         if settings.react != reactOn { settings.react = reactOn }
-        if settings.rude != rudeOn { settings.rude = rudeOn }
+        if settings.rude != temper.rudeOn { settings.rude = temper.rudeOn }
         if settings.voice != voiceOn { settings.voice = voiceOn }
         if settings.visitors != visitorsOn { settings.visitors = visitorsOn }
         if settings.windows != windows.on { settings.windows = windows.on }
