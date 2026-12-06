@@ -163,7 +163,8 @@ Hard limits:
   write it as a nested func inside your draw function (like `fill` in the reference) or as a static in your `__T__Art` enum.
 - Names (art bible §2): all your colours and shapes go in the one `__T__Art` enum, no second palette or shape enum.
   Anything else you declare at top level starts with the character's name (`__c__Pose`, `draw__T__Eyes`, `paint__T__Hat`).
-- Your draw function reads only `s`, `t`, `size` and the constants in Part C. Never assign to `s`.
+- Your draw function reads only `s`, `t`, `size` and the constants in Part C. Never assign to `s` (not even to put a value
+  back afterwards) or to anything global; pass a different value to a helper as a parameter instead.
 - Answer only in the output contract (Part F): the fenced blocks, nothing else. Someone else (the orchestrator) puts your
   code into the app, builds it, renders previews, audits it against the art bible and sends you concrete feedback.
   When you get feedback, fix exactly what it lists and send the complete output contract again, not a diff.

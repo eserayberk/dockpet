@@ -11,9 +11,10 @@ private enum FaceShape {
 }
 
 /// Gözler: kırpar, fareye bakar, panikte titrer; sıkılınca kapak iner, uykuda kapanır (zombi ve jöle ortak)
-func drawEyes(_ hg: GraphicsContext, t: Double, s: PetState, panic: Bool, lidColor: UInt32, face: UInt32 = 0x9CCC3C, browColor: UInt32 = 0x2E5A12,
-              lidEdge: UInt32 = 0x4D8F22) {
-    let sl = s.sleep
+/// `look`: bakış (verilmezse `s.look`; Mochi bölünürken iki kopyaya ayrı bakış verir)
+func drawEyes(_ hg: GraphicsContext, t: Double, s: PetState, look: CGPoint? = nil, panic: Bool, lidColor: UInt32, face: UInt32 = 0x9CCC3C,
+              browColor: UInt32 = 0x2E5A12, lidEdge: UInt32 = 0x4D8F22) {
+    let sl = s.sleep, look = look ?? s.look
     let cycle = 4.6
     let ph = t.truncatingRemainder(dividingBy: cycle)
     var blink: CGFloat = 1
@@ -28,8 +29,8 @@ func drawEyes(_ hg: GraphicsContext, t: Double, s: PetState, panic: Bool, lidCol
     let asleep = !panic && sl > 0.5
     let lid = panic ? 0 : min(0.62, s.bored * 0.48 + sl * 0.62)       // göz kapağı ne kadar inik
     let shake: CGFloat = panic ? CGFloat(sin(t * 47)) * 4 : 0
-    let ex = s.look.x * 9 + shake
-    let ey = s.look.y * 10
+    let ex = look.x * 9 + shake
+    let ey = look.y * 10
     let wide: CGFloat = panic ? 1.08 : 1
     for (eye, hx) in [(FaceShape.eyeL, 331.0), (FaceShape.eyeR, 575.0)] as [(Path, CGFloat)] {
         let r = eye.boundingRect
@@ -48,7 +49,7 @@ func drawEyes(_ hg: GraphicsContext, t: Double, s: PetState, panic: Bool, lidCol
         eg.fill(eye, with: grad(eye, [(0, 0x5A2AA6), (1, 0x3B1773)]))
         let ang = smooth01(s.anger / 0.6)
         if blink > 0.4 {
-            eg.fill(ellipse(hx + s.look.x * 6, 288 + max(0, s.look.y) * 14 + lid * 40 + ang * 34, 10, 15),
+            eg.fill(ellipse(hx + look.x * 6, 288 + max(0, look.y) * 14 + lid * 40 + ang * 34, 10, 15),
                     with: .color(hex(mixHex(0xDCCBFF, 0xFF4A3A, smooth01((s.anger - 0.5) / 0.3)))))
         }
         if ang > 0.01 && blink > 0.3 {

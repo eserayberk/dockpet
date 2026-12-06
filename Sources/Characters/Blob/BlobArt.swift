@@ -40,12 +40,12 @@ func drawButterfly(_ g: GraphicsContext, at c: CGPoint, t: Double, sitting: Bool
 }
 
 /// Jöle gövdesi: her karede yeniden hesaplanır (titrer, yana yatar, uykuda erir)
-func blobBody(t: Double, s: PetState, panic: Bool, spec: BlobArt.Spec) -> (path: Path, top: CGPoint, lean: CGFloat) {
+func blobBody(t: Double, s: PetState, look: CGPoint, panic: Bool, spec: BlobArt.Spec) -> (path: Path, top: CGPoint, lean: CGFloat) {
     let ft = CGFloat(t)
     let sl = s.sleep
     let H = spec.H * (1 - 0.18 * sl - 0.05 * s.bored + 0.05 * s.yawn)
     let W = spec.W * (1 + 0.1 * sl + 0.03 * s.bored)
-    var lean = s.look.x * 12 + s.tilt * 1.5
+    var lean = look.x * 12 + s.tilt * 1.5
     if panic { lean += sin(ft * 9) * 16 }
     if s.walking { lean += sin(s.walkPhase) * 12 }
     lean += s.music * CGFloat(sin(t * .pi * 4)) * 14
@@ -111,9 +111,9 @@ enum BlobArt {
     }
 }
 
-/// Mochi: ikiye bölünme sırasında iki küçük kopya çizer
+/// Mochi: ikiye bölünme sırasında iki küçük kopya çizer (bakış her birine ayrı verilir; `s` değişmez)
 func drawBlob(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
-    guard s.act == .split else { drawBlobOne(&g, size: size, t: t, s: s, brain: true); return }
+    guard s.act == .split else { drawBlobOne(&g, size: size, t: t, s: s, look: s.look, brain: true); return }
     let p = s.actP
     let sep = smooth01(seg(p, 0.06, 0.3)) * (1 - smooth01(seg(p, 0.72, 0.9)))
     let wob = sep > 0.98 ? CGFloat(sin(t * 8)) * 0.04 : 0
@@ -125,20 +125,18 @@ func drawBlob(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         let h = (1 - sep / 0.75) * 16 * gSize
         g.fill(Path(ellipseIn: CGRect(x: base.x - off, y: base.y - h / 2, width: off * 2, height: h)), with: .color(hex(BlobArt.mid, 0.55)))
     }
-    let savedLook = s.look
     for side in [-1.0, 1.0] as [CGFloat] {
         var cg = g
         let fx = size.width / 2 + side * off, fy = size.height - kFootPad
         cg.translateBy(x: fx, y: fy)
         cg.scaleBy(x: k * (1 + wob * side), y: k * (1 - wob * side))
         cg.translateBy(x: -size.width / 2, y: -fy)
-        s.look = sep > 0.5 ? CGPoint(x: -side * 0.9, y: 0.1) : savedLook        // birbirine bakarlar
-        drawBlobOne(&cg, size: size, t: t + Double(side) * 0.37, s: s, brain: side < 0)
+        let look = sep > 0.5 ? CGPoint(x: -side * 0.9, y: 0.1) : s.look        // birbirine bakarlar
+        drawBlobOne(&cg, size: size, t: t + Double(side) * 0.37, s: s, look: look, brain: side < 0)
     }
-    s.look = savedLook
 }
 
-func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState, brain showBrain: Bool) {
+func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState, look: CGPoint, brain showBrain: Bool) {
     let ft = CGFloat(t)
     let sl = s.sleep
     let v = s.variant >= 0 ? s.variant : BlobArt.variant
@@ -163,7 +161,7 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     g.translateBy(x: -kSvgFootX, y: -kSvgFootY)
 
     let panic = s.dragging || s.airborne
-    let (core, top, lean) = blobBody(t: t, s: s, panic: panic, spec: spec)
+    let (core, top, lean) = blobBody(t: t, s: s, look: look, panic: panic, spec: spec)
     let bb = core.boundingRect
     let ears: [(path: Path, inner: Path, hl: CGPoint)] = []          // kulak yok (kaldırıldı)
     var body = core
@@ -489,7 +487,7 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         var eg = fg
         eg.translateBy(x: 0, y: 156)
         eg.scale(0.9, 0.9, around: pt(453, 334))
-        drawEyes(eg, t: t, s: s, panic: panic, lidColor: 0xE98AD2, face: 0xE98AD2, browColor: BlobArt.shade, lidEdge: BlobArt.shade)   // kapak görünen jöle tonunda
+        drawEyes(eg, t: t, s: s, look: look, panic: panic, lidColor: 0xE98AD2, face: 0xE98AD2, browColor: BlobArt.shade, lidEdge: BlobArt.shade)   // kapak görünen jöle tonunda
     }
     do {
         var mg = fg

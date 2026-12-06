@@ -14,7 +14,7 @@ Kural dili:
   - ev sahibinin penceresi;
   - başka Mac'te misafir;
   - ayarlardaki önizleme.
-- **Global durum yok.** Bu yüzden çizim fonksiyonu yalnızca `s` ve `t`'ye bakmalı, başka bir global duruma bakmamalıdır.
+- **Global durum yok.** Bu yüzden çizim fonksiyonu yalnızca `s` ve `t`'ye bakmalı, başka bir global duruma bakmamalıdır. Hiçbir şeye de yazmaz: ne `s`'ye (geçici olarak değiştirip geri koymak dahil) ne bir global'e. Bir alt çizime farklı bir değer gerekiyorsa parametreyle ver (Mochi bölünürken iki kopyaya ayrı `look` verir). Tıklama testi gibi çizimin dönüşümünü bilmesi gereken kod, çizimin kaydettiği bir şeye değil, çizimle aynı dönüşüm fonksiyonuna bakar (`FosterArt.spaces`).
 - **Ne kadarı ortak?** Ortak kod çok şeyi kendisi yapar: parçacıklar, ziyaret koreografisi, fizik, ipuçları, yüz izleri. Karakter yalnızca kendi gövdesini, yüzünü, kollarını ve **çapa noktalarını** verir.
 
 Örnek kod için oku:
@@ -232,7 +232,7 @@ Ortak kod hiçbir karakterin adını yazmaz. Bir karakter kendi klasöründeki i
 | `Characters/<Ad>/<Ad>Art.swift` (görsel) | `enum <Ad>Art` (bütün renkler ve şekiller), `drawX(_ g: inout GraphicsContext, size:, t:, s:)`, çizimin kullandığı yardımcılar (adları karakterin adını taşır, 2. bölüm); `extension HandPal { static let x }`; `extension CharFX { static let x }`: zerre, vurgu, salya, toz, iç çekme renkleri; `mouthY`, `brain`, `brainX`, `brainYs`, `zY`, `eyes`, `mouth`, `steamX`, `steamY`, `top`, `hand`; sarılma için `hugRest`, `hugPivot`, `hugHand` (8. bölüm) |
 | `Characters/<Ad>/<Ad>.swift` (kod): kimlik | `extension CharacterDef { static let x = CharacterDef(...) }`: `title`, `askLabel` ("X'e sor"), `genitive` ("X'in"), `dative` ("X'e"), `jokeWord`, `persona` ("Sen X'sin: macOS Dock'unun üstünde yaşayan, \<görünüş>, \<huy> bir \<tür> masaüstü asistanı."), `burst` (seçilince 3 kıvılcım rengi) |
 | aynı: görsel bağlantı | `fx: .x`, `draw: drawX` |
-| aynı: çizimden ölçülenler | `brainHit` (tıklanan objenin SVG kutusu, pano geçmişini açar: `.rect`, obje kendi kendine oynuyorsa `.custom`), `punchReach` (100 uygunsa yazma), `highFivePalm` (tam açılmış sağ avuç), `bodyHalf` (pencereyle temas; 54 uygunsa yazma). Çizim değişince bunları yeniden ölç |
+| aynı: çizimden ölçülenler | `brainHit` (tıklanan objenin SVG kutusu, pano geçmişini açar: `.rect`, obje kendi kendine oynuyorsa `.custom`: çizimle aynı dönüşüm fonksiyonunu kullanır, `fosterBrainHit`), `punchReach` (100 uygunsa yazma), `highFivePalm` (tam açılmış sağ avuç), `bodyHalf` (pencereyle temas; 54 uygunsa yazma). Çizim değişince bunları yeniden ölç |
 | aynı: tuhaflıklar | `quirks: [Quirk(act:, title:, duration:, tick:)]`; `extension PetAct { static let … }`; anahtar anlar `extension PetController`'daki `tick…` metotlarında |
 | aynı: ziyaret | `moves` (9. bölüm), gerekiyorsa `marks` (ev sahibinde kalan iz) ve `props` (getirilen nesne) |
 | aynı: kancalar | Yalnız gerekiyorsa: `speech` (konuşmayı karakterin diline çevirir), `laugh`, `chewOpens`, `beatSquash`, `drawLayer` (gövdenin arkasına/önüne ek katman), `drawOverHost` (misafirken ev sahibinin önüne çizilen parça) |
@@ -267,6 +267,7 @@ Ayarlardaki karakter paneli, ziyaret paneli, kısayollar, baş dönmesi yıldız
 - Başka bir karakterin rengini taşıyan ödünç parça.
 - Kolu ya da eli saçın arkasında bırakıp el hareketini görünmez yapmak.
 - `drawX` içinde `s` ve `t` dışında global duruma bakmak (`gChar` hariç).
+- Çizerken `s`'ye ya da bir global'e yazmak (geçici olarak değiştirip geri koymak da).
 - Karakter eklerken bu belgeye karaktere özel tablo ya da değer yazmak: değerler kodda durur.
 
 **Son kontrol** (hepsi işaretlenmeden karakter eklenmez):
