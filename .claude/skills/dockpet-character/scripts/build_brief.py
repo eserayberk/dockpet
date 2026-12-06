@@ -486,8 +486,10 @@ def build(root, concept, compact):
 
     consts = "\n".join(decl(src, rf"^(?:let|var) {n}\b", n, one_line=True) for n in CONSTS)
     petstate = decl(src, r"^final class PetState\b", "class PetState")
-    helpers = "\n\n".join(decl(src, rf"^func {n}\(", f"func {n}", max_lines=10) for n in HELPERS)
-    gcx = decl(src, r"^extension GraphicsContext \{", "extension GraphicsContext")
+    helpers = "\n\n".join(decl(src, rf"^func {n}[<(]", f"func {n}", max_lines=10) for n in HELPERS)
+    gcx = "\n".join([decl(src, r"^protocol Transformable\b", "protocol Transformable"),
+                     decl(src, r"^extension GraphicsContext: Transformable\b", "GraphicsContext: Transformable", one_line=True),
+                     decl(src, r"^extension Transformable \{", "extension Transformable")])
     art_dir = root / "Sources" / "Characters" / REF_T
     art = (art_dir / f"{REF_T}Art.swift").read_text(encoding="utf-8")
     mark = find(art, rf"^// MARK: - {REF_T}\b", f"// MARK: - {REF_T}").start()
