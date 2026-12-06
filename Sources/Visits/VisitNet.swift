@@ -25,7 +25,7 @@ struct VisitMsg: Codable {
     var fport: UInt16? = nil      // visit: gönderenin dinlediği port (adres bağlantının geldiği yerden alınır)
     var peek: String? = nil       // visit: metin dosyasının ilk 250 karakteri
     var yt: String? = nil         // visit: YouTube video kimliği (11 karakter); alan gömülü oynatıcıda açar
-    var snd: Data? = nil          // visit: ses (en fazla 5 MB, JSON'da base64); alanda bir kez kendiliğinden çalar
+    var snd: Data? = nil          // visit: ses (en fazla 1 MB, JSON'da base64; büyüğü gönderirken AAC'ye sıkıştırılır); alanda bir kez kendiliğinden çalar
     var sname: String? = nil      // visit: sesin dosya adı
 }
 
@@ -39,6 +39,67 @@ struct VisitAudio: Equatable {
         return VisitAudio(data: data, name: VisitFile.clean(name), duration: p.duration)
     }
     var durationText: String { String(format: "%d:%02d", Int(duration) / 60, Int(duration) % 60) }
+
+    /// Gönderilecek hale getirir: 1 MB'a sığan çalınabilir ses olduğu gibi gider; büyüğü mono AAC'ye (m4a) sıkıştırılır.
+    /// Bit hızı süreye göre 64 → 24 kbps (~2 dk'ya kadar 64, ~5 dk'da 24). Daha uzun ses atılır: çağıran dosya olarak gönderir.
+    static func prepare(_ url: URL) async throws -> VisitAudio {
+        let name = VisitFile.clean(url.lastPathComponent)
+        if FileChef.fileSize(url) <= Int64(kVisitAudioMax), let d = try? Data(contentsOf: url), let a = validate(d, name: name) { return a }
+        let asset = AVURLAsset(url: url)
+        guard let track = try await asset.loadTracks(withMediaType: .audio).first else { throw ChefError(msg: "Ses açılamadı") }
+        let seconds = try await asset.load(.duration).seconds
+        guard seconds.isFinite, seconds > 0 else { throw ChefError(msg: "Ses açılamadı") }
+        var rate = min(64_000, Int(Double(kVisitAudioMax) * 8 * 0.9 / seconds))       // %10 kap payı
+        let base = (name as NSString).deletingPathExtension
+        while rate >= kVisitAudioMinRate {
+            if let a = validate(try await encodeAAC(asset, track: track, bitrate: rate), name: base + ".m4a") { return a }
+            rate = rate * 3 / 4                                                         // kodlayıcı hedefi aştıysa bir kez daha
+        }
+        throw ChefError(msg: "Ses 1 MB'a sığmayacak kadar uzun")
+    }
+
+    private static func encodeAAC(_ asset: AVAsset, track: AVAssetTrack, bitrate: Int) async throws -> Data {
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("dockpet-ses-\(UUID().uuidString).m4a")
+        defer { try? FileManager.default.removeItem(at: out) }
+        let reader = try AVAssetReader(asset: asset)
+        let writer = try AVAssetWriter(outputURL: out, fileType: .m4a)
+        // AAC-LC her bit hızı/örnekleme ikilisini kabul etmez (uygunsuz ayar AVAssetWriterInput'ta çöker): uyan ilki
+        let rates: [Double] = bitrate >= 48_000 ? [44_100, 32_000] : bitrate >= 32_000 ? [32_000, 22_050] : [22_050, 16_000]
+        let settings = rates.map { [AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: 1, AVSampleRateKey: $0,
+                                    AVEncoderBitRateKey: bitrate] as [String: Any] }
+        guard let pick = settings.first(where: { writer.canApply(outputSettings: $0, forMediaType: .audio) }) else {
+            throw ChefError(msg: "Ses sıkıştırılamadı")
+        }
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVNumberOfChannelsKey: 1, AVSampleRateKey: pick[AVSampleRateKey]!,
+            AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
+        ])
+        reader.add(output)
+        let input = AVAssetWriterInput(mediaType: .audio, outputSettings: pick)
+        input.expectsMediaDataInRealTime = false
+        writer.add(input)
+        guard reader.startReading() else { throw reader.error ?? ChefError(msg: "Ses okunamadı") }
+        guard writer.startWriting() else { throw writer.error ?? ChefError(msg: "Ses yazılamadı") }
+        writer.startSession(atSourceTime: .zero)
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+            input.requestMediaDataWhenReady(on: DispatchQueue(label: "dockpet.ses")) {
+                while input.isReadyForMoreMediaData {
+                    if let sb = output.copyNextSampleBuffer(), input.append(sb) { continue }
+                    input.markAsFinished()                                              // bitti ya da hata: blok bir daha çağrılmaz
+                    if reader.status == .failed || writer.status == .failed {
+                        writer.cancelWriting()
+                        c.resume(throwing: reader.error ?? writer.error ?? ChefError(msg: "Ses sıkıştırılamadı"))
+                        return
+                    }
+                    writer.finishWriting {
+                        if writer.status == .completed { c.resume() } else { c.resume(throwing: writer.error ?? ChefError(msg: "Ses yazılamadı")) }
+                    }
+                    return
+                }
+            }
+        }
+        return try Data(contentsOf: out)
+    }
 }
 
 /// Ziyaretle giden dosya (resim değil). Ağdan gelen ad temizlenir, içerik hiç çalıştırılmaz/açılmaz.
@@ -51,7 +112,7 @@ struct VisitFile: Equatable {
     var token: String? = nil          // alan: istekte gönderilecek anahtar
     static func clean(_ name: String) -> String {
         let junk = CharacterSet(charactersIn: ". ").union(.whitespaces)
-        let n = String(name.map { "/:\\\0\n\r".contains($0) ? "-" : $0 }).trimmingCharacters(in: junk)
+        let n = String(VisitNames.stripBidi(name).map { "/:\\\0\n\r".contains($0) ? "-" : $0 }).trimmingCharacters(in: junk)
         var bytes = 0
         let tail = n.suffix(120).reversed().prefix { bytes += $0.utf8.count; return bytes <= 255 }   // APFS: ad en fazla 255 bayt; sondan, uzantı kalsın
         let cut = String(tail.reversed()).trimmingCharacters(in: junk)                              // kesilen yer noktayla başlamasın (gizli dosya)
@@ -78,8 +139,13 @@ enum VisitGift: Equatable {
 /// Ziyaretle giden resim/GIF. Gönderirken hazırlanır, alırken yeniden doğrulanır (ağdan gelen veri güvenilmez).
 let kVisitImageMax = 3 * 1024 * 1024
 let kVisitFileMax: Int64 = 100 * 1024 * 1024                 // dosyalar satırda gitmez, ayrı bağlantıyla akıtılır
-let kVisitAudioMax = 5 * 1024 * 1024
-let kVisitLineMax = max(kVisitImageMax, kVisitAudioMax) / 3 * 4 + 16_384   // base64 resim/ses + JSON alanları
+let kVisitAudioMax = 1024 * 1024
+let kVisitAudioMinRate = 24_000                              // sıkıştırmada en düşük bit hızı: 1 MB'a ~5 dk ses
+let kVisitGIFMaxPixels = 1_000_000                           // hareketli resimde kare başına: her kare tam boy çözülür
+/// base64 resim/ses + JSON alanları. Eski sürümler "/"yi "\\/" diye kaçırır: base64'te "/" ~1/64, %2 pay
+let kVisitLineMax = max(kVisitImageMax, kVisitAudioMax) / 3 * 4 * 51 / 50 + 16_384
+/// Aynı anda açık gelen bağlantı: her biri 20 sn'ye kadar bir satır (~4 MB) tutabilir; ağdaki biri yüzlercesini açıp belleği dolduramasın
+let kVisitServeMax = 8
 
 struct VisitImage: Equatable {
     let data: Data
@@ -91,7 +157,7 @@ struct VisitImage: Equatable {
     var query = ""
     var isGIF: Bool { ext == "gif" }
 
-    /// Yalnızca PNG/JPEG/GIF, en fazla 3 MB, 4096 px ve 600 kare; ilk kare gerçekten açılabilmeli
+    /// Yalnızca PNG/JPEG/GIF, en fazla 3 MB, 4096 px ve 600 kare; hareketliyse kare başına 1 milyon piksel; ilk kare açılabilmeli
     static func validate(_ data: Data, name: String, max: Int = kVisitImageMax) -> VisitImage? {
         guard !data.isEmpty, data.count <= max,
               let src = CGImageSourceCreateWithData(data as CFData, nil), let type = CGImageSourceGetType(src) as String?,
@@ -99,7 +165,8 @@ struct VisitImage: Equatable {
         let n = CGImageSourceGetCount(src)
         guard n >= 1, n <= 600, let pr = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let w = pr[kCGImagePropertyPixelWidth] as? Int, let h = pr[kCGImagePropertyPixelHeight] as? Int,
-              w > 0, h > 0, w <= 4096, h <= 4096, CGImageSourceCreateImageAtIndex(src, 0, nil) != nil else { return nil }
+              w > 0, h > 0, w <= 4096, h <= 4096, n == 1 || w * h <= kVisitGIFMaxPixels,
+              CGImageSourceCreateImageAtIndex(src, 0, nil) != nil else { return nil }
         return VisitImage(data: data, ext: ext, name: name, px: CGSize(width: w, height: h))
     }
 
@@ -110,7 +177,7 @@ struct VisitImage: Equatable {
         }
         if CGImageSourceGetType(src) as String? == UTType.gif.identifier {
             if let v = validate(data, name: name) { return v }
-            throw ChefError(msg: data.count > kVisitImageMax ? "GIF çok büyük (en fazla 3 MB)" : "GIF açılamadı")
+            throw ChefError(msg: data.count > kVisitImageMax ? "GIF çok büyük (en fazla 3 MB)" : "GIF açılamadı ya da çok büyük (en fazla 1000×1000 px)")
         }
         let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 1280,
                                      kCGImageSourceCreateThumbnailWithTransform: true]
@@ -179,7 +246,13 @@ enum VisitNames {
         return String(first.prefix(24))
     }
     static func clean(_ s: String, max n: Int) -> String {
-        cap(s.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ").trimmingCharacters(in: .whitespaces), n)
+        cap(stripBidi(s).replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ").trimmingCharacters(in: .whitespaces), n)
+    }
+    /// Yazı yönünü zorlayan görünmez karakterler (U+202E …): "resim\u{202E}gnp.exe" ekranda "resimexe.png" görünür.
+    /// Sağdan sola dillerin olağan yazısı bunlara ihtiyaç duymaz
+    static func stripBidi(_ s: String) -> String {
+        String(String.UnicodeScalarView(s.unicodeScalars.filter { !(0x202A...0x202E).contains($0.value) && !(0x2066...0x2069).contains($0.value)
+            && ![0x200E, 0x200F, 0x061C].contains($0.value) }))
     }
     /// En fazla `n` harf ve 8n kod noktası: tek harfe binlerce birleşen işaret binebilir (ağdan gelen "24 harflik" ad megabaytlarca olurdu)
     static func cap(_ s: String, _ n: Int) -> String {
@@ -204,8 +277,27 @@ final class VisitLineReader {
     }
 }
 
+/// Aynı anda açık gelen bağlantı sayacı (`kVisitServeMax`)
+struct VisitGate {
+    let max: Int
+    private(set) var open = 0
+    mutating func enter() -> Bool {
+        guard open < max else { return false }
+        open += 1
+        return true
+    }
+    mutating func leave() { open = Swift.max(0, open - 1) }
+}
+
 /// Bonjour ile duyurur, ağdaki DockPet'leri bulur, ziyaret mesajı alır/gönderir
 final class VisitNet {
+    /// "/" kaçırılmaz: base64'te sık geçer, satırı büyütür (JSON aynı; her sürüm iki biçimi de okur)
+    static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.outputFormatting = .withoutEscapingSlashes
+        return e
+    }()
+    private var gate = VisitGate(max: kVisitServeMax)
     var onPeers: ([VisitPeer]) -> Void = { _ in }
     var onVisit: (VisitMsg, NWEndpoint.Host?) -> VisitMsg = { _, _ in VisitMsg(t: "no", reason: "Kapalı") }
     /// Karşıya teklif edilen dosyalar: anahtar → dosya. Yalnız bu anahtarla, 30 dk içinde istenebilir.
@@ -285,8 +377,15 @@ final class VisitNet {
 
     // gelen bağlantı: tek satır oku, cevapla, kapat
     private func serve(_ c: NWConnection) {
-        final class Flag { var streaming = false }
+        guard gate.enter() else { c.cancel(); return }
+        final class Flag { var streaming = false, left = false }
         let flag = Flag()
+        c.stateUpdateHandler = { [weak self] st in
+            switch st {
+            case .cancelled, .failed: if !flag.left { flag.left = true; self?.gate.leave() }
+            default: break
+            }
+        }
         c.start(queue: .main)
         readLine(c) { [weak self] data in
             guard let self, let data, let msg = try? JSONDecoder().decode(VisitMsg.self, from: data) else { c.cancel(); return }
@@ -361,7 +460,9 @@ final class VisitNet {
                             return
                         }
                         let m = try? JSONDecoder().decode(VisitMsg.self, from: header![header!.startIndex..<i])
-                        guard let m, m.t == "file", m.fsize == f.size else { finish(m?.reason ?? "Gönderen dosyayı vermedi"); return }
+                        guard let m, m.t == "file", m.fsize == f.size else {
+                            finish(m?.reason.map { VisitNames.clean($0, max: 120) } ?? "Gönderen dosyayı vermedi"); return
+                        }
                         d = Data(header![(i + 1)...])
                         header = nil
                     }
@@ -395,7 +496,7 @@ final class VisitNet {
     }
 
     private func write(_ c: NWConnection, _ m: VisitMsg, then: @escaping () -> Void) {
-        var d = (try? JSONEncoder().encode(m)) ?? Data()
+        var d = (try? Self.encoder.encode(m)) ?? Data()
         d.append(10)
         c.send(content: d, completion: .contentProcessed { _ in then() })
     }

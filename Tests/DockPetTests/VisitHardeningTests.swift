@@ -249,13 +249,70 @@ final class VisitHardeningTests: XCTestCase {
         let a = try XCTUnwrap(VisitAudio.validate(wav, name: "../../.zshrc"))
         XCTAssertEqual(a.name, "-..-.zshrc", "ad dosya adı gibi temizlenir")
         XCTAssertGreaterThan(a.duration, 0)
-        XCTAssertNil(VisitAudio.validate(Self.wav(bytes: kVisitAudioMax), name: "x"), "çalınabilen ama 5 MB'tan büyük")
+        XCTAssertNil(VisitAudio.validate(Self.wav(bytes: kVisitAudioMax), name: "x"), "çalınabilen ama 1 MB'tan büyük")
         for d in [Data(), Data("ses değil".utf8), Data(count: kVisitAudioMax + 1), Data(wav.prefix(44))] {
             XCTAssertNil(VisitAudio.validate(d, name: "x"))
         }
         var m = visit("gift")
         m.snd = Data("ses değil".utf8)
-        XCTAssertEqual(receive(m).reply.reason, "Sesi kabul edemedim (çalınamıyor ya da 5 MB'tan büyük)")
+        XCTAssertEqual(receive(m).reply.reason, "Sesi kabul edemedim (çalınamıyor ya da 1 MB'tan büyük)")
+    }
+
+    /// Gönderen 1 MB'ı aşan sesi mono AAC'ye sıkıştırır; gürültü kodlayıcıyı hedef bit hızına dayatır (en kötü durum)
+    func testAudioOverOneMBIsCompressedToFit() async throws {
+        let small = dir.appendingPathComponent("kisa.wav")
+        try Self.wav(bytes: 8000).write(to: small)                          // 1 sn, 8 KB: olduğu gibi gider
+        let s = try await VisitAudio.prepare(small)
+        XCTAssertEqual(s.data, try Data(contentsOf: small))
+        XCTAssertEqual(s.name, "kisa.wav")
+        for seconds in [20.0, 180, 300] {
+            let u = try Self.noiseWAV(seconds: seconds, in: dir)
+            XCTAssertGreaterThan(FileChef.fileSize(u), Int64(kVisitAudioMax))
+            let a = try await VisitAudio.prepare(u)
+            XCTAssertLessThanOrEqual(a.data.count, kVisitAudioMax, "\(Int(seconds)) sn")
+            XCTAssertEqual(a.duration, seconds, accuracy: 1, "\(Int(seconds)) sn")
+            XCTAssertEqual(a.name, "gurultu-\(Int(seconds)).m4a")
+            XCTAssertNotNil(VisitAudio.validate(a.data, name: a.name), "alan taraf da kabul eder")
+        }
+        do {
+            _ = try await VisitAudio.prepare(try Self.noiseWAV(seconds: 360, in: dir))
+            XCTFail("6 dk 24 kbps'te de 1 MB'a sığmaz: dosya olarak gider")
+        } catch {}
+    }
+
+    func testBigAnimatedGIFIsRefusedButStillsAreNot() throws {
+        XCTAssertNotNil(VisitImage.validate(try XCTUnwrap(Self.image(w: 1000, h: 1000, type: .gif, frames: 2)), name: "x"))
+        let big = try XCTUnwrap(Self.image(w: 1001, h: 1000, type: .gif, frames: 2))
+        XCTAssertNil(VisitImage.validate(big, name: "x"), "hareketli: her kare tam boy çözülür")
+        XCTAssertThrowsError(try VisitImage.prepare(big, name: "x"))
+        XCTAssertNotNil(VisitImage.validate(try XCTUnwrap(Self.image(w: 4096, h: 1000, type: .gif)), name: "x"), "tek kare bir kez çözülür")
+    }
+
+    func testDirectionOverridesAreStripped() {
+        XCTAssertEqual(VisitFile.clean("resim\u{202E}gnp.exe"), "resimgnp.exe", "ekranda \"resimexe.png\" görünmesin")
+        XCTAssertEqual(VisitNames.clean("A\u{2066}l\u{2069}i\u{200F}\u{202B}", max: 24), "Ali")
+        XCTAssertEqual(VisitNames.clean("שלום עליכם", max: 24), "שלום עליכם", "sağdan sola yazı olduğu gibi kalır")
+    }
+
+    func testIncomingConnectionsAreCapped() {
+        var g = VisitGate(max: kVisitServeMax)
+        XCTAssertEqual((0..<20).filter { _ in g.enter() }.count, kVisitServeMax)
+        g.leave()
+        XCTAssertTrue(g.enter(), "biri kapanınca yer açılır")
+        XCTAssertFalse(g.enter())
+        for _ in 0..<20 { g.leave() }
+        XCTAssertEqual(g.open, 0)
+    }
+
+    func testSlashesAreNotEscapedAndOldEscapedLinesStillFit() throws {
+        var m = visit("gift")
+        var x: UInt32 = 12345
+        m.img = Data((0..<kVisitImageMax).map { _ in x = x &* 1_664_525 &+ 1_013_904_223; return UInt8(truncatingIfNeeded: x >> 24) })
+        let new = try VisitNet.encoder.encode(m), old = try JSONEncoder().encode(m)
+        XCTAssertNil(new.range(of: Data("\\/".utf8)), "\"/\" kaçırılmaz")
+        XCTAssertLessThan(new.count, old.count)
+        XCTAssertLessThan(old.count + 1, kVisitLineMax, "eski sürümün kaçışlı en büyük resim satırı da sığar")
+        XCTAssertEqual(try JSONDecoder().decode(VisitMsg.self, from: new).img, m.img, "her sürüm okur")
     }
 
     func testFileDeclaredSizeAndOtherFieldsAreChecked() {
@@ -422,6 +479,12 @@ final class VisitHardeningTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), [])
     }
 
+    func testDownloadRefusalReasonIsCut() throws {
+        let server = try Server(reply: Self.header(VisitMsg(t: "no", reason: String(repeating: "a", count: 8_000))))
+        let err = fetch(VisitFile(name: "x", size: 10, src: try server.endpoint(self), token: "anahtar"), to: dir.appendingPathComponent("y"))
+        XCTAssertEqual(err?.count, 120, "gönderenin ret metni durum satırına kesilerek yazılır")
+    }
+
     private func fetch(_ f: VisitFile, to dest: URL) -> String? {
         let net = VisitNet(), done = expectation(description: "indirme")
         var err: String?
@@ -472,6 +535,22 @@ final class VisitHardeningTests: XCTestCase {
         guard let dst = CGImageDestinationCreateWithData(out, type.identifier as CFString, frames, nil) else { return nil }
         for _ in 0..<frames { CGImageDestinationAddImage(dst, im, nil) }
         return CGImageDestinationFinalize(dst) ? out as Data : nil
+    }
+
+    /// 44,1 kHz, 16 bit, stereo gürültü WAV dosyası (`seconds` sn): sıkıştırmanın en kötü durumu
+    private static func noiseWAV(seconds: Double, in dir: URL) throws -> URL {
+        let n = Int(seconds * 44_100) * 2, u = dir.appendingPathComponent("gurultu-\(Int(seconds)).wav")
+        var d = Data(capacity: 44 + n * 2)
+        func put(_ s: String) { d.append(contentsOf: Array(s.utf8)) }
+        func put<T: FixedWidthInteger>(_ v: T) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+        put("RIFF"); put(UInt32(36 + n * 2)); put("WAVEfmt "); put(UInt32(16)); put(UInt16(1)); put(UInt16(2))
+        put(UInt32(44_100)); put(UInt32(44_100 * 4)); put(UInt16(4)); put(UInt16(16)); put("data"); put(UInt32(n * 2))
+        var x: UInt32 = 1
+        var samples = [Int16](repeating: 0, count: n)
+        for i in 0..<n { x = x &* 1_664_525 &+ 1_013_904_223; samples[i] = Int16(truncatingIfNeeded: Int32(bitPattern: x) >> 18) }
+        samples.withUnsafeBytes { d.append(contentsOf: $0) }
+        try d.write(to: u)
+        return u
     }
 
     /// 8 kHz, 8 bit, tek kanal PCM WAV; `bytes` örnek

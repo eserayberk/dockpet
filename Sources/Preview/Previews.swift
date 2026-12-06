@@ -312,7 +312,7 @@ func renderPreviews(to dir: String) {
     }
     // ortak ziyaret hareketleri: kilit an (misafir solda, ev sahibine bakar); izler her ev sahibi karakterinde
     var moves: [(String, CharKind, CharKind, MoveSetup)] = [
-        ("visit_gift", .komiser, .pati, { h, g in
+        ("visit_gift_scene", .komiser, .pati, { h, g in   // visit_gift: hediye paneli (aynı adı taşıyınca panel bunu eziyordu)
             h.look = CGPoint(x: -0.4, y: 0.8); g.look = CGPoint(x: 0.5, y: 0.8)
             let mid = 900 * 0.55 + kWinW / 2 - kWinW * 0.31
             var pr = VisitProp(kind: .gift, p: pt(mid, kFootPad)); pr.open = 0.5

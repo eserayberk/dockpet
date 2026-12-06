@@ -485,4 +485,13 @@ final class VisitSessionTests: XCTestCase {
         XCTAssertEqual(visits.model.selected, "ip:10.0.0.9")
         XCTAssertEqual(visits.model.ip, "")
     }
+
+    func testOldEntriesOfTheEightSecondRuleArePruned() {
+        for i in 0..<5 {
+            XCTAssertEqual(visits.receive(visit(from: "Konuk \(i)")).t, "ack", "#\(i)")
+            guestLeaves()
+            run(9)
+        }
+        XCTAssertEqual(visits.lastVisitFrom.count, 1, "8 sn'den eskiler atılır: yalnız son gelen kalır")
+    }
 }

@@ -106,22 +106,42 @@ extension PetController {
 
     /// Resim olmayan dosya (en fazla 100 MB). Okunmaz: karşı taraf ⬇︎'ye basınca diskten akıtılır.
     /// Metin dosyalarında ilk 250 karakter önizleme olarak gider.
-    func attachFile(_ u: URL, direct: Bool = false) {
+    /// `ready`: ek hazır olunca ya da eklenemeyince (ses sıkıştırması arka planda biter)
+    func attachFile(_ u: URL, direct: Bool = false, ready: (() -> Void)? = nil) {
         guard visitIsOpen || direct else { return }
         var isDir: ObjCBool = false
         let size = FileChef.fileSize(u)
         guard FileManager.default.fileExists(atPath: u.path, isDirectory: &isDir), !isDir.boolValue,
               FileManager.default.isReadableFile(atPath: u.path), size > 0, size <= kVisitFileMax else {
-            visitModel.status = ("Dosya okunamadı ya da çok büyük (en fazla 100 MB)", true); return
+            visitModel.status = ("Dosya okunamadı ya da çok büyük (en fazla 100 MB)", true); ready?(); return
         }
-        if UTType(filenameExtension: u.pathExtension)?.conforms(to: .audio) == true, size <= Int64(kVisitAudioMax),
-           let d = try? Data(contentsOf: u), let a = VisitAudio.validate(d, name: u.lastPathComponent) {
-            visitModel.clearAttachment()                               // küçük ses: ziyaretle gider, karşıda kendiliğinden çalar
-            visitModel.audio = a
-            visitModel.status = nil
-            brainV -= 140
+        let job = UUID()
+        visitModel.attachJob = job                                     // sıkıştırma sürerken başka ek seçilirse sonucu atılır
+        if UTType(filenameExtension: u.pathExtension)?.conforms(to: .audio) == true {
+            // ses ziyaretle gider, karşıda kendiliğinden çalar: 1 MB'a sığmıyorsa AAC'ye sıkıştırılır; çok uzunsa dosya olarak gider
+            visitModel.status = ("Ses sıkıştırılıyor…", false)
+            if direct { infoFlash("Ses sıkıştırılıyor… 🎵", 0x8FD3FF, CACurrentMediaTime() + 2) }
+            Task { @MainActor [weak self] in
+                let a = try? await VisitAudio.prepare(u)
+                guard let self, self.visitModel.attachJob == job else { return }
+                if let a {
+                    self.visitModel.clearAttachment()
+                    self.visitModel.audio = a
+                    self.visitModel.status = nil
+                    self.brainV -= 140
+                } else {
+                    self.attachPlainFile(u, size: size)
+                }
+                ready?()
+            }
             return
         }
+        attachPlainFile(u, size: size)
+        ready?()
+    }
+
+    /// Dosya ziyaretle değil, karşı taraf isteyince ayrı bağlantıyla akıtılır
+    private func attachPlainFile(_ u: URL, size: Int64) {
         var peek: String?
         if UTType(filenameExtension: u.pathExtension)?.conforms(to: .plainText) == true,
            let fh = try? FileHandle(forReadingFrom: u), let d = try? fh.read(upToCount: 2048) {
@@ -140,19 +160,24 @@ extension PetController {
         guard let u = dropModel.files.first, outgoing == nil, !visitModel.sending else { return }
         closeDrop()
         visitModel.clearAttachment()
+        let send = { [weak self] in
+            guard let self else { return }
+            guard self.visitModel.hasAttachment, self.outgoing == nil, !self.visitModel.sending else {
+                self.infoFlash(self.visitModel.status?.text ?? "Bunu gönderemem 😕", 0xFFB547, CACurrentMediaTime() + 2.6); return
+            }
+            self.visitModel.selected = peer.id
+            self.visitModel.text = ""
+            self.sendVisit(.gift)
+        }
         if dropModel.kind == .youtube {
             visitModel.youtube = VisitGift.youtubeID(SummaryCache.key(u))
+            send()
         } else if dropModel.kind == .image, let d = try? Data(contentsOf: u) {
             attachImage(d, name: u.lastPathComponent, direct: true)
+            send()
         } else {
-            attachFile(u, direct: true)
+            attachFile(u, direct: true, ready: send)                  // ses arka planda sıkıştırılır, hazır olunca gider
         }
-        guard visitModel.hasAttachment else {
-            infoFlash(visitModel.status?.text ?? "Bunu gönderemem 😕", 0xFFB547, CACurrentMediaTime() + 2.6); return
-        }
-        visitModel.selected = peer.id
-        visitModel.text = ""
-        sendVisit(.gift)
     }
 
     /// Panodaki YouTube bağlantısının video kimliği
