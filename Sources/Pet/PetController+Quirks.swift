@@ -43,7 +43,7 @@ extension PetController {
     /// Boşta ve meşgul değil: kendiliğinden bir numara (tuhaflık ya da pencere oyunu) başlayabilir
     var idleFree: Bool {
         !sleeping && !state.dragging && !state.airborne && !menuIsOpen && !settingsIsOpen && !clipIsOpen
-            && !dropIsOpen && !chatIsOpen && activeReminder == nil && claudeWaiting.isEmpty && dropModel.busy == nil
+            && !dropIsOpen && !chatIsOpen && reminders.active == nil && claudeWaiting.isEmpty && dropModel.busy == nil
             && !chatModel.busy && state.yawn < 0.01 && !state.dropHover && anger < 0.25 && rageStart == nil && outgoing == nil && guest == nil && bombUntil == nil
             && state.act == nil && winGame == nil
     }

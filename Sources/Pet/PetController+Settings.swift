@@ -28,7 +28,7 @@ extension PetController {
             : (AgyCLI.shared.ytdlp == nil ? "Gemini · altyazı için yt-dlp kur" : "Gemini · altyazıdan özet")
         if settings.ytStatus != yts { settings.ytStatus = yts }
         if settings.claudeModel != claude.modelName { settings.claudeModel = claude.modelName }
-        if settings.waterToday != reminders.waterToday { settings.waterToday = reminders.waterToday }
+        if settings.waterToday != reminders.store.waterToday { settings.waterToday = reminders.store.waterToday }
         if settings.size != gSize { settings.size = gSize }
         if settings.walk != walkMode { settings.walk = walkMode }
         if settings.effects != effects { settings.effects = effects }
@@ -47,8 +47,8 @@ extension PetController {
         if settings.hotkeys != rows { settings.hotkeys = rows }
         if settings.character != gChar { settings.character = gChar }
         if settings.clip != clipStore.enabled { settings.clip = clipStore.enabled }
-        if settings.remOn != reminders.on { settings.remOn = reminders.on }
-        if settings.remMin != reminders.minutes { settings.remMin = reminders.minutes }
+        if settings.remOn != reminders.store.on { settings.remOn = reminders.store.on }
+        if settings.remMin != reminders.store.minutes { settings.remMin = reminders.store.minutes }
         let hooks = ClaudeHooks.isInstalled
         if settings.claude != hooks { settings.claude = hooks }
         let auto = AutoStart.isOn

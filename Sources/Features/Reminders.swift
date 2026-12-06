@@ -55,9 +55,10 @@ final class ReminderStore {
     var on: [ReminderKind: Bool] = [:]
     var minutes: [ReminderKind: Int] = [:]
     var elapsed: [ReminderKind: Double] = [:]
+    private let d: UserDefaults
 
-    init() {
-        let d = UserDefaults.standard
+    init(defaults: UserDefaults = .standard) {
+        d = defaults
         for k in ReminderKind.allCases {
             on[k] = d.object(forKey: "rem.\(k.rawValue).on") as? Bool ?? true
             let m = d.integer(forKey: "rem.\(k.rawValue).min")
@@ -69,20 +70,20 @@ final class ReminderStore {
     func setOn(_ k: ReminderKind, _ v: Bool) {
         on[k] = v
         elapsed[k] = 0
-        UserDefaults.standard.set(v, forKey: "rem.\(k.rawValue).on")
+        d.set(v, forKey: "rem.\(k.rawValue).on")
     }
 
     func cycle(_ k: ReminderKind) {
         let opts = k.options
         let i = opts.firstIndex(of: minutes[k] ?? k.defaultMinutes) ?? 0
         minutes[k] = opts[(i + 1) % opts.count]
-        UserDefaults.standard.set(minutes[k]!, forKey: "rem.\(k.rawValue).min")
+        d.set(minutes[k]!, forKey: "rem.\(k.rawValue).min")
     }
 
     /// Bugün içilen bardak
     var waterToday: Int {
-        get { UserDefaults.standard.integer(forKey: "rem.water.count." + Self.today) }
-        set { UserDefaults.standard.set(newValue, forKey: "rem.water.count." + Self.today) }
+        get { d.integer(forKey: "rem.water.count." + Self.today) }
+        set { d.set(newValue, forKey: "rem.water.count." + Self.today) }
     }
     static var today: String {
         let f = DateFormatter()

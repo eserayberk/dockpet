@@ -71,8 +71,8 @@ extension PetController {
                 toggleClipboard()
                 return
             }
-            if activeReminder != nil {
-                endReminder(done: true)
+            if reminders.active != nil {
+                reminders.end(done: true)
                 return
             }
             if !dropIsOpen && (dropUnseen || dropModel.busy != nil) {
