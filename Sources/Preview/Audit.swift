@@ -52,15 +52,17 @@ private struct Shot {
 private func shoot(_ s: PetState, glow: Bool, bodyOnly: Bool = false) -> Shot {
     let win = winSize()
     s.noGlow = !glow
-    gOpenHands = []
+    let rec = HandRecorder()
     var base = CGAffineTransform.identity
     let view = Canvas { g, _ in
         base = g.transform
         var g = g
         g.translateBy(x: kAuditPad, y: kAuditPad)
-        if bodyOnly { drawCharacter(&g, size: win, t: 1, s: s); return }
-        drawPetBody(g, size: win, t: 1, s: s, front: false)
-        drawPetBody(g, size: win, t: 1, s: s, front: true)
+        rec.record {
+            if bodyOnly { drawCharacter(&g, size: win, t: 1, s: s); return }
+            drawPetBody(g, size: win, t: 1, s: s, front: false)
+            drawPetBody(g, size: win, t: 1, s: s, front: true)
+        }
     }.frame(width: win.width + 2 * kAuditPad, height: win.height + 2 * kAuditPad)
     let r = ImageRenderer(content: view)
     r.scale = kAuditPx
@@ -73,7 +75,7 @@ private func shoot(_ s: PetState, glow: Bool, bodyOnly: Bool = false) -> Shot {
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
     }
     let inv = base.inverted()      // drawHand avuç ortasını orijin alır; kayıtlı dönüşüm çizim yüzeyinin (px) dönüşümünü de içerir
-    let hands = gOpenHands.map { m -> CGPoint in let p = CGPoint.zero.applying(m.concatenating(inv)); return pt(p.x - kAuditPad, p.y - kAuditPad) }
+    let hands = rec.openPalms.map { m -> CGPoint in let p = CGPoint.zero.applying(m.concatenating(inv)); return pt(p.x - kAuditPad, p.y - kAuditPad) }
     return Shot(w: w, h: h, rgba: px, win: win, k: kScale * gSize, openHands: hands)
 }
 
