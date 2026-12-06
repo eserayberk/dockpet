@@ -36,7 +36,7 @@ struct PetView: View {
     }
 }
 
-/// Gövde ve sinekleri (arka katman: arka sinekler + gövde, ön katman: ön sinekler); tutulmuşsa tutulan noktadan sarkar.
+/// Gövde ve ek katmanı (arka: katmanın arkası + gövde, ön: katmanın önü; zombinin sinekleri); tutulmuşsa tutulan noktadan sarkar.
 /// Pet penceresinde, sürüklenirken de tam ekran katmanında çizilir.
 func drawPetBody(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState, front: Bool) {
     var hung = g
@@ -46,8 +46,9 @@ func drawPetBody(_ g: GraphicsContext, size: CGSize, t: Double, s: PetState, fro
         hung.translateBy(x: -gp.x, y: -gp.y)
     }
     var fl = hung
-    if front { drawFlies(&fl, size: size, t: t, s: s, front: true); return }
-    drawFlies(&fl, size: size, t: t, s: s, front: false)
+    let layer = (s.charOverride ?? gChar).def.drawLayer
+    if front { layer?(&fl, size, t, s, true); return }
+    layer?(&fl, size, t, s, false)
     var body = hung
     if s.frozen > 0.01 {                                             // ziyaret: "Dur!" ile buz mavisine döner
         body.addFilter(.colorMatrix(tintMatrix(0xBFE4FF, 0.9 * s.frozen)))
@@ -126,15 +127,10 @@ func renderScene(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     var fr = world
     drawParticles(&fr, size: size, s: s, front: true)
     if !s.bodyInFx { drawPetBody(g, size: size, t: t, s: s, front: true); drawHeldBomb(world, t: t, s: s) }
-    // Bastonun ve ayakkabının ev sahibine değen ucu onun önünde, misafirin gövdesi arkada kalır.
-    if let guest = s.guest?.s, guest.charOverride == .foster, !s.bodyInFx,
-       guest.act == .caneSwing || guest.act == .fosterKick, (0.34...0.76).contains(guest.actP) {
+    // misafirin ev sahibine değen parçası onun önünde (Madam Foster'ın bastonu), gövdesi arkada kalır
+    if let guest = s.guest?.s, !s.bodyInFx, let over = (guest.charOverride ?? .fallback).def.drawOverHost {
         var contact = world
-        contact.translateBy(x: guest.origin.x - s.origin.x, y: s.origin.y - guest.origin.y)
-        let outer = 220 * kScale * gSize, mid = size.width / 2
-        let x: CGFloat = guest.aimSide > 0 ? mid + outer : 0
-        contact.clip(to: Path(CGRect(x: x, y: 0, width: max(0, mid - outer), height: size.height)))
-        drawFoster(&contact, size: size, t: t, s: guest)
+        over(&contact, size, t, guest, s)
     }
     // misafir alttaki efekt katmanında: sarılan, dokunan ya da vuran eli ev sahibinin arkasında kalmasın diye burada yalnız elleri yeniden çizilir
     if let gd = s.guest, !s.bodyInFx, gd.s.hug > 0.3 || gd.s.embrace > 0.3 || gd.s.gesture != nil {

@@ -14,7 +14,8 @@ extension CharacterDef {
             Quirk(act: .snuffle, title: "Burun çekme", duration: 2.8, tick: PetController.tickSnuffle),
             Quirk(act: .tailTuck, title: "Kuyruğunu toplama", duration: 3.2, tick: PetController.tickTailTuck)],
         moves: [VisitMove(action: .bearHug, title: "Sıkıca Sarılma", icon: "heart.circle.fill", duration: 3.8, fallback: .heart, run: { c, gu, t in c.guestBearHug(gu, at: t.at, dt: t.dt, now: t.now) }),
-            VisitMove(action: .hornBump, title: "Boynuzlama", icon: "bolt.fill", duration: 3.0, fallback: .fist, run: { c, gu, t in c.guestHornBump(gu, at: t.at, dt: t.dt, now: t.now) })])
+            VisitMove(action: .hornBump, title: "Boynuzlama", icon: "bolt.fill", duration: 3.0, fallback: .fist, run: { c, gu, t in c.guestHornBump(gu, at: t.at, dt: t.dt, now: t.now) })],
+        chewOpens: true)
 }
 
 // MARK: Tuhaflıklar

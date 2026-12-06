@@ -336,7 +336,7 @@ extension PetController {
             state.hint = "YouTube linki · tıkla, özetleyeyim 📺"
             state.hintColor = 0xFF5050
         } else if let f = flash, now < f.until {
-            state.hint = gChar == .coco && !flashInfo ? cocoSpeak(f.text) : f.text             // balon karakterin sesi; üstteki etiketler arayüz
+            state.hint = !flashInfo ? gChar.def.speech?(f.text) ?? f.text : f.text             // balon karakterin sesi; üstteki etiketler arayüz
             state.hintColor = f.color
         } else if let d = claudeDone, now < d.until {
             state.hint = d.text
@@ -353,14 +353,14 @@ extension PetController {
             chompStart = now
             brainV -= 50
         }
-        if gChar != .eduardo && !state.dragging && !state.airborne && chompStart == nil && now > nextChomp && !sleeping && state.yawn < 0.01 && state.act == nil && state.anger < 0.25 {
+        if !gChar.def.chewOpens && !state.dragging && !state.airborne && chompStart == nil && now > nextChomp && !sleeping && state.yawn < 0.01 && state.act == nil && state.anger < 0.25 {
             chomp(now)
         }
         if let c = chompStart {
             let t = now - c
             if t < 0.6 {
                 let bite = CGFloat(abs(sin(t / 0.3 * .pi)))
-                state.mouth = gChar == .eduardo ? 1 + 0.3 * bite : 1 - 0.62 * bite
+                state.mouth = gChar.def.chewOpens ? 1 + 0.3 * bite : 1 - 0.62 * bite
             } else {
                 chompStart = nil
             }

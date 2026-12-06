@@ -24,4 +24,9 @@ enum CharKind: String, CaseIterable {
     }
 }
 
-var gChar: CharKind = .zombie
+extension CharKind {
+    /// Ayar ya da ziyaret mesajı karakter söylemezse (eski sürümler yalnız zombiydi)
+    static let fallback = CharKind.zombie
+}
+
+var gChar: CharKind = .fallback

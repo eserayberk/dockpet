@@ -34,6 +34,13 @@ struct CharacterDef {
     var moves: [VisitMove] = []        // karaktere özel ziyaret hareketleri, paneldeki sırayla
     var marks: [HostMark: HostMarkPainter] = [:]           // ziyarette ev sahibinin üstünde bıraktığı izler
     var props: [VisitProp.Kind: VisitPropPainter] = [:]    // ziyarete getirdiği nesneler
+    // Kancalar: çoğu karakter varsayılanla yetinir
+    var speech: ((String) -> String)? = nil      // konuşma balonunu karakterin diline çevirir (Coco yalnız "Coco" der)
+    var laugh = ["ha", "hi", "ha!"]              // ziyarette gülerken
+    var chewOpens = false                        // boşta kendiliğinden çiğnemez; çiğnerken ağzı kapanmak yerine açılır
+    var beatSquash = false                       // müzikte baş sallamak yerine zıplar
+    var drawLayer: ((inout GraphicsContext, CGSize, Double, PetState, Bool) -> Void)? = nil   // gövdenin arkasında / önünde (true) ek katman, renk filtresinin dışında
+    var drawOverHost: ((inout GraphicsContext, CGSize, Double, PetState, PetState) -> Void)? = nil   // misafirken ev sahibinin önüne çizilen parça (misafir, ev sahibi)
 }
 
 /// Boşta kendi kendine oynayan hareketin (tuhaflığın) kimliği. Değerleri sahibinin dosyasında `static let`,

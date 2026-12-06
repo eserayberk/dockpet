@@ -33,7 +33,7 @@ extension PetController {
         guard now > gu.nextGlyph else { return }
         gu.nextGlyph = now + 0.35
         gu.sqV += 0.6
-        let laugh = gu.s.charOverride == .coco ? ["co", "coco", "co!"] : ["ha", "hi", "ha!"]
+        let laugh = (gu.s.charOverride ?? .fallback).def.laugh
         wideGlyph(laugh.randomElement()!, at: petWorld(gu.s, 455, 160), color: 0xFFE36B, size: 13 * max(0.6, gSize),
                   v: CGVector(dx: .random(in: -20...20), dy: 45), life: 1)
     }

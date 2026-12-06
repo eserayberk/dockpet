@@ -19,7 +19,8 @@ extension CharacterDef {
             Quirk(act: .adjustSpecs, title: "Gözlüğünü düzelt", duration: 3.6, tick: PetController.tickAdjustSpecs)],
         moves: [VisitMove(action: .caneSwing, title: caneQuirk.title, icon: "figure.cane", duration: caneQuirk.duration, fallback: .fist, run: { c, gu, t in c.guestFosterStrike(gu, act: .caneSwing, at: t.at, dt: t.dt, now: t.now) }),
             VisitMove(action: .fosterKick, title: kickQuirk.title, icon: "figure.kickboxing", duration: kickQuirk.duration, fallback: .fist, run: { c, gu, t in c.guestFosterStrike(gu, act: .fosterKick, at: t.at, dt: t.dt, now: t.now) })],
-        marks: [.impactStars: paintImpactStarsMark])
+        marks: [.impactStars: paintImpactStarsMark],
+        drawOverHost: fosterOverHost)
 }
 
 /// Topuz: çizerken kaydedilen dönüşümle (pencere → topuz) test edilir
@@ -100,4 +101,14 @@ func paintImpactStarsMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a:
         g.fill(star, with: .color(hex(0xFFE678)))
         g.stroke(star, with: .color(hex(0xB97432)), lineWidth: 4)
     }
+}
+
+/// Bastonun ve ayakkabının ev sahibine değen ucu onun önünde, misafirin gövdesi arkada kalır
+func fosterOverHost(_ g: inout GraphicsContext, size: CGSize, t: Double, guest: PetState, host s: PetState) {
+    guard guest.act == .caneSwing || guest.act == .fosterKick, (0.34...0.76).contains(guest.actP) else { return }
+    g.translateBy(x: guest.origin.x - s.origin.x, y: s.origin.y - guest.origin.y)
+    let outer = 220 * kScale * gSize, mid = size.width / 2
+    let x: CGFloat = guest.aimSide > 0 ? mid + outer : 0
+    g.clip(to: Path(CGRect(x: x, y: 0, width: max(0, mid - outer), height: size.height)))
+    drawFoster(&g, size: size, t: t, s: guest)
 }

@@ -17,7 +17,8 @@ extension CharacterDef {
         moves: [VisitMove(action: .coconutThrow, title: "Hindistan cevizi at", icon: "circle.fill", duration: 3.4, fallback: .fist, run: { c, gu, t in c.guestCoconutThrow(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
             VisitMove(action: .fanCool, title: "Yaprakla yelpazele", icon: "wind", duration: 4.4, fallback: .heart, run: { c, gu, t in c.guestFanCool(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })],
         marks: [.coconut: paintCoconutMark],
-        props: [.coconut: paintCoconutProp])
+        props: [.coconut: paintCoconutProp],
+        speech: cocoSpeak, laugh: ["co", "coco", "co!"])
 }
 
 // MARK: Tuhaflıklar

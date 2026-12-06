@@ -74,7 +74,7 @@ extension PetController {
         let scr = outgoing?.screen ?? currentScreen(for: petFrame).frame
         let ground = PetController.ground(of: NSScreen.screens.first { $0.frame == scr } ?? PetController.dockScreen())
         let g = Guest(act: act, from: from, text: VisitNames.clean(m.text ?? "", max: 60), hostX: homeMidX,
-                      ground: ground, screen: scr, delay: m.delay ?? 0, char: CharKind(rawValue: m.char ?? "") ?? .zombie, shakeOnly: shakeOnly, gift: gift)
+                      ground: ground, screen: scr, delay: m.delay ?? 0, char: CharKind(rawValue: m.char ?? "") ?? .fallback, shakeOnly: shakeOnly, gift: gift)
         guest = g
         if let u = gifURL {
             // KLIPY GIF'i doğrudan KLIPY'den yüklenir; misafir hareketine başlamadan gelirse o bırakır, sonra gelirse hemen gösterilir
@@ -158,7 +158,7 @@ extension PetController {
             if gu.once(1) {
                 gu.exitFromX = gu.x
                 if let gift = gu.gift {
-                    showGift(gift, from: gu.from, at: pt(gu.x, gu.ground + kFootPad + svgHeight(charFX(gu.s.charOverride ?? .zombie).top) + 8),
+                    showGift(gift, from: gu.from, at: pt(gu.x, gu.ground + kFootPad + svgHeight(charFX(gu.s.charOverride ?? .fallback).top) + 8),
                              screen: gu.screen)
                 }
             }
@@ -207,7 +207,7 @@ extension PetController {
         gs.gestureP = at < 0.55 ? CGFloat(at / 0.55) * 0.18
             : at < hit ? 0.18 + CGFloat((at - 0.55) / (hit - 0.55)) * 0.077
             : at < 1.3 ? 0.257 : min(1, 0.86 + CGFloat((at - 1.3) / 0.7) * 0.14)
-        guestLunge(gu, reach: (gs.charOverride ?? .zombie).def.punchReach, e: lungeEnv(at, from: 0.5, hit: hit, hold: 1.0, back: 1.5), dt: dt)
+        guestLunge(gu, reach: (gs.charOverride ?? .fallback).def.punchReach, e: lungeEnv(at, from: 0.5, hit: hit, hold: 1.0, back: 1.5), dt: dt)
         guard gu.once(10, at >= hit) else { return }
         gu.sqV -= 1.2
         let p = pt(hostHead.x + gu.dir * 34 * gSize, hostHead.y)
@@ -264,7 +264,7 @@ extension PetController {
     /// Çak bir beşlik: ikisi de açık avucu kaldırır, misafir atılır, avuçlar ortada şaklar
     func guestHighFive(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
         let gs = gu.s, hit = 0.8
-        let visitor = gs.charOverride ?? .zombie
+        let visitor = gs.charOverride ?? .fallback
         // Uyarlanan kol karşı avucun yüksekliğine uzanır; iki uyarlanan karşılaşınca küçük sıralı olanın avucu hedeftir.
         let vr = visitor.def.highFiveRank, hr = gChar.def.highFiveRank
         let visitorAdapts = vr > 0, hostAdapts = hr > 0
@@ -274,7 +274,7 @@ extension PetController {
         gs.gestureSide = gu.face
         gs.gesture = at < 1.9 ? .open : nil
         gs.gestureP = steadyHand(at, up: 0.4, down: 1.4)
-        guestLunge(gu, reach: highFiveReach(gs.charOverride ?? .zombie, gChar), e: lungeEnv(at, from: 0.35, hit: hit, hold: 1.2, back: 1.7), dt: dt)
+        guestLunge(gu, reach: highFiveReach(gs.charOverride ?? .fallback, gChar), e: lungeEnv(at, from: 0.35, hit: hit, hold: 1.2, back: 1.7), dt: dt)
         if gu.once(11, at > 0.15) && outgoing == nil { startGesture(.open, side: gu.dir) }     // ev sahibi de avucunu kaldırır
         guard gu.once(12, at >= hit) else { return }
         let mid = pt((petWorld(gs, 455, 300).x + hostHead.x) / 2, hostHead.y + 20 * gSize)
@@ -299,7 +299,7 @@ extension PetController {
         gs.tilt = gu.face * 6 * h + sway                                     // hugPose bu ±6 yaslanmayı varsayar
         gs.mouth = 1.12
         if outgoing == nil && !state.dragging {
-            state.hug = h; state.hugSide = gu.dir; state.hugPartner = gs.charOverride ?? .zombie
+            state.hug = h; state.hugSide = gu.dir; state.hugPartner = gs.charOverride ?? .fallback
             if h > 0.05 { state.tilt = gu.dir * 6 * h + sway }
         }
         if h > 0.5 && now > gu.nextGlyph {
@@ -353,7 +353,7 @@ extension PetController {
         if gu.once(15) {
             gu.sqV -= 2
             if gu.lift == 0 { gu.vy = 500 * max(0.35, gSize) }
-            wideGlyph(gs.charOverride == .coco ? "COCOO!" : "BÖÖ!", at: petWorld(gs, 455 + gu.face * 150, 100), color: 0x7A3CFF, size: 22 * k,
+            wideGlyph((gs.charOverride ?? .fallback).def.speech?("BÖÖ!") ?? "BÖÖ!", at: petWorld(gs, 455 + gu.face * 150, 100), color: 0x7A3CFF, size: 22 * k,
                       v: CGVector(dx: gu.face * 30, dy: 60), life: 1.2)
             if outgoing == nil && !state.dragging {
                 endAct()

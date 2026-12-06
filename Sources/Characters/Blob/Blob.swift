@@ -15,7 +15,8 @@ extension CharacterDef {
             Quirk(act: .butterfly, title: "Kelebek", duration: 7.5, tick: PetController.tickButterfly)],
         moves: [VisitMove(action: .jelly, title: "Jöleye sar", icon: "drop.fill", duration: 3.4, fallback: .heart, run: { c, gu, t in c.guestJelly(gu, at: t.at, dt: t.dt, now: t.now) }),
             VisitMove(action: .foam, title: "Köpük yağmuru", icon: "bubbles.and.sparkles.fill", duration: 3.0, fallback: .dance, run: { c, gu, t in c.guestFoam(gu, at: t.at, dt: t.dt, now: t.now) })],
-        marks: [.jelly: paintJellyMark])
+        marks: [.jelly: paintJellyMark],
+        beatSquash: true)
 }
 
 /// Beyin bakışla kayar, uykuda iner; kafanın zıplaması (headDY) hesaba katılmaz

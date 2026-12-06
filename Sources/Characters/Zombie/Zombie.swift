@@ -15,7 +15,8 @@ extension CharacterDef {
             Quirk(act: .flyCatch, title: "Sinek yakalama", duration: 5.0, tick: PetController.tickFlyCatch)],
         moves: [VisitMove(action: .bite, title: "Isır", icon: "mouth.fill", duration: 2.8, fallback: .fist, run: { c, gu, t in c.guestBite(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
             VisitMove(action: .flies, title: "Sinek bırak", icon: "ant.fill", duration: 3.2, fallback: .heart, run: { c, gu, t in c.guestFlies(gu, at: t.at, dt: t.dt, now: t.now) })],
-        marks: [.bite: paintBiteMark])
+        marks: [.bite: paintBiteMark],
+        drawLayer: drawFlies)
 }
 
 // MARK: Tuhaflıklar

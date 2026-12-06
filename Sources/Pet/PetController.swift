@@ -293,7 +293,7 @@ final class PetController: NSObject {
         winPushReal = UserDefaults.standard.bool(forKey: "windowPush")
         visitorsOn = !UserDefaults.standard.bool(forKey: "visitorsOff")
         blockedVisitors = Set(UserDefaults.standard.stringArray(forKey: "visitBlocked") ?? [])
-        gChar = CharKind(rawValue: UserDefaults.standard.string(forKey: "character") ?? "") ?? .zombie
+        gChar = CharKind(rawValue: UserDefaults.standard.string(forKey: "character") ?? "") ?? .fallback
 
         let saved = UserDefaults.standard.object(forKey: "petSize") as? Double
         gSize = min(max(CGFloat(saved ?? 1), kSizeRange.lowerBound), kSizeRange.upperBound)

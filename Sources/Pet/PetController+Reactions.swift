@@ -155,7 +155,7 @@ extension PetController {
         if musicNow && now >= nextBeat {
             nextBeat = now + 0.5
             beatN += 1
-            if gChar == .blob { sqV += 0.7 } else { headV += 90 }
+            if gChar.def.beatSquash { sqV += 0.7 } else { headV += 90 }
             if beatN % 2 == 0 {
                 glyph(Bool.random() ? "♪" : "♫", at: world(.random(in: 260...650), 120), color: [0xFF9EE0, 0xFFE36B, 0x8FFFF0, 0xB8F04A].randomElement()!,
                       size: .random(in: 12...16), v: CGVector(dx: .random(in: -14...14), dy: .random(in: 26...38)))

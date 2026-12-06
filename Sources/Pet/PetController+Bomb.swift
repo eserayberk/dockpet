@@ -115,7 +115,7 @@ extension PetController {
         gs.gestureP = steadyHand(at, up: 0.4, down: 2.0)
         var e = lungeEnv(at, from: 0.2, hit: 0.6, hold: 1.85, back: 2.3) * 0.85
         for j in jabs { e = max(e, 0.85 + 0.15 * max(0, 1 - CGFloat(abs(at - j)) / 0.12)) }
-        guestLunge(gu, reach: (gs.charOverride ?? .zombie).def.punchReach, e: e, dt: dt)
+        guestLunge(gu, reach: (gs.charOverride ?? .fallback).def.punchReach, e: e, dt: dt)
         for (i, j) in jabs.enumerated() where gu.once(19 + i, at >= j) {
             gu.sqV += 0.4
             guard outgoing == nil, !state.dragging else { continue }
@@ -137,7 +137,7 @@ extension PetController {
         gs.gestureSide = gu.face
         gs.gesture = at < 1.7 ? .open : nil
         gs.gestureP = steadyHand(at, up: 0.5, down: 1.1)
-        guestLunge(gu, reach: (gs.charOverride ?? .zombie).def.punchReach, e: lungeEnv(at, from: 0.4, hit: hit, hold: 0.95, back: 1.4), dt: dt)
+        guestLunge(gu, reach: (gs.charOverride ?? .fallback).def.punchReach, e: lungeEnv(at, from: 0.4, hit: hit, hold: 0.95, back: 1.4), dt: dt)
         guard gu.once(22, at >= hit) else { return }
         let p = pt(hostHead.x + gu.dir * 34 * gSize, hostHead.y)
         wideGlyph("Şlak!", at: p, color: 0xFF5A3C, size: 18 * max(0.6, gSize), v: CGVector(dx: -gu.dir * 30, dy: 50), life: 0.9)

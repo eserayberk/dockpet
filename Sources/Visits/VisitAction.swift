@@ -75,6 +75,7 @@ struct VisitMove {
     let duration: Double               // karşı ekranda (yürüme hariç), sn
     let fallback: VisitAction          // bu hareketi bilmeyen eski sürümlere giden ortak hareket
     var run: ((PetController, Guest, GuestTick) -> Void)? = nil   // yoksa ortak el hareketi / sallama / kalp / dans
+    var spectators: [CharKind] = []    // sahnenin kenarından izleyip kaçanlar (ev sahibi olmayan ilk ikisi)
 }
 
 extension VisitAction {

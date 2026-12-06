@@ -119,34 +119,6 @@ func drawParticles(_ g: inout GraphicsContext, size: CGSize, s: PetState, front:
     }
 }
 
-/// Kafanın etrafında dönen sinekler (z < 0 iken karakterin arkasında)
-func drawFlies(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState, front: Bool) {
-    guard (s.charOverride ?? gChar) == .zombie else { return }
-    let headY = size.height - kFootPad - svgHeight(330)
-    let cx = size.width / 2
-    let flies: [(w: Double, ph: Double, rx: CGFloat, ry: CGFloat, dy: CGFloat)] = [
-        (1.9, 0.0, 74, 16, -26), (2.6, 2.1, 66, 22, 4), (1.5, 4.2, 82, 12, -44)]
-    let speed = s.dragging ? 2.2 : 1.0
-    for f in flies {
-        let a = t * f.w * speed + f.ph
-        let z = sin(a)
-        if (z >= 0) != front { continue }
-        let x = cx + (CGFloat(cos(a)) * f.rx + CGFloat(sin(t * 7.3 + f.ph)) * 3) * gSize
-        let y = headY + (f.dy + CGFloat(z) * f.ry * 0.5 + CGFloat(sin(t * 5.1 + f.ph * 2)) * 6) * gSize
-        let sc = (1 + CGFloat(z) * 0.18) * max(0.45, pow(gSize, 0.75))
-        let flick = 0.45 + 0.4 * abs(sin(t * 70 + f.ph))
-        let dir: CGFloat = -sin(a) >= 0 ? 1 : -1      // hareket yönü
-        // kanatlar
-        g.fill(ellipse(x - 1.6 * dir * sc, y - 2.6 * sc, 2.4 * sc, 1.5 * sc, rot: -30 * dir),
-               with: .color(.white.opacity(flick)))
-        g.fill(ellipse(x + 0.4 * dir * sc, y - 2.8 * sc, 2.2 * sc, 1.4 * sc, rot: 20 * dir),
-               with: .color(.white.opacity(flick * 0.8)))
-        // gövde
-        g.fill(ellipse(x, y, 2.4 * sc, 1.8 * sc), with: .color(hex(0x2B2A33)))
-        g.fill(ellipse(x + 1.8 * dir * sc, y - 0.3 * sc, 1.2 * sc, 1.2 * sc), with: .color(hex(0x8E1F2F)))
-    }
-}
-
 func integrateParticles(_ ps: inout [Particle], _ dt: CGFloat) {
     var alive: [Particle] = []
     alive.reserveCapacity(ps.count)

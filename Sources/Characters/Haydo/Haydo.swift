@@ -14,7 +14,7 @@ extension CharacterDef {
             Quirk(act: .quickDraw, title: "Silah çekme", duration: 3.4, tick: PetController.tickQuickDraw),
             Quirk(act: .yeehaw, title: "Yiiihaa", duration: 3.6, tick: PetController.tickYeehaw)],
         moves: [VisitMove(action: .lasso, title: "Kement at", icon: "lasso", duration: 3.2, fallback: .dance, run: { c, gu, t in c.guestLasso(gu, at: t.at, dt: t.dt, now: t.now) }),
-            VisitMove(action: .tantrum, title: "Sinir Krizi", icon: "burst.fill", duration: 4.4, fallback: .dance, run: { c, gu, t in c.guestTantrum(gu, at: t.at, now: t.now) })],
+            VisitMove(action: .tantrum, title: "Sinir Krizi", icon: "burst.fill", duration: 4.4, fallback: .dance, run: { c, gu, t in c.guestTantrum(gu, at: t.at, now: t.now) }, spectators: [.fox, .pati, .aira])],
         marks: [.rope: paintRopeMark],
         props: [.lasso: paintLassoProp])
 }

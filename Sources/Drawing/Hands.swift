@@ -33,7 +33,7 @@ struct HandPal {
 }
 
 /// Parmaklı el (SVG birimi, orijin avuç ortası, parmaklar yukarı). Sağ el çizilir; sol el için x aynalanır.
-func drawHand(_ g: GraphicsContext, kind: PetGesture, pal: HandPal = .zombie) {
+func drawHand(_ g: GraphicsContext, kind: PetGesture, pal: HandPal) {
     if gHandsOnly { gHandMarks.append((g.transform, kind, pal)); return }   // renderScene: misafirin eli kaydedilir, ev sahibinin üstüne sonra çizilir
     if kind == .open { gOpenHands.append(g.transform) }
     let skin = Gradient(colors: [hex(pal.skin.0), hex(pal.skin.1)])

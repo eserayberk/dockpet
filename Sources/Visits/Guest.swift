@@ -49,7 +49,7 @@ final class Guest {
     var fired: Set<Int> = []
     var nextGlyph: CFTimeInterval = 0
     var prop: VisitProp?
-    lazy var spectators: [PetState] = [CharKind.fox, .pati, .aira].filter { $0 != gChar }.prefix(2).map { kind in
+    lazy var spectators: [PetState] = (act.move?.spectators ?? []).filter { $0 != gChar }.prefix(2).map { kind in
         let pet = PetState()
         pet.charOverride = kind
         return pet
@@ -61,7 +61,7 @@ final class Guest {
     let shakeOnly: Bool               // yumruk yalnız sallanır (ev sahibi ayıp hareketleri kapatmış)
 
     init(act: VisitAction, from: String, text: String, hostX: CGFloat, ground: CGFloat, screen: CGRect, delay: Double,
-         char: CharKind = .zombie, shakeOnly: Bool = false, gift: VisitGift? = nil) {
+         char: CharKind = .fallback, shakeOnly: Bool = false, gift: VisitGift? = nil) {
         s.charOverride = char
         self.shakeOnly = shakeOnly
         self.gift = gift
@@ -113,7 +113,7 @@ func drawGuest(_ g: inout GraphicsContext, size: CGSize, t: Double, gd: GuestDra
     if let pr = gd.prop { drawVisitProp(g, pr, size: size, o: o) }
 
     // isim etiketi: kafanın üstünde
-    let topW = petWorld(gs, 455, charFX(gs.charOverride ?? .zombie).top)
+    let topW = petWorld(gs, 455, charFX(gs.charOverride ?? .fallback).top)
     let top = pt(topW.x - o.x, size.height - (topW.y - o.y))
     let tag = g.resolve(Text(gd.name).font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundColor(.white))
     let ts = tag.measure(in: CGSize(width: 200, height: 40))
