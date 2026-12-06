@@ -53,6 +53,8 @@ GitHub Actions DMG'yi derleyip release'i açar, kurulu kopyalar kendini güncell
 
 ## Proje yapısı
 
+Kodun ayrıntılı haritası, bir karenin akışı, alt sistem düzeni ve yeni bir şeyin nereye gireceği: [`docs/architecture.md`](docs/architecture.md).
+
 | Yol | Açıklama |
 | --- | --- |
 | `Sources/Characters/` | Her karakter bir klasör: `<Ad>Art.swift` (çizim, el paleti, yüz çapaları) ve `<Ad>.swift` (adlar, ölçüler, tuhaflıklar, ziyaret hareketleri, önizlemeler). `Registry.swift` karakter listesi, `Character.swift` ortak tipler |
