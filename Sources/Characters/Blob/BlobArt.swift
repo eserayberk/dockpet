@@ -146,19 +146,10 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     let sy = 1 - s.squash * 1.1 + breathe * 0.6
     var tilt = s.tilt * 0.5 + s.spin
     if s.dragging { tilt += CGFloat(sin(t * 5)) * 3 }
-
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
-    g.scaleBy(x: sx, y: sy)
-    g.translateBy(x: 0, y: -50)
-    g.rotate(by: .degrees(Double(tilt)))
-    g.translateBy(x: 0, y: 50)
-    if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 3) }
-    if s.rage > 0.05 { g.translateBy(x: 0, y: -abs(sin(ft * 21)) * 6) }                  // patlama: tepinir (bacağı yok, zıplar)
-    else if s.stomping { g.translateBy(x: 0, y: -max(0, sin(ft * .pi * 2 / 0.36)) * 9) }  // sinirli: yere vurur
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)
+    skeleton(&g, size: size, t: t, s: s, squash: (sx, sy), tilt: tilt, lift: s.walking ? abs(sin(s.walkPhase)) * 3 : 0) { g in
+        if s.rage > 0.05 { g.translateBy(x: 0, y: -abs(sin(ft * 21)) * 6) }                  // patlama: tepinir (bacağı yok, zıplar)
+        else if s.stomping { g.translateBy(x: 0, y: -max(0, sin(ft * .pi * 2 / 0.36)) * 9) }  // sinirli: yere vurur
+    }
 
     let panic = s.dragging || s.airborne
     let (core, top, lean) = blobBody(t: t, s: s, look: look, panic: panic, spec: spec)

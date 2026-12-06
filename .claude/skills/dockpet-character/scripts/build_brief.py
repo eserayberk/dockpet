@@ -17,7 +17,8 @@ import textwrap
 
 REF, REF_T = "eduardo", "Eduardo"   # reference character: passed a full art bible audit
 HELPERS = ["pt", "hex", "seg", "smooth01", "ellipse", "line", "svgPath", "smoothClosed", "grad", "mixHex",
-           "moveTransform", "angerTintAlpha", "drawAngerVein", "gestureEnv", "hugArm", "hugPose", "stretchArm", "drawHand", "drawEyes"]
+           "moveTransform", "skeleton", "angerTintAlpha", "drawAngerVein", "gestureEnv", "hugArm", "hugPose", "stretchArm", "drawHand", "drawEyes"]
+FULL = {"skeleton"}   # helpers shown with their body even when long: the body is the art bible §6 order
 CONSTS = ["kScale", "kFootPad", "kSvgFootX", "kSvgFootY", "gSize", "kHugDeg", "kHugReach"]
 FX_GLOSSARY = {
     "motes": "3-4 ambient particle colours from your palette",
@@ -114,7 +115,10 @@ def decl(src, pattern, what, one_line=False, max_lines=None):
     start = doc_start(src, m.start())
     if one_line:
         return src[start:src.find("\n", m.start())]
-    brace = src.find("{", m.start())
+    brace, depth = m.start(), 0          # the body's brace: the first "{" outside the signature's parentheses
+    while src[brace] != "{" or depth:     # (a default closure argument like `= { _ in }` is inside them)
+        depth += {"(": 1, ")": -1}.get(src[brace], 0)
+        brace += 1
     text = src[start:match_brace(src, brace)]
     if max_lines and text.count("\n") >= max_lines:
         text = src[start:brace].rstrip() + " { … }"
@@ -203,14 +207,17 @@ Pitfalls that break the build:
 - `svgPath` reads only absolute, upper-case `M L Q C Z`. No `H V S T A`, no lower-case relative commands.
 - `ellipse(cx, cy, rx, ry, rot:)` takes radii, not width/height; `rot` is in degrees.
 - A `let` constant cannot be changed later; use `var` for angles you adjust step by step.
-- Only `drawX` gets `inout`: pass `&g` to `moveTransform`, plain values (`head`, `arm`) to `drawHand` and `drawAngerVein`."""
+- Only `drawX` gets `inout`: pass `&g` to `skeleton`, plain values (`head`, `arm`) to `drawHand` and `drawAngerVein`.
+- `skeleton`'s optional trailing closure `pose` gets the context as `inout` (pt units, before kScale), for a quirk's
+  own hop or spin: `skeleton(&g, …, tilt: tilt) { g in g.translateBy(x: 0, y: -hop) }`. Don't touch the outer `g` inside it."""
 
 SKELETON = r"""# Part E: Fill-in skeleton
 
 Start from this. It compiles as it is once the orchestrator adds your three quirk cases, and it already follows the art bible:
 the §6 skeleton transform, the §5 layer order, §7 state reactions, §8 hand gestures and hug arm.
 Replace the placeholder palette, shapes and numbers with your character, rename the quirk cases, and add your own parts.
-Keep the skeleton transform, the arm logic and "hands last" unless the concept forces a change (say why in a comment).
+Keep the skeleton() call (a quirk's extra move goes into its optional `stretch`, `lift` or `pose`, never into a second
+transform chain), the arm logic and "hands last" unless the concept forces a change (say why in a comment).
 Every term in the leg and arm loops answers an art bible §7 state (walk, tapping/stomping, rage, panic, hanging, wave,
 pose, stretch, yawn, typing, gesture, hug). When you change the shapes, keep all of them; a dropped term is a failed preview.
 Re-aim the angles for your proportions. The arm tip is (shoulder.x + side × L × sin a, shoulder.y + L × cos a) with
@@ -248,14 +255,9 @@ func draw__T__(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     let q2: CGFloat = s.act == .__c__Quirk2 ? sin(.pi * seg(p, 0.1, 0.9)) : 0
     let q3: CGFloat = s.act == .__c__Quirk3 ? sin(.pi * seg(p, 0.1, 0.9)) : 0
 
-    // 1. Skeleton transform (§6). Keep this order: face marks, visits and hanging depend on it.
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
-    g.scaleBy(x: 1 + s.squash * 0.9 - breath, y: 1 - s.squash + breath)
-    g.rotate(s.tilt + s.spin + step * 4, around: pt(0, -50))
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)                       // from here on: SVG units
+    // 1. Skeleton transform (§6): skeleton() applies the fixed order (face marks, visits and hanging depend on it); you give the numbers.
+    skeleton(&g, size: size, t: t, s: s, squash: (1 + s.squash * 0.9 - breath, 1 - s.squash + breath),
+             tilt: s.tilt + s.spin + step * 4, lift: abs(step) * 2.5)   // from here on: SVG units
     func fill(_ c: GraphicsContext, _ shape: Path, _ top: UInt32, _ bottom: UInt32) {
         c.fill(shape, with: grad(shape, [(0, top), (1, bottom)]))     // §4.3: light top, dark bottom
     }
@@ -487,7 +489,7 @@ def build(root, concept, compact):
 
     consts = "\n".join(decl(src, rf"^(?:let|var) {n}\b", n, one_line=True) for n in CONSTS)
     petstate = decl(src, r"^final class PetState\b", "class PetState")
-    helpers = "\n\n".join(decl(src, rf"^func {n}[<(]", f"func {n}", max_lines=10) for n in HELPERS)
+    helpers = "\n\n".join(decl(src, rf"^func {n}[<(]", f"func {n}", max_lines=None if n in FULL else 10) for n in HELPERS)
     gcx = "\n".join([decl(src, r"^protocol Transformable\b", "protocol Transformable"),
                      decl(src, r"^extension GraphicsContext: Transformable\b", "GraphicsContext: Transformable", one_line=True),
                      decl(src, r"^extension Transformable \{", "extension Transformable")])
@@ -605,10 +607,12 @@ def selftest(root):
         assert text.strip(), f"part {name!r} is empty"
     brief, cbrief = "\n\n".join(t for _, t in full), "\n\n".join(t for _, t in small)
     for needle in ["final class PetState", "func svgPath(_ d: String) -> Path", "func hugArm(", "func hugPose(", "let kHugDeg",
+                   "func skeleton<T: Transformable>(", "skeleton(&g, size: size, t: t, s: s,", "protocol Transformable",
                    "enum PetGesture", "struct HandPal", "struct CharFX", f"case .{REF}:\n", f"enum {REF_T}Art",
                    f"func draw{REF_T}(", "func fill(", "func drawSelftest(", "// MARK: charFX", "// MARK: json",
                    "## 10.", "## 12.", "Part G"]:
         assert needle in brief, f"brief lacks {needle!r}"
+    assert "    pose(&g)\n" in brief, "skeleton() must be shown with its body"
     assert "## 10." not in cbrief and "## 11." not in cbrief and "## 12." in cbrief and len(cbrief) < len(brief)
     assert "__T__" not in brief and "__c__" not in brief and "__REF" not in brief, "unreplaced placeholder"
     assert not rework and c == "selftest"

@@ -45,13 +45,7 @@ func drawChibi(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     var tilt = s.tilt + s.spin
     if s.dragging { tilt += sin(t * 5) * 3 }
     if s.walking { tilt += sin(s.walkPhase) * 4 }
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
-    g.scaleBy(x: 1 + 0.9 * s.squash - breath, y: 1 - s.squash + breath)
-    g.rotate(tilt, around: pt(0, -50))
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)
+    skeleton(&g, size: size, t: t, s: s, squash: (1 + 0.9 * s.squash - breath, 1 - s.squash + breath), tilt: tilt)
 
     // Kurdele (3,2 sn): %20–62 iki el düğümü toplar, kurdele sallanarak yerine oturur.
     // Selam (3,6 sn): %15–74 eller önünde birleşir, kafa eğilir ve kalkar.

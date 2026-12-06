@@ -98,21 +98,15 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
         if ap < 0.3 { tilt += CGFloat(sin(t * 30)) * 5 * pounce.crouch }             // kalça sallama
         if ap > 0.9 { tilt += CGFloat(sin(t * 40)) * 6 * (1 - seg(ap, 0.9, 1)) }      // toprağı silkeler
     }
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
     let cr = pounce.crouch
-    g.scaleBy(x: (1 + s.squash * 0.9 - breathe * 0.5) * (1 + 0.1 * cr), y: (1 - s.squash + breathe * 0.5) * (1 - 0.16 * cr))
-    g.translateBy(x: 0, y: -50)
-    g.rotate(by: .degrees(Double(tilt)))
-    g.translateBy(x: 0, y: 50)
-    if spinX < 0.999 {
-        g.translateBy(x: 0, y: -(1 - abs(spinX)) * 4)                               // her yarım turda zıplar
-        g.scaleBy(x: spinX >= 0 ? max(0.12, spinX) : min(-0.12, spinX), y: 1)
-    }
-    if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 2.5) }
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)              // artık SVG koordinatındayız
+    skeleton(&g, size: size, t: t, s: s,
+             squash: ((1 + s.squash * 0.9 - breathe * 0.5) * (1 + 0.1 * cr), (1 - s.squash + breathe * 0.5) * (1 - 0.16 * cr)), tilt: tilt) { g in
+        if spinX < 0.999 {
+            g.translateBy(x: 0, y: -(1 - abs(spinX)) * 4)                           // her yarım turda zıplar
+            g.scaleBy(x: spinX >= 0 ? max(0.12, spinX) : min(-0.12, spinX), y: 1)
+        }
+        if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 2.5) }   // yürüme sekmesi dönüşten sonra
+    }              // artık SVG koordinatındayız
 
     if !s.airborne {
         let w: CGFloat = pounce.buried ? 120 : 175

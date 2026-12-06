@@ -56,14 +56,9 @@ enum FosterArt {
         let step = s.walking ? sin(s.walkPhase) : 0
         let breath = sin(ft * (2.35 - 1.2 * s.sleep)) * 0.018
         let crouch = kicking ? sin(.pi * seg(p, 0.02, 0.25)) : 0
-        g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-        g.scaleBy(x: gSize, y: gSize)
-        moveTransform(&g, t: t, s: s)
         let squash = s.squash + crouch * 0.12
-        g.scaleBy(x: 1 + squash * 0.9 - breath, y: 1 - squash + breath)
-        g.rotate(s.tilt + s.spin + step * 4 + (s.dragging ? sin(ft * 5) * 3 : 0), around: pt(0, -50))
-        g.scaleBy(x: kScale, y: kScale)
-        g.translateBy(x: -kSvgFootX, y: -kSvgFootY)
+        skeleton(&g, size: size, t: t, s: s, squash: (1 + squash * 0.9 - breath, 1 - squash + breath),
+                 tilt: s.tilt + s.spin + step * 4 + (s.dragging ? sin(ft * 5) * 3 : 0))
         let ground = g
         let localJump = kicking && s.fosterCheekY == nil ? kickHeight(p, cheekY: 471) : 0
         g.translateBy(x: 0, y: -abs(step) * 11 - localJump)

@@ -7,6 +7,26 @@ func moveTransform<T: Transformable>(_ g: inout T, t: Double, s: PetState) {
     g.scaleBy(x: 1 + 0.12 * s.rage, y: 1 + 0.015 * s.rage)   // nöbette yana şişer; boyu neredeyse uzamaz ki uzun karakterin tepesi yükselmesin
 }
 
+/// İskelet (art bible §6): pencerenin alt ortasından gövdenin SVG koordinatına. Sıra sabittir; yüz izleri, ziyaretler ve
+/// asılı duruş buna dayanır: ayak payı → kullanıcı boyutu (gSize) → öfke titremesi (moveTransform) → ezilme ve nefes
+/// (`squash`) → tuhaflığın ek ezilmesi (`stretch`) → (0, −50) pt etrafında eğim (`tilt`, derece) → yukarı kalkış
+/// (`lift`, pt: yürüme sekmesi) → karaktere özel dönüş ya da zıplama (`pose`, pt biriminde) → kScale → ayak ortası
+/// (kSvgFootX, kSvgFootY). Tıklama testi aynı zinciri `CGAffineTransform.identity` ile kurabilir.
+func skeleton<T: Transformable>(_ g: inout T, size: CGSize, t: Double, s: PetState, squash: (x: CGFloat, y: CGFloat),
+                                stretch: (x: CGFloat, y: CGFloat)? = nil, tilt: CGFloat, lift: CGFloat = 0,
+                                pose: (inout T) -> Void = { _ in }) {
+    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
+    g.scaleBy(x: gSize, y: gSize)
+    moveTransform(&g, t: t, s: s)
+    g.scaleBy(x: squash.x, y: squash.y)
+    if let stretch { g.scaleBy(x: stretch.x, y: stretch.y) }
+    g.rotate(tilt, around: pt(0, -50))
+    if lift != 0 { g.translateBy(x: 0, y: -lift) }
+    pose(&g)
+    g.scaleBy(x: kScale, y: kScale)
+    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)
+}
+
 struct PetView: View {
     let state: PetState
     var body: some View {

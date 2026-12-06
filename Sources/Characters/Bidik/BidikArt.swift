@@ -78,19 +78,13 @@ func drawBidik(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     let gun: CGFloat = s.act == .eggGun ? smooth01(seg(s.actP, 0, 0.15)) * (1 - smooth01(seg(s.actP, 0.85, 1))) : 0
     let throwU = gun > 0.5 ? BidikEggs.phase(s.actP) : nil                               // seri atış: hedefe yakın kanat
     tilt += -kSide * 22 * kick + kSide * gun * 6                                          // atışa doğru eğilir
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
-    g.scaleBy(x: 1 + s.squash * 0.9 - breathe * 0.5 + lay * 0.08 + (plank ? 0 : pu * 0.1) + crouch * 0.06,
-              y: 1 - s.squash + breathe * 0.5 - lay * 0.12 - (plank ? 0 : pu * 0.35) - crouch * 0.12)
-    g.translateBy(x: 0, y: -50)
-    g.rotate(by: .degrees(Double(tilt)))
-    g.translateBy(x: 0, y: 50)
-    if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 3) }
-    if kick > 0 { g.translateBy(x: 0, y: -kick * 45) }                                     // uçan tekme: havaya sıçrar
-    if flap > 0 { g.translateBy(x: 0, y: -abs(sin(s.actP * .pi * 8)) * 22 * flap) }     // panikle zıplar
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)              // artık SVG koordinatındayız
+    skeleton(&g, size: size, t: t, s: s,
+             squash: (1 + s.squash * 0.9 - breathe * 0.5 + lay * 0.08 + (plank ? 0 : pu * 0.1) + crouch * 0.06,
+                      1 - s.squash + breathe * 0.5 - lay * 0.12 - (plank ? 0 : pu * 0.35) - crouch * 0.12),
+             tilt: tilt, lift: s.walking ? abs(sin(s.walkPhase)) * 3 : 0) { g in
+        if kick > 0 { g.translateBy(x: 0, y: -kick * 45) }                                     // uçan tekme: havaya sıçrar
+        if flap > 0 { g.translateBy(x: 0, y: -abs(sin(s.actP * .pi * 8)) * 22 * flap) }     // panikle zıplar
+    }              // artık SVG koordinatındayız
 
     let panic = s.dragging || s.airborne
     if plank { drawBidikPlank(g, t: t, s: s, rep: rep); return }

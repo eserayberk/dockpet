@@ -154,16 +154,11 @@ func drawCoco(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     let scared = panic || almost > 0.35
 
     // 1. Skeleton transform (§6)
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
     let dip: CGFloat = crouch * 0.06 + hit * 0.05                       // ruffle crouch / coconut bonk, on top of s.squash
-    g.scaleBy(x: 1 + s.squash * 0.9 - breath + dip * 0.9, y: 1 - s.squash + breath - dip)
     let shimmyTilt: CGFloat = shimmy * 8 * CGFloat(sin(t * 37.7))      // ~6 Hz bird shake
     let balanceTilt: CGFloat = balance * 3 * CGFloat(sin(t * 3.1)) + almost * 12
-    g.rotate(s.tilt + s.spin + step * 4 + shimmyTilt + balanceTilt, around: pt(0, -50))
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)
+    skeleton(&g, size: size, t: t, s: s, squash: (1 + s.squash * 0.9 - breath + dip * 0.9, 1 - s.squash + breath - dip),
+             tilt: s.tilt + s.spin + step * 4 + shimmyTilt + balanceTilt)
     func fill(_ c: GraphicsContext, _ shape: Path, _ top: UInt32, _ bottom: UInt32) {
         c.fill(shape, with: grad(shape, [(0, top), (1, bottom)]))
     }

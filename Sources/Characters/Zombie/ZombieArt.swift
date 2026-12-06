@@ -85,16 +85,8 @@ func drawZombie(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
     if s.dragging { tilt += CGFloat(sin(t * 5)) * 3 }
     if s.walking { tilt += sin(s.walkPhase) * 4 }          // paytak yürüyüş
 
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
-    g.scaleBy(x: sx, y: sy)
-    g.translateBy(x: 0, y: -50)
-    g.rotate(by: .degrees(Double(tilt)))
-    g.translateBy(x: 0, y: 50)
-    if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 2.5) }
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)              // artık SVG koordinatındayız
+    skeleton(&g, size: size, t: t, s: s, squash: (sx, sy), tilt: tilt,
+             lift: s.walking ? abs(sin(s.walkPhase)) * 2.5 : 0)              // artık SVG koordinatındayız
 
     let panic = s.dragging || s.airborne
 

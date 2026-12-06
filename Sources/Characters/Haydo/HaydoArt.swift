@@ -49,14 +49,6 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     var tilt = s.tilt + s.spin
     if s.dragging { tilt += CGFloat(sin(t * 5)) * 3 }
     if s.walking { tilt += sin(s.walkPhase) * 4 }
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
-    g.scaleBy(x: 1 + s.squash * 0.9 - breathe * 0.5, y: 1 - s.squash + breathe * 0.5)
-    g.translateBy(x: 0, y: -50)
-    g.rotate(by: .degrees(Double(tilt)))
-    g.translateBy(x: 0, y: 50)
-    if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 2.5) }
     let yee = s.act == .yeehaw ? seg(s.actP, 0.1, 0.9) : 0                     // yerinde üç zıplama
     // Dört vuruşun kol, çizme, şapka ve zemin efektleri aynı saati izler.
     let beat = min(4, max(0, ((s.tantrumTime ?? 0) - 0.62) / 0.71))
@@ -64,23 +56,24 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     let downSide: CGFloat = Int(beat) % 2 == 0 ? 1 : -1
     let hop = sin(.pi * phase)
     let weight = s.tantrumTime.map { smooth01(seg($0, 0, 0.62)) * (1 - smooth01(seg($0, 3.46, 4.25))) } ?? 0
-    if weight > 0 {
-        if phase < 0.45 && beat > 0 && beat < 4 {
-            let fade = weight * (1 - phase / 0.45)
-            var dust = g
-            dust.opacity = Double(fade)
-            for i in -1...1 {
-                let x = downSide * 28 + CGFloat(i) * (4 + phase * 24)
-                dust.fill(ellipse(x, -2 - phase * 16, 3 + phase * 4, 2 + phase * 3), with: .color(hex(0xA99786)))
+    skeleton(&g, size: size, t: t, s: s, squash: (1 + s.squash * 0.9 - breathe * 0.5, 1 - s.squash + breathe * 0.5), tilt: tilt,
+             lift: s.walking ? abs(sin(s.walkPhase)) * 2.5 : 0) { g in
+        if weight > 0 {
+            if phase < 0.45 && beat > 0 && beat < 4 {                           // vuruşun tozu: zeminde, sıçramadan önceki bağlamda
+                let fade = weight * (1 - phase / 0.45)
+                var dust = g
+                dust.opacity = Double(fade)
+                for i in -1...1 {
+                    let x = downSide * 28 + CGFloat(i) * (4 + phase * 24)
+                    dust.fill(ellipse(x, -2 - phase * 16, 3 + phase * 4, 2 + phase * 3), with: .color(hex(0xA99786)))
+                }
+                dust.fill(sparkle(pt(downSide * 28, -3), 9 * fade, rot: 0.3), with: .color(hex(0xFFBC32)))
             }
-            dust.fill(sparkle(pt(downSide * 28, -3), 9 * fade, rot: 0.3), with: .color(hex(0xFFBC32)))
+            g.translateBy(x: downSide * hop * 4, y: -hop * 24)
+            g.scaleBy(x: 1 + 0.11 * weight * (1 - hop), y: 1 - 0.14 * weight * (1 - hop))
         }
-        g.translateBy(x: downSide * hop * 4, y: -hop * 24)
-        g.scaleBy(x: 1 + 0.11 * weight * (1 - hop), y: 1 - 0.14 * weight * (1 - hop))
-    }
-    if yee > 0 && yee < 1 { g.translateBy(x: 0, y: -abs(sin(yee * 3 * .pi)) * 14) }
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)              // artık SVG koordinatındayız
+        if yee > 0 && yee < 1 { g.translateBy(x: 0, y: -abs(sin(yee * 3 * .pi)) * 14) }
+    }              // artık SVG koordinatındayız
 
     let panic = s.dragging || s.airborne
     let head = haydoHead(g, t: t, s: s)

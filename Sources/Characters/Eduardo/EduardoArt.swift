@@ -35,14 +35,8 @@ func drawEduardo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     let polish = s.act == .hornPolish ? sin(.pi * seg(p, 0.07, 0.94)) : 0
     let sniff = s.act == .snuffle ? pow(sin(.pi * 2 * seg(p, 0.18, 0.82)), 2) : 0
     let tuck = s.act == .tailTuck ? sin(.pi * seg(p, 0.14, 0.94)) : 0
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
-    g.scaleBy(x: 1 + s.squash * 0.9 - breath, y: 1 - s.squash + breath)
-    g.rotate(s.tilt + s.spin + step * 4, around: pt(0, -50))
-    g.translateBy(x: 0, y: -abs(step) * 2.5)
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -455, y: -792)
+    skeleton(&g, size: size, t: t, s: s, squash: (1 + s.squash * 0.9 - breath, 1 - s.squash + breath),
+             tilt: s.tilt + s.spin + step * 4, lift: abs(step) * 2.5)     // art bible §6; SVG units from here on
     func fill(_ c: GraphicsContext, _ shape: Path, _ top: UInt32, _ bottom: UInt32) {
         c.fill(shape, with: grad(shape, [(0, top), (1, bottom)]))
     }

@@ -100,23 +100,16 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     var tilt = s.tilt + s.spin
     if s.dragging { tilt += CGFloat(sin(t * 5)) * 3 }
     if s.walking { tilt += sin(s.walkPhase) * 4 }
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
-    g.scaleBy(x: 1 + s.squash * 0.9 - breathe * 0.5, y: 1 - s.squash + breathe * 0.5)
-    g.translateBy(x: 0, y: -50)
-    g.rotate(by: .degrees(Double(tilt)))
-    g.translateBy(x: 0, y: 50)
-    if s.act == .twirl && !s.dragging && !s.airborne {                       // tuhaflık: parmak ucunda iki tur döner
-        let sp = cos(smooth01(seg(s.actP, 0.1, 0.7)) * .pi * 4)
-        if sp < 0.999 {
-            g.translateBy(x: 0, y: -(1 - abs(sp)) * 6)
-            g.scaleBy(x: sp >= 0 ? max(0.12, sp) : min(-0.12, sp), y: 1)
+    skeleton(&g, size: size, t: t, s: s, squash: (1 + s.squash * 0.9 - breathe * 0.5, 1 - s.squash + breathe * 0.5), tilt: tilt) { g in
+        if s.act == .twirl && !s.dragging && !s.airborne {                   // tuhaflık: parmak ucunda iki tur döner
+            let sp = cos(smooth01(seg(s.actP, 0.1, 0.7)) * .pi * 4)
+            if sp < 0.999 {
+                g.translateBy(x: 0, y: -(1 - abs(sp)) * 6)
+                g.scaleBy(x: sp >= 0 ? max(0.12, sp) : min(-0.12, sp), y: 1)
+            }
         }
-    }
-    if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 2.5) }
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)              // artık SVG koordinatındayız
+        if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 2.5) }   // yürüme sekmesi dönüşten sonra
+    }              // artık SVG koordinatındayız
 
     let panic = s.dragging || s.airborne
     let head = airaHead(g, t: t, s: s)

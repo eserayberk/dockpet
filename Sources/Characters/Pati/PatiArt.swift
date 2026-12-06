@@ -60,20 +60,10 @@ func drawPati(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     if s.dragging { tilt += CGFloat(sin(t * 5)) * 3 }
     if s.walking { tilt += sin(s.walkPhase) * 4 }
     if s.act == .purr && !s.dragging { tilt += CGFloat(sin(t * 60)) * 1.2 }  // mırlarken titrer
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
-    g.scaleBy(x: 1 + s.squash * 0.9 - breathe * 0.5, y: 1 - s.squash + breathe * 0.5)
-    if s.act == .catStretch && !s.dragging {                                  // gerinirken alçalıp uzar
-        let k = sin(seg(s.actP, 0.1, 0.85) * .pi)
-        g.scaleBy(x: 1 + 0.07 * k, y: 1 - 0.12 * k)
-    }
-    g.translateBy(x: 0, y: -50)
-    g.rotate(by: .degrees(Double(tilt)))
-    g.translateBy(x: 0, y: 50)
-    if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 2.5) }
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)              // artık SVG koordinatındayız
+    let catK = sin(seg(s.actP, 0.1, 0.85) * .pi)                              // gerinirken alçalıp uzar
+    skeleton(&g, size: size, t: t, s: s, squash: (1 + s.squash * 0.9 - breathe * 0.5, 1 - s.squash + breathe * 0.5),
+             stretch: s.act == .catStretch && !s.dragging ? (1 + 0.07 * catK, 1 - 0.12 * catK) : nil, tilt: tilt,
+             lift: s.walking ? abs(sin(s.walkPhase)) * 2.5 : 0)              // artık SVG koordinatındayız
 
     let panic = s.dragging || s.airborne
     let head = patiHead(g, t: t, s: s)
