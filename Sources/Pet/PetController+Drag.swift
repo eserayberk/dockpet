@@ -67,7 +67,7 @@ extension PetController {
         if !dragMoved {
             let fr = petFrame
             let local = pt(dragStart.x - fr.minX, fr.height - (dragStart.y - fr.minY))
-            if brainHit(local, size: fr.size, s: state) {
+            if brainHit(local, size: fr.size, t: Date().timeIntervalSinceReferenceDate, s: state) {
                 toggleClipboard()
                 return
             }

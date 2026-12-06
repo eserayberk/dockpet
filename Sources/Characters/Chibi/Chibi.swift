@@ -22,7 +22,7 @@ extension CharacterDef {
 }
 
 /// Kakül: brainTilt kadar dönmüş
-func chibiBrainHit(_ p: CGPoint, size: CGSize, s: PetState) -> Bool {
+func chibiBrainHit(_ p: CGPoint, size: CGSize, t: Double, s: PetState) -> Bool {
     let local = headSvgPoint(p, size: size, s: s).applying(CGAffineTransform(translationX: 455, y: 228)
         .rotated(by: -s.brainTilt * .pi / 180).translatedBy(x: -455, y: -228))
     return ChibiArt.fringe.contains(local)

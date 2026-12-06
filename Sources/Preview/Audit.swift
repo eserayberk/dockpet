@@ -160,7 +160,7 @@ private func audit(_ kind: CharKind, poses: [PosePreview]) -> [Check] {
     case .custom:
         let step = 1 / kAuditPx
         for y in stride(from: step / 2, to: rest.win.height, by: step) {
-            for x in stride(from: step / 2, to: rest.win.width, by: step) where brainHit(pt(x, y), size: rest.win, s: restState) {
+            for x in stride(from: step / 2, to: rest.win.width, by: step) where brainHit(pt(x, y), size: rest.win, t: 1, s: restState) {
                 let q = rest.svg(pt(x, y)), c = CGRect(x: q.x - rest.unitsPerPx / 2, y: q.y - rest.unitsPerPx / 2, width: rest.unitsPerPx, height: rest.unitsPerPx)
                 hit = hit.map { $0.union(c) } ?? c
             }

@@ -21,7 +21,7 @@ extension CharacterDef {
 }
 
 /// Beyin bakışla kayar, uykuda iner; kafanın zıplaması (headDY) hesaba katılmaz
-func blobBrainHit(_ p: CGPoint, size: CGSize, s: PetState) -> Bool {
+func blobBrainHit(_ p: CGPoint, size: CGSize, t: Double, s: PetState) -> Bool {
     let k = kScale * gSize
     let sx = kSvgFootX + (p.x - size.width / 2) / k
     let sy = kSvgFootY + (p.y - (size.height - kFootPad)) / k
