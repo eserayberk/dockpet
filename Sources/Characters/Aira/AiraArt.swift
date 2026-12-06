@@ -7,7 +7,7 @@ func airaHeartCatchPos(_ p: CGFloat, _ t: Double) -> CGPoint {
 }
 
 /// Sakız balonu (SVG, ağzın önünde): p 0,08–0,62 şişer, patlar; yanaklara yapışan parçalar söner
-func drawGumBubble(_ g: GraphicsContext, t: Double, p: CGFloat, at c: CGPoint) {
+func drawAiraGumBubble(_ g: GraphicsContext, t: Double, p: CGFloat, at c: CGPoint) {
     if p > 0.08 && p < 0.62 {
         let r = 12 + 78 * smooth01(seg(p, 0.08, 0.6)) + CGFloat(sin(t * 7)) * 3
         let b = ellipse(c.x, c.y + r * 0.55, r, r * 0.92)
@@ -296,7 +296,7 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     head.fill(ellipse(455, 486, 5, 3.5), with: .color(hex(0xF2A496, 0.8)))
     drawAnimeEyes(head, t: t, s: s, panic: panic, lash: AiraArt.lash, lidColor: AiraArt.skinShade, iris: (AiraArt.irisTop, AiraArt.irisMid, AiraArt.irisLow))
     drawAiraMouth(head, s: s)
-    if s.act == .bubbleGum && !panic { drawGumBubble(head, t: t, p: s.actP, at: pt(455, 522)) }
+    if s.act == .bubbleGum && !panic { drawAiraGumBubble(head, t: t, p: s.actP, at: pt(455, 522)) }
     head.fill(AiraArt.bangs, with: grad(AiraArt.bangs, [(0, AiraArt.hairHi), (0.5, AiraArt.hair), (1, AiraArt.hairDeep)]))
     do {
         var hg = head

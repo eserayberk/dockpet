@@ -326,7 +326,7 @@ func drawZombieHead(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
             bg.stroke(ZombieArt.brain, with: .color(hex(0xFFB3D1, pulse)), style: StrokeStyle(lineWidth: 22, lineJoin: .round))
             bg.stroke(ZombieArt.brain, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 7, lineJoin: .round))
         }
-        paintBrain(bg)
+        paintZombieBrain(bg)
     }
 
     // Kafa
@@ -369,7 +369,7 @@ func drawZombieHead(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
 }
 
 /// Beynin boyası (SVG koordinatı): pembe jöle, gölge, kıvrımlar, parlaklar
-func paintBrain(_ bg: GraphicsContext) {
+func paintZombieBrain(_ bg: GraphicsContext) {
     bg.fill(ZombieArt.brain, with: grad(ZombieArt.brain, [(0, 0xF76AA3), (0.6, 0xE83F7C), (1, 0xCF2460)]))
     var cg = bg
     cg.clip(to: ZombieArt.brain)
@@ -398,7 +398,7 @@ extension CharFX {
 }
 
 /// Kafanın etrafında dönen sinekler (z < 0 iken karakterin arkasında)
-func drawFlies(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState, front: Bool) {
+func drawZombieFlies(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState, front: Bool) {
     let headY = size.height - kFootPad - svgHeight(330)
     let cx = size.width / 2
     let flies: [(w: Double, ph: Double, rx: CGFloat, ry: CGFloat, dy: CGFloat)] = [

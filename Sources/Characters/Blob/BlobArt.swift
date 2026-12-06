@@ -16,7 +16,7 @@ func blobButterflyPos(_ p: CGFloat, _ t: Double, top: CGPoint) -> (CGPoint, Bool
     return (pt(top.x + 700 * e, top.y - 22 - 420 * e + CGFloat(sin(Double(e) * 10)) * 40), false)
 }
 
-func drawButterfly(_ g: GraphicsContext, at c: CGPoint, t: Double, sitting: Bool) {
+func drawBlobButterfly(_ g: GraphicsContext, at c: CGPoint, t: Double, sitting: Bool) {
     var g = g
     g.translateBy(x: c.x, y: c.y)
     g.scaleBy(x: 1.7, y: 1.7)
@@ -499,7 +499,7 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     for (hgc, kind) in hands { drawHand(hgc, kind: kind, pal: .blob) }
     if s.act == .butterfly {
         let (bp, sitting) = blobButterflyPos(s.actP, t, top: pt(top.x, bb.minY))
-        drawButterfly(g, at: bp, t: t, sitting: sitting)
+        drawBlobButterfly(g, at: bp, t: t, sitting: sitting)
     }
 }
 
