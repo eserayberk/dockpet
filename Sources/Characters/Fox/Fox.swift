@@ -14,7 +14,9 @@ extension CharacterDef {
             Quirk(act: .pounce, title: "Fare avı", duration: 5.2, tick: PetController.tickPounce),
             Quirk(act: .howl, title: "Uluma", duration: 3.8, tick: PetController.tickHowl)],
         moves: [VisitMove(action: .snowDive, title: "Kar dalışı", icon: "snowflake", duration: 3.4, fallback: .dance, run: { c, gu, t in c.guestSnowDive(gu, at: t.at, dt: t.dt, now: t.now) }),
-            VisitMove(action: .tailTickle, title: "Gıdıkla", icon: "wind", duration: 2.8, fallback: .dance, run: { c, gu, t in c.guestTickle(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })])
+            VisitMove(action: .tailTickle, title: "Gıdıkla", icon: "wind", duration: 2.8, fallback: .dance, run: { c, gu, t in c.guestTickle(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })],
+        marks: [.snow: paintSnowMark],
+        props: [.tail: paintTailProp])
 }
 
 // MARK: Tuhaflıklar
@@ -113,4 +115,29 @@ extension PetController {
         }
         if gu.once(53, at > 1.95) { state.squint = 0; hostSneeze(now) }
     }
+}
+
+// MARK: Ziyaret izleri ve nesneleri
+
+extension HostMark {
+    static let snow = HostMark("snow")
+}
+
+extension VisitProp.Kind {
+    static let tail = VisitProp.Kind("tail")
+}
+
+/// başında ve omuzlarında kar
+func paintSnowMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
+    let m = a.m, top = a.top, span = a.span
+    let white = GraphicsContext.Shading.color(hex(0xFFFFFF))
+    for i in 0..<7 { g.fill(ellipse(455 + (CGFloat(i) - 3) * span * 0.28, top + 26 - abs(CGFloat(i) - 3) * -6, span * 0.2, span * 0.12), with: white) }
+    for side in [-1.0, 1.0] as [CGFloat] { g.fill(ellipse(455 + side * span * 0.95, m.y + 90, span * 0.3, span * 0.12), with: white) }
+    for i in 0..<10 { g.fill(ellipse(455 + (seeded(i) - 0.5) * span * 2.2, top + 60 + seeded(i + 40) * (m.y - top), 7, 7), with: white) }
+}
+
+/// kabarık kuyruk ucu (gıdıklar)
+func paintTailProp(_ g: GraphicsContext, _ pr: VisitProp) {
+    g.fill(ellipse(0, 0, 22, 9), with: .color(hex(0xFF8A2E)))
+    g.fill(ellipse(15, 0, 9, 7), with: .color(hex(0xFFF6EA)))
 }

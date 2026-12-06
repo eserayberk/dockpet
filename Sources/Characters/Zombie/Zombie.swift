@@ -14,7 +14,8 @@ extension CharacterDef {
             Quirk(act: .sneeze, title: "Hapşırık", duration: 2.6, tick: PetController.tickSneeze),
             Quirk(act: .flyCatch, title: "Sinek yakalama", duration: 5.0, tick: PetController.tickFlyCatch)],
         moves: [VisitMove(action: .bite, title: "Isır", icon: "mouth.fill", duration: 2.8, fallback: .fist, run: { c, gu, t in c.guestBite(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
-            VisitMove(action: .flies, title: "Sinek bırak", icon: "ant.fill", duration: 3.2, fallback: .heart, run: { c, gu, t in c.guestFlies(gu, at: t.at, dt: t.dt, now: t.now) })])
+            VisitMove(action: .flies, title: "Sinek bırak", icon: "ant.fill", duration: 3.2, fallback: .heart, run: { c, gu, t in c.guestFlies(gu, at: t.at, dt: t.dt, now: t.now) })],
+        marks: [.bite: paintBiteMark])
 }
 
 // MARK: Tuhaflıklar
@@ -115,5 +116,22 @@ extension PetController {
         if at > 1.2 && at < 2.8 { guestLaugh(gu, now: now) }
         if gu.once(34, at > 2.4) && outgoing == nil { addAnger(0.12, reason: .poke) }
         _ = dt
+    }
+}
+
+// MARK: Ziyaret izleri ve nesneleri
+
+extension HostMark {
+    static let bite = HostMark("bite")
+}
+
+/// kafanın kenarında diş izi
+func paintBiteMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
+    let top = a.top, span = a.span
+    let c = pt(455 + span * 0.55, top + span * 0.45)
+    for i in 0..<6 {
+        let a = (-150 + Double(i) * 24) * .pi / 180
+        g.fill(ellipse(c.x + CGFloat(cos(a)) * span * 0.2, c.y + CGFloat(sin(a)) * span * 0.2, span * 0.045, span * 0.06),
+               with: .color(hex(0xB0203A, 0.75)))
     }
 }

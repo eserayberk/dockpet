@@ -14,7 +14,8 @@ extension CharacterDef {
             Quirk(act: .bubbleSneeze, title: "Köpük hapşırığı", duration: 2.6, tick: PetController.tickBubbleSneeze),
             Quirk(act: .butterfly, title: "Kelebek", duration: 7.5, tick: PetController.tickButterfly)],
         moves: [VisitMove(action: .jelly, title: "Jöleye sar", icon: "drop.fill", duration: 3.4, fallback: .heart, run: { c, gu, t in c.guestJelly(gu, at: t.at, dt: t.dt, now: t.now) }),
-            VisitMove(action: .foam, title: "Köpük yağmuru", icon: "bubbles.and.sparkles.fill", duration: 3.0, fallback: .dance, run: { c, gu, t in c.guestFoam(gu, at: t.at, dt: t.dt, now: t.now) })])
+            VisitMove(action: .foam, title: "Köpük yağmuru", icon: "bubbles.and.sparkles.fill", duration: 3.0, fallback: .dance, run: { c, gu, t in c.guestFoam(gu, at: t.at, dt: t.dt, now: t.now) })],
+        marks: [.jelly: paintJellyMark])
 }
 
 /// Beyin bakışla kayar, uykuda iner; kafanın zıplaması (headDY) hesaba katılmaz
@@ -121,4 +122,20 @@ extension PetController {
         }
         if gu.once(39, at > 2.3) { hostSneeze(now) }
     }
+}
+
+// MARK: Ziyaret izleri ve nesneleri
+
+extension HostMark {
+    static let jelly = HostMark("jelly")
+}
+
+/// pembe jölenin içinde
+func paintJellyMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
+    let top = a.top, span = a.span
+    let wob = CGFloat(sin(t * 6)) * 10
+    let j = ellipse(455, (top + 792) / 2, max(span * 1.5, 330) + wob, (792 - top) / 2 + 30 - wob)
+    g.fill(j, with: .color(hex(0xFF7CC8, 0.32)))
+    g.stroke(j, with: .color(hex(0xFF3FB0, 0.55)), lineWidth: 10)
+    g.fill(ellipse(455 - span * 0.9, top + 80, span * 0.32, span * 0.14, rot: -25), with: .color(.white.opacity(0.6)))
 }

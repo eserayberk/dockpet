@@ -14,7 +14,8 @@ extension CharacterDef {
             Quirk(act: .bubbleGum, title: "Balonlu sakız", duration: 4.2, tick: PetController.tickBubbleGum),
             Quirk(act: .heartCatch, title: "Kalp yakalama", duration: 5.0, tick: PetController.tickHeartCatch)],
         moves: [VisitMove(action: .sprinkle, title: "Şeker serp", icon: "sparkles", duration: 3.0, fallback: .heart, run: { c, gu, t in c.guestSprinkle(gu, at: t.at, dt: t.dt, now: t.now) }),
-            VisitMove(action: .pinkify, title: "Pembeleştir", icon: "wand.and.stars", duration: 3.4, fallback: .wave, run: { c, gu, t in c.guestPinkify(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })])
+            VisitMove(action: .pinkify, title: "Pembeleştir", icon: "wand.and.stars", duration: 3.4, fallback: .wave, run: { c, gu, t in c.guestPinkify(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })],
+        marks: [.sprinkles: paintSprinklesMark])
 }
 
 // MARK: Tuhaflıklar
@@ -109,5 +110,24 @@ extension PetController {
         state.tint = 1; state.tintColor = 0xFF8CC6
         sqV += 1.2
         flash = ("Ne oldu bana?! 🩷", 0xFF8CC6, now + 2.6)
+    }
+}
+
+// MARK: Ziyaret izleri ve nesneleri
+
+extension HostMark {
+    static let sprinkles = HostMark("sprinkles")
+}
+
+/// şeker serpintisi
+func paintSprinklesMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
+    let m = a.m, top = a.top, span = a.span
+    let cols: [UInt32] = [0xFF5A9E, 0xFFD84A, 0x5CD9C0, 0x8E5DF0, 0xFFFFFF]
+    for i in 0..<22 {
+        let x = 455 + (seeded(i) - 0.5) * span * 2, y = top + 30 + seeded(i + 70) * (m.y + 60 - top)
+        var sg = g
+        sg.translateBy(x: x, y: y)
+        sg.rotate(by: .degrees(Double(seeded(i + 9) * 180)))
+        sg.fill(Path(roundedRect: CGRect(x: -11, y: -4, width: 22, height: 8), cornerRadius: 4), with: .color(hex(cols[i % cols.count])))
     }
 }

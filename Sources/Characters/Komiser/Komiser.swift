@@ -14,7 +14,9 @@ extension CharacterDef {
             Quirk(act: .scan, title: "Bölge taraması", duration: 4.0, tick: PetController.tickScan),
             Quirk(act: .salute, title: "Selam durma", duration: 3.0, tick: PetController.tickSalute)],
         moves: [VisitMove(action: .ticket, title: "Ceza kes", icon: "doc.text.fill", duration: 3.2, fallback: .dance, run: { c, gu, t in c.guestTicket(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
-            VisitMove(action: .freeze, title: "Dur!", icon: "exclamationmark.octagon.fill", duration: 3.0, fallback: .dance, run: { c, gu, t in c.guestFreeze(gu, at: t.at, dt: t.dt, now: t.now) })])
+            VisitMove(action: .freeze, title: "Dur!", icon: "exclamationmark.octagon.fill", duration: 3.0, fallback: .dance, run: { c, gu, t in c.guestFreeze(gu, at: t.at, dt: t.dt, now: t.now) })],
+        marks: [.ticket: paintTicketMark],
+        props: [.ticket: paintTicketProp])
 }
 
 /// Tepe lambası (çizim KK.k ile büyütülmüş: 231 × 120 → 300 × 156)
@@ -104,4 +106,33 @@ extension PetController {
             flash = ("Brrr… 🥶", 0x8FD3FF, now + 2)
         }
     }
+}
+
+// MARK: Ziyaret izleri ve nesneleri
+
+extension HostMark {
+    static let ticket = HostMark("ticket")
+}
+
+extension VisitProp.Kind {
+    static let ticket = VisitProp.Kind("ticket")
+}
+
+/// alnında ceza kâğıdı
+func paintTicketMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
+    let e0 = a.e0, top = a.top, span = a.span
+    let c = pt(455 + span * 0.12, (top + e0.y) / 2 + span * 0.08), w = span * 0.62
+    var tg = g
+    tg.translateBy(x: c.x, y: c.y)
+    tg.rotate(by: .degrees(-9))
+    tg.fill(Path(roundedRect: CGRect(x: -w / 2, y: -w * 0.38, width: w, height: w * 0.76), cornerRadius: 6), with: .color(hex(0xFFE36B)))
+    tg.fill(Path(CGRect(x: -w / 2, y: -w * 0.38, width: w, height: w * 0.14)), with: .color(hex(0xF5C02E)))
+    tg.draw(Text("CEZA").font(.system(size: w * 0.26, weight: .heavy, design: .rounded)).foregroundColor(hex(0xB23A1E)), at: pt(0, w * 0.06))
+}
+
+/// ceza kâğıdı / not defteri
+func paintTicketProp(_ g: GraphicsContext, _ pr: VisitProp) {
+    g.fill(Path(roundedRect: CGRect(x: -9, y: -11, width: 18, height: 22), cornerRadius: 2), with: .color(hex(0xFFE36B)))
+    g.fill(Path(CGRect(x: -9, y: -11, width: 18, height: 4)), with: .color(hex(0xF5C02E)))
+    for y in [-2.0, 3.0, 8.0] as [CGFloat] { g.fill(Path(CGRect(x: -6, y: y, width: 12, height: 1.6)), with: .color(hex(0xB23A1E, 0.7))) }
 }

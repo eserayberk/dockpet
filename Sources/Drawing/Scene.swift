@@ -69,8 +69,6 @@ func tintMatrix(_ c: UInt32, _ k: CGFloat) -> ColorMatrix {
     return m
 }
 
-/// Özel ziyaret hareketlerinin ev sahibinde bıraktığı iz
-enum HostMark { case heartCheeks, bite, jelly, snow, sprinkles, ticket, yarn, fur, rope, yolk, feathers, soot, coconut, impactStars, tongue, hat }
 
 /// Sarılırken kolun omuz pozuna karışma oranı (yalnız yandakine bakan kol)
 func hugArm(_ s: PetState, side: CGFloat, panic: Bool) -> CGFloat { !panic && side == s.hugSide ? s.hug : 0 }

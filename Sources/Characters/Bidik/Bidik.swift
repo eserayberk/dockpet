@@ -18,7 +18,9 @@ extension CharacterDef {
         moves: [VisitMove(action: .eggToss, title: "Yumurta at", icon: "oval.portrait.fill", duration: 3.0, fallback: .fist, run: { c, gu, t in c.guestEggToss(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
             VisitMove(action: .peck, title: "Gagala", icon: "bird.fill", duration: 2.8, fallback: .dance, run: { c, gu, t in c.guestPeck(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
             VisitMove(action: .eggBarrage, title: "Yumurta taraması", icon: "circle.grid.3x3.fill", duration: 3.4, fallback: .fist, run: { c, gu, t in c.guestEggBarrage(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
-            VisitMove(action: .flyKick, title: "Uçan tekme", icon: "figure.kickboxing", duration: 2.6, fallback: .fist, run: { c, gu, t in c.guestFlyKick(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })])   // yalnız ziyarette oynar
+            VisitMove(action: .flyKick, title: "Uçan tekme", icon: "figure.kickboxing", duration: 2.6, fallback: .fist, run: { c, gu, t in c.guestFlyKick(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })],
+        marks: [.yolk: paintYolkMark, .feathers: paintFeathersMark],
+        props: [.egg: paintEggProp])   // yalnız ziyarette oynar
 }
 
 // MARK: Tuhaflıklar
@@ -199,4 +201,61 @@ extension PetController {
     }
 
     // Dev Kalp (3,6 sn): %0–25 avuçlarda büyür, %25–46 yay çizip uçar, çarpınca ekranı kalpler kaplar.
+}
+
+// MARK: Ziyaret izleri ve nesneleri
+
+extension HostMark {
+    static let yolk = HostMark("yolk")
+    static let feathers = HostMark("feathers")
+}
+
+extension VisitProp.Kind {
+    static let egg = VisitProp.Kind("egg")
+}
+
+/// kafasında kırılmış yumurta, sarısı akar
+func paintYolkMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
+    let top = a.top, span = a.span
+    let u = max(span, 120), c = pt(455, top + u * 0.22)
+    let yolk = GraphicsContext.Shading.color(hex(0xFFC21F))
+    g.fill(ellipse(c.x, c.y + u * 0.1, u * 0.62, u * 0.24), with: .color(hex(0xFFFBEF, 0.9)))
+    for (dx, len) in [(-0.38, 0.9), (0.12, 1.5), (0.42, 0.7)] as [(CGFloat, CGFloat)] {
+        g.fill(Path(roundedRect: CGRect(x: c.x + dx * u - 9, y: c.y + u * 0.1, width: 18, height: u * 0.5 * len), cornerRadius: 9), with: yolk)
+    }
+    g.fill(ellipse(c.x + u * 0.06, c.y + u * 0.06, u * 0.26, u * 0.2), with: yolk)
+    g.fill(ellipse(c.x - u * 0.02, c.y, u * 0.07, u * 0.05), with: .color(.white.opacity(0.8)))
+    for side in [-1.0, 1.0] as [CGFloat] {                              // iki kabuk yarısı, kırık kenarı yukarı
+        var sh = Path()
+        let x = c.x + side * u * 0.48, y = c.y - u * 0.08, r = u * 0.2
+        sh.move(to: pt(x - r, y))
+        for k in 1...4 { sh.addLine(to: pt(x - r + CGFloat(k) * r / 2, y + (k % 2 == 0 ? 0 : -r * 0.35))) }
+        sh.addQuadCurve(to: pt(x - r, y), control: pt(x, y + r * 1.5))
+        sh.closeSubpath()
+        var sg = g
+        sg.rotate(side * 18, around: pt(x, y))
+        sg.fill(sh, with: .color(hex(0xFFF4E0)))
+        sg.stroke(sh, with: .color(hex(0xC9A57A)), style: StrokeStyle(lineWidth: 6, lineJoin: .round))
+    }
+}
+
+/// üstüne yapışan tavuk tüyleri
+func paintFeathersMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
+    let m = a.m, top = a.top, span = a.span
+    let u = max(span, 120)
+    for i in 0..<7 {
+        let c = pt(455 + (seeded(i + 3) - 0.5) * u * 2.2, top + 40 + seeded(i + 21) * (m.y + 90 - top))
+        var fg = g
+        fg.translateBy(x: c.x, y: c.y)
+        fg.rotate(by: .degrees(Double(seeded(i + 5) * 140 - 70)))
+        fg.fill(ellipse(0, 0, 16, 40), with: .color(hex(i % 2 == 0 ? 0xF0975A : 0xFFD3A0)))
+        fg.stroke(line(0, -34, 0, 48), with: .color(hex(0xC9642F)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+    }
+}
+
+/// fırlatılan yumurta
+func paintEggProp(_ g: GraphicsContext, _ pr: VisitProp) {
+    g.fill(ellipse(0, -9, 7, 9), with: .color(hex(0xFFF4E0)))
+    g.stroke(ellipse(0, -9, 7, 9), with: .color(hex(0xC9A57A)), lineWidth: 1.2)
+    g.fill(ellipse(-2, -12, 2, 2.6), with: .color(.white.opacity(0.9)))
 }

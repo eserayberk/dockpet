@@ -14,7 +14,9 @@ extension CharacterDef {
             Quirk(act: .purr, title: "Mırlama", duration: 4.0, tick: PetController.tickPurr),
             Quirk(act: .catStretch, title: "Gerinme", duration: 3.6, tick: PetController.tickCatStretch)],
         moves: [VisitMove(action: .yarnRoll, title: "Yumak yuvarla", icon: "circle.circle.fill", duration: 3.2, fallback: .heart, run: { c, gu, t in c.guestYarn(gu, at: t.at, dt: t.dt, now: t.now) }),
-            VisitMove(action: .rub, title: "Sürtün", icon: "cat.fill", duration: 3.2, fallback: .heart, run: { c, gu, t in c.guestRub(gu, at: t.at, dt: t.dt, now: t.now) })])
+            VisitMove(action: .rub, title: "Sürtün", icon: "cat.fill", duration: 3.2, fallback: .heart, run: { c, gu, t in c.guestRub(gu, at: t.at, dt: t.dt, now: t.now) })],
+        marks: [.yarn: paintYarnMark, .fur: paintFurMark],
+        props: [.yarn: paintYarnProp])
 }
 
 // MARK: Tuhaflıklar
@@ -97,5 +99,46 @@ extension PetController {
         if gu.once(49, at > 1.2) { state.markKind = .fur; state.mark = 1; soothe(0.4) }
         if at > 1.2 && at < 2.6 { state.mark = max(state.mark, 0.9) }
         if gu.once(50, at > 2.1) { hostSneeze(now) }
+    }
+}
+
+// MARK: Ziyaret izleri ve nesneleri
+
+extension HostMark {
+    static let yarn = HostMark("yarn")
+    static let fur = HostMark("fur")
+}
+
+extension VisitProp.Kind {
+    static let yarn = VisitProp.Kind("yarn")
+}
+
+/// gövdesine dolanmış ip
+func paintYarnMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
+    let m = a.m, span = a.span
+    for i in 0..<4 {
+        var c = Path()
+        let y = m.y + 40 + CGFloat(i) * 52
+        c.move(to: pt(455 - span * 1.1, y + 20))
+        c.addCurve(to: pt(455 + span * 1.1, y - 10), control1: pt(455 - span * 0.4, y - 40), control2: pt(455 + span * 0.4, y + 50))
+        g.stroke(c, with: .color(hex(i % 2 == 0 ? 0xC9A8FF : 0x9A72F0)), style: StrokeStyle(lineWidth: 12, lineCap: .round))
+    }
+}
+
+/// üstüne yapışan kedi tüyleri
+func paintFurMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
+    let top = a.top, span = a.span
+    for i in 0..<7 {
+        let c = pt(455 + (seeded(i) - 0.5) * span * 2, top + 60 + seeded(i + 30) * (792 - top - 120))
+        for k in -1...1 { g.stroke(line(c.x, c.y, c.x + CGFloat(k) * 14, c.y - 22), with: .color(hex(0xFFE2C2)), style: StrokeStyle(lineWidth: 8, lineCap: .round)) }
+    }
+}
+
+/// yuvarlanan yün yumağı
+func paintYarnProp(_ g: GraphicsContext, _ pr: VisitProp) {
+    g.fill(ellipse(0, -11, 11, 11), with: .color(hex(0xC9A8FF)))
+    for a in [-40.0, 0.0, 40.0] as [CGFloat] {
+        var c = Path(); c.move(to: pt(-9, -14 + a * 0.08)); c.addQuadCurve(to: pt(9, -9 + a * 0.08), control: pt(0, -20 + a * 0.15))
+        g.stroke(c, with: .color(hex(0x9A72F0)), lineWidth: 1.6)
     }
 }

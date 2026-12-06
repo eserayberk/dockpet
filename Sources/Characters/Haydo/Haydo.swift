@@ -14,7 +14,9 @@ extension CharacterDef {
             Quirk(act: .quickDraw, title: "Silah çekme", duration: 3.4, tick: PetController.tickQuickDraw),
             Quirk(act: .yeehaw, title: "Yiiihaa", duration: 3.6, tick: PetController.tickYeehaw)],
         moves: [VisitMove(action: .lasso, title: "Kement at", icon: "lasso", duration: 3.2, fallback: .dance, run: { c, gu, t in c.guestLasso(gu, at: t.at, dt: t.dt, now: t.now) }),
-            VisitMove(action: .tantrum, title: "Sinir Krizi", icon: "burst.fill", duration: 4.4, fallback: .dance, run: { c, gu, t in c.guestTantrum(gu, at: t.at, now: t.now) })])
+            VisitMove(action: .tantrum, title: "Sinir Krizi", icon: "burst.fill", duration: 4.4, fallback: .dance, run: { c, gu, t in c.guestTantrum(gu, at: t.at, now: t.now) })],
+        marks: [.rope: paintRopeMark],
+        props: [.lasso: paintLassoProp])
 }
 
 /// Kovboy şapkası
@@ -131,4 +133,31 @@ extension PetController {
             beginReaction(look: pt(gu.face, -0.1), mouth: 1.3, for: 2.4)
         }
     }
+}
+
+// MARK: Ziyaret izleri ve nesneleri
+
+extension HostMark {
+    static let rope = HostMark("rope")
+}
+
+extension VisitProp.Kind {
+    static let lasso = VisitProp.Kind("lasso")
+}
+
+/// gövdesine geçmiş kement halkası
+func paintRopeMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
+    let m = a.m, span = a.span
+    let y = (m.y + 792) / 2, rx = span * 1.25                       // ağızla zemin arası: gövdenin ortası
+    let rg = g
+    for (w, c) in [(20.0, 0x7A4A22), (12.0, 0xC08A4E)] as [(CGFloat, UInt32)] {
+        rg.stroke(ellipse(455, y, rx, 34), with: .color(hex(c)), lineWidth: w)
+    }
+    rg.fill(ellipse(455 + rx * 0.9, y + 20, 22, 16), with: .color(hex(0x7A4A22)))       // düğüm
+}
+
+/// dönen kement halkası
+func paintLassoProp(_ g: GraphicsContext, _ pr: VisitProp) {
+    g.stroke(ellipse(0, 0, 26, 9), with: .color(hex(0x7A4A22)), lineWidth: 4)
+    g.stroke(ellipse(0, 0, 26, 9), with: .color(hex(0xC08A4E)), lineWidth: 2)
 }

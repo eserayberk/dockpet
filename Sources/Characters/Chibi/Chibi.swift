@@ -15,7 +15,9 @@ extension CharacterDef {
             Quirk(act: .shyBow, title: "Utangaç selam", duration: 3.6, tick: PetController.tickShyBow),
             Quirk(act: .starPolish, title: "Yıldız parlatma", duration: 4.0, tick: PetController.tickStarPolish)],
         moves: [VisitMove(action: .giantHeart, title: "Dev Kalp", icon: "heart.circle.fill", duration: 3.6, fallback: .heart, run: { c, gu, t in c.guestGiantHeart(gu, at: t.at, now: t.now, hostHead: t.hostHead) }),
-            VisitMove(action: .bakaBaka, title: "Baka Baka", icon: "hand.raised.fill", duration: 2.7, fallback: .fist, run: { c, gu, t in c.guestBakaBaka(gu, at: t.at, dt: t.dt, now: t.now) })])
+            VisitMove(action: .bakaBaka, title: "Baka Baka", icon: "hand.raised.fill", duration: 2.7, fallback: .fist, run: { c, gu, t in c.guestBakaBaka(gu, at: t.at, dt: t.dt, now: t.now) })],
+        marks: [.heartCheeks: paintHeartCheeksMark],
+        props: [.giantHeart: paintGiantHeartProp])
 }
 
 /// Kakül: brainTilt kadar dönmüş
@@ -121,4 +123,28 @@ extension PetController {
             if i == 2 { flash = ("Tamam, tamam! 💧", 0xACA0F3, now + 1.7) }
         }
     }
+}
+
+// MARK: Ziyaret izleri ve nesneleri
+
+extension HostMark {
+    static let heartCheeks = HostMark("heartCheeks")
+}
+
+extension VisitProp.Kind {
+    static let giantHeart = VisitProp.Kind("giantHeart")
+}
+
+func paintHeartCheeksMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
+    let m = a.m, span = a.span, cf = a.cf
+    for eye in cf.eyes {
+        let side: CGFloat = eye.x < m.x ? -1 : 1
+        g.fill(heartShape(pt(eye.x + side * span * 0.13, (eye.y + m.y) / 2), span * 0.12), with: .color(hex(0xF94C89)))
+    }
+}
+
+func paintGiantHeartProp(_ g: GraphicsContext, _ pr: VisitProp) {
+    let heart = heartShape(.zero, pr.radius)
+    g.fill(heart, with: grad(heart, [(0, 0xFFA4CA), (1, 0xE63C83)]))
+    g.fill(ellipse(-pr.radius * 0.45, -pr.radius * 0.53, pr.radius * 0.21, pr.radius * 0.09, rot: -26), with: .color(.white.opacity(0.8)))
 }

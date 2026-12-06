@@ -15,7 +15,9 @@ extension CharacterDef {
             Quirk(act: .cocoRuffle, title: "Silkinme", duration: 3.0, tick: PetController.tickCocoRuffle),
             Quirk(act: .cocoFlamingo, title: "Flamingo duruşu", duration: 6.0, tick: PetController.tickCocoFlamingo)],
         moves: [VisitMove(action: .coconutThrow, title: "Hindistan cevizi at", icon: "circle.fill", duration: 3.4, fallback: .fist, run: { c, gu, t in c.guestCoconutThrow(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
-            VisitMove(action: .fanCool, title: "Yaprakla yelpazele", icon: "wind", duration: 4.4, fallback: .heart, run: { c, gu, t in c.guestFanCool(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })])
+            VisitMove(action: .fanCool, title: "Yaprakla yelpazele", icon: "wind", duration: 4.4, fallback: .heart, run: { c, gu, t in c.guestFanCool(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })],
+        marks: [.coconut: paintCoconutMark],
+        props: [.coconut: paintCoconutProp])
 }
 
 // MARK: Tuhaflıklar
@@ -119,4 +121,48 @@ extension PetController {
         if gu.once(83, at > 0.8) { beginReaction(look: pt(-gu.face * 0.6, -0.2), mouth: 1.15, for: 3.0); flash = ("Rüzgâr! Rüzgâr! 🌬️", 0x7FD3EF, now + 1.8) }
         if gu.once(84, at > 3.8) { soothe(0.5); sqV += 0.6; flash = ("Oh be, serinledim! 😌", 0x1FD3C6, now + 2.2) }
     }
+}
+
+// MARK: Ziyaret izleri ve nesneleri
+
+extension HostMark {
+    static let coconut = HostMark("coconut")
+}
+
+extension VisitProp.Kind {
+    static let coconut = VisitProp.Kind("coconut")
+}
+
+/// kafada şiş, iki kırık hindistan cevizi kabuğu, süt damlaları
+func paintCoconutMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
+    let top = a.top, span = a.span
+    let u = max(span, 120), c = pt(455, top + u * 0.1)
+    for (dx, len) in [(-0.22, 0.6), (0.26, 0.9)] as [(CGFloat, CGFloat)] {
+        g.fill(Path(roundedRect: CGRect(x: c.x + dx * u - 10, y: c.y + u * 0.05, width: 20, height: u * 0.45 * len), cornerRadius: 10),
+               with: .color(hex(0xFFFBF0, 0.9)))
+    }
+    for side in [-1.0, 1.0] as [CGFloat] {                              // kırık kenarı yukarı bakan iki kabuk yarısı
+        var sh = Path()
+        let x = c.x + side * u * 0.5, y = c.y, r = u * 0.28
+        sh.move(to: pt(x - r, y))
+        for k in 1...4 { sh.addLine(to: pt(x - r + CGFloat(k) * r / 2, y + (k % 2 == 0 ? 0 : -r * 0.3))) }
+        sh.addQuadCurve(to: pt(x - r, y), control: pt(x, y + r * 1.7))
+        sh.closeSubpath()
+        var sg = g
+        sg.rotate(side * 20, around: pt(x, y))
+        sg.fill(sh, with: grad(sh, [(0, 0x9A6236), (1, 0x5E3A1E)]))
+        sg.stroke(sh, with: .color(hex(0xFFF6E8)), style: StrokeStyle(lineWidth: 12, lineJoin: .round))   // beyaz iç kenar
+    }
+    let bump = ellipse(c.x, c.y - u * 0.04, u * 0.24, u * 0.19)            // ortada kızarık şiş
+    g.fill(bump, with: grad(bump, [(0, 0xFF8A7A), (1, 0xE0505A)]))
+    g.stroke(bump, with: .color(hex(0xB8303A)), lineWidth: 8)
+    g.fill(ellipse(c.x - u * 0.07, c.y - u * 0.11, u * 0.07, u * 0.045), with: .color(.white.opacity(0.7)))
+}
+
+/// Coco'nun fırlattığı hindistan cevizi
+func paintCoconutProp(_ g: GraphicsContext, _ pr: VisitProp) {
+    let nut = ellipse(0, -10, 10, 9.5)
+    g.fill(nut, with: grad(nut, [(0, 0x9A6236), (1, 0x5E3A1E)]))
+    for (x, y) in [(-3.0, -13.0), (3.0, -13.0), (0.0, -8.5)] as [(CGFloat, CGFloat)] { g.fill(ellipse(x, y, 1.6, 1.6), with: .color(hex(0x3E2412))) }
+    g.fill(ellipse(-4, -15, 2.4, 1.6, rot: -30), with: .color(.white.opacity(0.6)))
 }

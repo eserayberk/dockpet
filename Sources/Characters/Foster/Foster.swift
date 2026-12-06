@@ -18,7 +18,8 @@ extension CharacterDef {
         quirks: [caneQuirk, kickQuirk,
             Quirk(act: .adjustSpecs, title: "Gözlüğünü düzelt", duration: 3.6, tick: PetController.tickAdjustSpecs)],
         moves: [VisitMove(action: .caneSwing, title: caneQuirk.title, icon: "figure.cane", duration: caneQuirk.duration, fallback: .fist, run: { c, gu, t in c.guestFosterStrike(gu, act: .caneSwing, at: t.at, dt: t.dt, now: t.now) }),
-            VisitMove(action: .fosterKick, title: kickQuirk.title, icon: "figure.kickboxing", duration: kickQuirk.duration, fallback: .fist, run: { c, gu, t in c.guestFosterStrike(gu, act: .fosterKick, at: t.at, dt: t.dt, now: t.now) })])
+            VisitMove(action: .fosterKick, title: kickQuirk.title, icon: "figure.kickboxing", duration: kickQuirk.duration, fallback: .fist, run: { c, gu, t in c.guestFosterStrike(gu, act: .fosterKick, at: t.at, dt: t.dt, now: t.now) })],
+        marks: [.impactStars: paintImpactStarsMark])
 }
 
 /// Topuz: çizerken kaydedilen dönüşümle (pencere → topuz) test edilir
@@ -83,4 +84,20 @@ extension PetController {
     }
 
     // Boynuzlama: bir ayağını sürter, başını eğer, kısa bir hamlede değip geri çekilir.
+}
+
+// MARK: Ziyaret izleri ve nesneleri
+
+extension HostMark {
+    static let impactStars = HostMark("impactStars")
+}
+
+func paintImpactStarsMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
+    let e0 = a.e0, m = a.m, span = a.span
+    let cheek = pt(m.x + s.slapSide * span * 0.72, (e0.y + m.y) / 2)
+    for (dx, dy, r) in [(0.0, 0.0, 23.0), (26, -25, 13), (34, 15, 10)] {
+        let star = sparkle(pt(cheek.x + s.slapSide * dx, cheek.y + dy), r, rot: CGFloat(sin(t * 6)) * 0.2)
+        g.fill(star, with: .color(hex(0xFFE678)))
+        g.stroke(star, with: .color(hex(0xB97432)), lineWidth: 4)
+    }
 }
