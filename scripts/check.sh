@@ -30,14 +30,15 @@ wait $p || ps=$?
 (( bs == 0 )) || { grep -E 'error' -A3 "$TMP/base.log" | head -30; echo "HATA: taban derlenemedi"; exit 1 }
 (( ps == 0 )) || { cat "$TMP/pngdiff.log"; echo "HATA: pngdiff derlenemedi"; exit 1 }
 
-# sırayla: eski sürümlerin --render'ı kullanıcının ayarlar sekmesini yazıp geri koyar, aynı anda çalışırsa birbirini bozar
+# Sırayla: eski sürümlerin --render'ı kullanıcının ayarlar sekmesini yazıp geri koyar, aynı anda çalışırsa birbirini bozar.
+# Bu dal iki taban render'ının arasında: SwiftUI birkaç panelde dakikalar içinde ±1 kayabiliyor, kayma tabanlar arasında görünür (gürültü).
 render() {   # <uygulama> <klasör>
   rm -rf "${2:?}"; mkdir -p "$2"
   "$1/Contents/MacOS/DockPet" --render "$2" > "$2.log" 2>&1 || { cat "$2.log"; echo "HATA: --render başarısız: $2"; exit 1 }
 }
 echo "önizlemeler çıkarılıyor (~40 sn)…"
-render DockPet.app "$OUT/yeni"
 render "$TMP/base/DockPet.app" "$OUT/taban"
+render DockPet.app "$OUT/yeni"
 render "$TMP/base/DockPet.app" "$OUT/taban-2"
 
 echo
