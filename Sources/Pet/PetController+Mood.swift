@@ -37,8 +37,8 @@ extension PetController: MoodHost {
     func moodCue(_ c: MoodCue, now: CFTimeInterval) {
         switch c {
         case .sleep:
-            if walkingNow { saveX() }
-            walkingNow = false
+            if body.walkingNow { saveX() }
+            body.walkingNow = false
             state.walking = false
         case .wake(let startle):
             nextChomp = now + 6

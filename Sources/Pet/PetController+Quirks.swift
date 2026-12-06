@@ -16,8 +16,8 @@ extension PetController: QuirkHost {
     func quirkCue(_ c: QuirkCue, now: CFTimeInterval) {
         switch c {
         case .start(let a):
-            if walkingNow { saveX() }
-            walkingNow = false
+            if body.walkingNow { saveX() }
+            body.walkingNow = false
             state.walking = false
             state.act = a
             state.actP = 0
@@ -118,10 +118,5 @@ extension PetController: QuirkHost {
         }
     }
 
-    @objc func toggleWalk() {
-        walkMode.toggle()
-        nextSwitch = 0
-        walkingNow = false
-        if !walkMode { saveX() }
-    }
+    @objc func toggleWalk() { body.toggleWalk() }
 }

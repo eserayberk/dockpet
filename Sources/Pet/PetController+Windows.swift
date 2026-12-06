@@ -15,7 +15,7 @@ extension PetController: WindowGamesHost {
     var openGestureP: CGFloat? { temper.gestureStart != nil && state.gesture == .open ? state.gestureP : nil }
 
     func winScreen(for f: NSRect) -> (frame: CGRect, lo: CGFloat, hi: CGFloat) {
-        let s = currentScreen(for: f), l = xLimits(s, f)
+        let s = body.currentScreen(for: f), l = body.xLimits(s, f)
         return (s.frame, l.lo, l.hi)
     }
 
@@ -38,7 +38,7 @@ extension PetController: WindowGamesHost {
                 endAct()
                 windows.end()
                 let wanted = f.origin.x + e + d * h - c
-                let l = xLimits(currentScreen(for: f), f)
+                let l = body.xLimits(body.currentScreen(for: f), f)
                 f.origin.x = max(l.lo, min(l.hi, wanted))
                 if abs(f.origin.x - wanted) > 1 {                        // ekran kenarıyla pencere arasında sıkıştı
                     if now - windows.lastBump > 0.4 {
@@ -78,7 +78,7 @@ extension PetController: WindowGamesHost {
 
     func winGameWillStart() {
         endAct()
-        walkingNow = false
+        body.walkingNow = false
     }
 
     func winGameDidEnd(_ g: WinGame) {

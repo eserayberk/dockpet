@@ -30,7 +30,7 @@ extension PetController: ReminderHost {
     }
 
     func reminderDidStart(_ k: ReminderKind) {
-        walkingNow = false
+        body.walkingNow = false
         state.walking = false
         brainV -= 260
         if !state.airborne && !state.dragging && k != .eyes { jump() }

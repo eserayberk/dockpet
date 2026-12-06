@@ -21,7 +21,7 @@ extension PetController {
         menuIsOpen = true
         state.autoOn = AutoStart.isOn
         state.menuHover = -1
-        walkingNow = false
+        body.walkingNow = false
         state.walking = false
         brainV -= 220
         headV += 80
@@ -46,7 +46,7 @@ extension PetController {
         menuIsOpen = false
         state.menuHover = -1
         if let m = outsideMonitor { NSEvent.removeMonitor(m); outsideMonitor = nil }
-        nextSwitch = CACurrentMediaTime() + 2
+        body.nextSwitch = CACurrentMediaTime() + 2
     }
 
     /// Canvas noktası (y aşağı) → ekran koordinatı

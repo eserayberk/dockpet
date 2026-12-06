@@ -117,7 +117,7 @@ extension PetController: BombHost {
         burst(.spark, at: p, count: 10, speed: 60...180, life: 0.3...0.6, size: 3...5, colors: [0xFFF3A0, 0xFFFFFF, 0xFF8A8A])
         guard outgoing == nil, !state.dragging else { return }
         endAct()
-        twirlStart = now; twirlDir = -gu.dir
+        body.twirlStart = now; body.twirlDir = -gu.dir
         state.slapMark = 1; state.slapSide = gu.dir
         sqV -= 1.2; headV += 120
         addAnger(0.2, reason: .poke)

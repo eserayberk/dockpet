@@ -57,134 +57,9 @@ extension PetController {
         let dt = CGFloat(min(now - last, 1.0 / 20.0))
         last = now
 
-        var f = petFrame
-        if !state.dragging, let e = exactOrigin, abs(e.x - f.minX) < 1, abs(e.y - f.minY) < 1 { f.origin = e }   // başka yerden taşınmadıysa küsurat korunur
-        let screen = currentScreen(for: f)
-        let ground = PetController.ground(of: screen)
-
-        if state.dragging {
-            dragVX *= pow(0.02, dt)
-            state.tilt += (0 - state.tilt) * min(1, dt * 12)       // eğilme yerine tutulan noktadan sallanır
-            if let gp = state.grab {
-                swingRagdoll(gp, mouse: NSEvent.mouseLocation, dt: dt, size: f.size)
-                let ready = fxShown                                  // katman önceki karede açıktı: gövde boşluksuz geçer
-                showFxLayer()
-                state.bodyInFx = ready
-            }
-            state.airborne = true
-            brainTiltV += (-dragVX * 0.02 - state.brainTilt) * 40 * dt
-        } else {
-            if vx == 0 && outgoing == nil { let l = xLimits(screen, f); f.origin.x = max(l.lo, min(l.hi, f.origin.x)) }
-
-            if let j = pendingJumpAt, now >= j {
-                pendingJumpAt = nil
-                vy = 430 * max(0.35, gSize)
-                sqV = -3.5
-                headV += 260
-                brainV += 160
-                burst(.spark, at: world(455, 792), count: 6, speed: 40...110, life: 0.5...0.8, size: 3...5,
-                      colors: [0xFFF3A0, 0xB8F04A], up: true)
-            }
-
-            // fırlatılmışsa yatay hareket + ekran kenarlarından sekme
-            if vx != 0 {
-                let air = f.origin.y > ground + 0.5
-                f.origin.x += vx * dt
-                vx *= pow(air ? 0.8 : 0.015, dt)                          // havada az, yerde çok sürtünme
-                if abs(vx) < 8 && !air { vx = 0 }
-                let half = 54 * gSize
-                let sf = screen.frame
-                if f.midX - half < sf.minX && vx < 0 && !edgeOpen(screen, -1, f) {
-                    f.origin.x += sf.minX - (f.midX - half)
-                    bonk(side: -1, speed: -vx, at: pt(sf.minX + 2, f.minY + kFootPad + svgHeight(400)))
-                    vx = -vx * 0.55
-                } else if f.midX + half > sf.maxX && vx > 0 && !edgeOpen(screen, 1, f) {
-                    f.origin.x -= (f.midX + half) - sf.maxX
-                    bonk(side: 1, speed: vx, at: pt(sf.maxX - 2, f.minY + kFootPad + svgHeight(400)))
-                    vx = -vx * 0.55
-                }
-                if !air && abs(vx) > 60 && Int(now * 30) % 3 == 0 {            // yerde kayarken toz
-                    var q = Particle(kind: .dust, p: pt(f.midX - (vx > 0 ? 1 : -1) * 20 * gSize, f.minY + kFootPad + 2),
-                                     v: CGVector(dx: -vx * 0.15, dy: .random(in: 10...40)), life: 0.5, size: .random(in: 4...7), color: charFX().dust)
-                    q.drag = 4
-                    add(q)
-                }
-            }
-            // tavan: menü çubuğunun altı
-            let headTop = f.minY + kFootPad + svgHeight(charFX().top)
-            if vy > 0 && headTop > screen.visibleFrame.maxY {
-                f.origin.y -= headTop - screen.visibleFrame.maxY
-                bonk(side: 0, speed: vy, at: pt(f.midX, screen.visibleFrame.maxY - 2))
-                vy = -vy * 0.45
-            }
-            // havadayken takla
-            if thrown && f.origin.y > ground + 0.5 {
-                state.spin += (punchSpin != 0 ? punchSpin : vx * 0.45) * dt   // duvardan sekince yön değişmesin
-            }
-
-            if f.origin.y > ground + 0.5 || vy > 0 {
-                vy -= 1800 * max(0.35, gSize) * dt
-                f.origin.y += vy * dt
-                state.airborne = true
-                if f.origin.y <= ground && vy <= 0 {                      // zemin altından başlayan zıplama hemen inmesin
-                    f.origin.y = ground
-                    let impact = -vy
-                    if thrown && impact > 900 || wallHits >= 2 || punchSpin != 0 {
-                        punchSpin = 0
-                        dizzyUntil = now + 2.6; flash = ("Başım döndü 😵‍💫", 0xFFE36B, now + 2.4)
-                        addAnger(0.28, reason: .thrown)
-                    } else if thrown && impact > 500 {
-                        addAnger(0.1, reason: .thrown)
-                    }
-                    sqV += min(impact / (250 * max(0.35, gSize)), 4.5)
-                    headV += min(impact * 0.35, 420)
-                    brainV -= min(impact * 0.75, 650)
-                    brainTiltV += CGFloat.random(in: -60...60)
-                    vy = 0
-                    state.airborne = false
-                    let n = Int(max(6, min(16, impact / 70)))
-                    let feet = pt(f.midX, f.minY + kFootPad + 2)
-                    for i in 0..<n {
-                        let dir: CGFloat = i % 2 == 0 ? 1 : -1
-                        var q = Particle(kind: .dust, p: pt(feet.x + dir * .random(in: 4...22) * gSize, feet.y + .random(in: 0...4) * gSize),
-                                         v: CGVector(dx: dir * .random(in: 40...130), dy: .random(in: 8...45)),
-                                         life: .random(in: 0.45...0.8), size: .random(in: 4...8), color: charFX().dust)
-                        q.drag = 4
-                        add(q)
-                    }
-                }
-            } else if walkingNow && ground - f.origin.y > 2 {
-                // yürürken daha yüksek zeminli (Dock'lu) monitöre geçti: zıplayarak çıkar
-                vy = sqrt(2 * 1800 * max(0.35, gSize) * (ground - f.origin.y + 14 * max(0.4, gSize)))
-            } else {
-                f.origin.y = ground
-                state.airborne = false
-                if vx == 0 { updateWalk(now: now, dt: dt, f: &f, screen: screen) }
-            }
-            // yere inince takla en yakın tam tura oturur, kayma bitince konum kaydedilir
-            if let ts = twirlStart {                                     // tokat: yerinde bir tur
-                let p = CGFloat((now - ts) / 0.55)
-                state.spin = twirlDir * 360 * smooth01(min(1, p))
-                if p >= 1 { twirlStart = nil; state.spin = 0 }
-            } else if !state.airborne {
-                let target = (state.spin / 360).rounded() * 360
-                state.spin += (target - state.spin) * min(1, dt * 10)
-                if abs(state.spin - target) < 0.5 { state.spin = 0 }
-                if thrown && vx == 0 { thrown = false; saveX(); nextSwitch = now + 3; walkingNow = false }
-            }
-
-            state.tilt += (windows.leanTilt - state.tilt) * min(1, dt * 8)
-        }
-
-        // yaylar
-        sqV += (-320 * state.squash - 14 * sqV) * dt
-        state.squash += sqV * dt
-        headV += (-260 * state.headDY - 13 * headV) * dt
-        state.headDY = max(-30, min(30, state.headDY + headV * dt))
-        brainV += (-180 * state.brainDY - 9 * brainV) * dt
-        state.brainDY = max(-70, min(8, state.brainDY + brainV * dt))
-        brainTiltV += (-150 * state.brainTilt - 8 * brainTiltV) * dt
-        state.brainTilt = max(-25, min(25, state.brainTilt + brainTiltV * dt))
+        var f = body.frame()
+        let screen = body.currentScreen(for: f)
+        body.update(now: now, dt: dt, f: &f, screen: screen)
 
         mood.update(now: now, dt: dt)
         quirks.update(now: now, dt: dt)
@@ -247,9 +122,7 @@ extension PetController {
             }
         }
 
-        placePanel(f.origin)
-        exactOrigin = f.origin
-        state.origin = panel.frame.origin
+        body.commit(f)
         popups.follow()
         // giriş bekleniyorsa durumu 3 sn'de bir yokla
         if (chatIsOpen || settingsIsOpen) && claude.status == .loggedOut && now - lastStatusPoll > 3 {
