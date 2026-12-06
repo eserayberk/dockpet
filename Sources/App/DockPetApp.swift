@@ -224,6 +224,15 @@ enum DockPetApp {
             }
             exit(runAudit(kinds.isEmpty ? CharKind.allCases : kinds) ? 0 : 1)
         }
+        // DockPet --list: ortak hareketler, sonra her karakter için tuhaflıklar ve özel hareketler, kimlik:süre (scripts/smoke.sh okur)
+        if args.contains("--list") {
+            func ids(_ l: [(String, Double)]) -> String { l.map { "\($0.0):\($0.1)" }.joined(separator: ",") }
+            print("ortak", "-", ids(kSharedMoves.map { ($0.action.rawValue, $0.duration) }))
+            for k in CharKind.allCases {
+                print(k.rawValue, ids(k.def.quirks.map { ($0.act.rawValue, $0.duration) }), ids(k.def.moves.map { ($0.action.rawValue, $0.duration) }))
+            }
+            return
+        }
         // DockPet --icon <klasör>: uygulama ikonu (DockPet-icon.png, DockPet.iconset, DockPet.icns)
         if let i = args.firstIndex(of: "--icon"), i + 1 < args.count {
             exit(renderIcon(to: args[i + 1]) ? 0 : 1)
