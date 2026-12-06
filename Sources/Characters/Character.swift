@@ -148,6 +148,12 @@ func brainHit(_ p: CGPoint, size: CGSize, t: Double, s: PetState) -> Bool {
     }
 }
 
+/// Çak bir beşlikte hedeflenen avuç: uyarlanan kol (highFiveRank > 0) karşı avucun yüksekliğine uzanır; iki uyarlanan
+/// karşılaşınca küçük sıralı olanın avucu hedeftir, eşitse misafirinki
+func highFivePalmSource(visitor: CharKind, host: CharKind) -> CharKind {
+    host.def.highFiveRank < visitor.def.highFiveRank ? host : visitor
+}
+
 /// Çak bir beşlikte avuçlar buluşurken merkezler arası (1× pt). Uyarlanan kol karşı avucun x'ine uzanır.
 func highFiveReach(_ a: CharKind, _ b: CharKind) -> CGFloat {
     if a.def.highFiveRank > 0 || b.def.highFiveRank > 0 {
