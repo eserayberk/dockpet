@@ -30,12 +30,12 @@ func skeleton<T: Transformable>(_ g: inout T, size: CGSize, t: Double, s: PetSta
 struct PetView: View {
     let state: PetState
     var hands = HandRecorder()
+    /// Controller her karenin sonunda saati yazar: pencere tick'in hızında (FramePacer kademesi) yeniden çizilir
+    @ObservedObject var clock: FramePacer
     var body: some View {
-        TimelineView(.animation) { tl in
-            Canvas { g, size in
-                let t = tl.date.timeIntervalSinceReferenceDate
-                renderScene(&g, size: size, t: t, s: state, hands: hands)
-            }
+        let t = clock.t
+        Canvas { g, size in
+            renderScene(&g, size: size, t: t, s: state, hands: hands)
         }
     }
 }
