@@ -16,7 +16,7 @@ extension PetController {
         guard visitorsOn else { return VisitMsg(t: "no", reason: "Ziyaretçi kabul etmiyor 🚪") }
         guard !blockedVisitors.contains(from) else { return VisitMsg(t: "no", reason: "Seni engellemiş 🚫") }
         guard guest == nil else { return VisitMsg(t: "no", reason: "Şu an başka bir misafiri var, birazdan dene") }
-        if act == .bomb && bombUntil != nil { return VisitMsg(t: "no", reason: "Elinde zaten bomba var 💣") }
+        if act == .bomb && bombGame.holding { return VisitMsg(t: "no", reason: "Elinde zaten bomba var 💣") }
         if act != .bomb, let last = lastVisitFrom[from], now - last < 8 { return VisitMsg(t: "no", reason: "Biraz bekle, daha yeni geldin 😅") }
         var image: VisitImage?
         var gifURL: URL?

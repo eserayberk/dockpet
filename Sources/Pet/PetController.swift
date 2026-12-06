@@ -217,12 +217,7 @@ final class PetController: NSObject {
     var outgoing: Outgoing?
     var guest: Guest?
     var lastVisitFrom: [String: CFTimeInterval] = [:]
-    // bomba oyunu: elde bomba varken
-    var bombUntil: CFTimeInterval?
-    var bombSide: CGFloat = 1
-    var bombPhase = 0.0
-    var bombHops = 0
-    var bombCount = 0
+    let bombGame = BombGame()
     var visitorsOn: Bool {
         didSet { UserDefaults.standard.set(!visitorsOn, forKey: "visitorsOff") }
     }
@@ -406,6 +401,7 @@ final class PetController: NSObject {
                                                             name: Notification.Name("local.dockpet.youtube"), object: nil,
                                                             suspensionBehavior: .deliverImmediately)
         reminders.host = self
+        bombGame.host = self
         settings.onRemToggle = { [weak self] k in
             guard let self else { return }
             self.reminders.toggle(k)
