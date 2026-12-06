@@ -44,6 +44,21 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(highFiveReach(.chibi, .fox), (306 + 189) * kScale, accuracy: 0.001, "uyarlanan kol avuçların x'ine uzanır")
     }
 
+    /// Art bible §12: frekansı durumla değiştirmek yasak. `t` mutlak zaman (~10⁹ sn); `sin(t * (a + b * s.x))`'te durum azıcık
+    /// değişince faz her karede sıçrar ve parça titrer (Foster uykuya dalarken). Durum olmayan değişken: `// sabit frekans`.
+    func testNoStateModulatedFrequency() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources").standardized
+        let pattern = try NSRegularExpression(pattern: #"(sin|cos)\((CGFloat\(|Double\()?f?t\)?\s*\*\s*\([^()]*[A-Za-z_]"#)
+        var hits: [String] = []
+        for case let url as URL in FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)! where url.pathExtension == "swift" {
+            for (i, line) in try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n").enumerated()
+            where !line.contains("sabit frekans") && pattern.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil {
+                hits.append("\(url.lastPathComponent):\(i + 1)")
+            }
+        }
+        XCTAssertEqual(hits, [], "Frekansı durumla değiştirme (art bible §12): iki sabit frekansı durumla karıştır")
+    }
+
     func testCocoOnlySaysCoco() {
         XCTAssertEqual(cocoSpeak("BÖÖ!"), "COCOO!")
         XCTAssertEqual(cocoSpeak("Tamam, sakinim 😌"), "Coco coco. 😌")

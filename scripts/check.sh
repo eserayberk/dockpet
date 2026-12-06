@@ -31,7 +31,7 @@ wait $t || ts=$?
 (( hs == 0 )) || { grep -E 'error' -A3 "$TMP/head.log" | head -30; echo "HATA: bu dal derlenemedi"; exit 1 }
 (( bs == 0 )) || { grep -E 'error' -A3 "$TMP/base.log" | head -30; echo "HATA: taban derlenemedi"; exit 1 }
 (( ps == 0 )) || { cat "$TMP/pngdiff.log"; echo "HATA: pngdiff derlenemedi"; exit 1 }
-(( ts == 0 )) || { grep -E "error|failed" "$TMP/test.log" | head -30; echo "HATA: swift test geçmedi"; exit 1 }
+(( ts == 0 )) || { grep -E "error:|failed" "$TMP/test.log" | head -40; echo "HATA: swift test geçmedi"; exit 1 }
 grep -E "Executed [0-9]+ tests" "$TMP/test.log" | tail -1 | sed 's/^[[:space:]]*/testler: /'
 
 # Sırayla: eski sürümlerin --render'ı kullanıcının ayarlar sekmesini yazıp geri koyar, aynı anda çalışırsa birbirini bozar.

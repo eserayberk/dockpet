@@ -316,13 +316,7 @@ extension PetController {
 
     /// İndirilenler'de boş bir ad (ağdan gelir: temizlenir, aynı ad varsa " 2" eklenir)
     func downloadsURL(_ name: String) -> URL? {
-        let fm = FileManager.default
-        guard let dl = fm.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return nil }
-        let clean = VisitFile.clean(name), ext = (clean as NSString).pathExtension, base = (clean as NSString).deletingPathExtension
-        var u = dl.appendingPathComponent(clean)
-        var i = 2
-        while fm.fileExists(atPath: u.path) { u = dl.appendingPathComponent(base + " \(i)" + (ext.isEmpty ? "" : "." + ext)); i += 1 }
-        return u
+        FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first.map { VisitFile.freeURL(name, in: $0) }
     }
 
     /// Gatekeeper indirilmiş dosya gibi denetlesin

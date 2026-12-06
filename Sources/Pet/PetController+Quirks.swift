@@ -82,10 +82,10 @@ extension PetController: QuirkHost {
             return
         }
         switch k {
-        case "screenshot": reactScreenshot(); return
-        case "trash": reactTrash(); return
-        case "notification": reactNotification(); return
-        case "charged": reactCharged(); return
+        case "screenshot": reactions.screenshot(); return
+        case "trash": reactions.trash(); return
+        case "notification": reactions.notification(); return
+        case "charged": reactions.charged(); return
         case "throw", "throwleft":                               // test: sertçe fırlat
             endAct()
             vx = k == "throw" ? 2600 : -2600
@@ -107,7 +107,7 @@ extension PetController: QuirkHost {
         case "nah", "finger", "fist":                              // test: DockPet --mood nah|finger|fist
             temper.provoke(PetGesture(rawValue: k)); return
         case "calm": soothe(1); return                               // öfke 0 olunca kademe de 0 olur
-        case "lowbattery": lastBattery = (12, false); infoFlash("Şarjım bitiyor… 🪫 %12", 0xFFB547, CACurrentMediaTime() + 3); return
+        case "lowbattery": reactions.lastBattery = (12, false); infoFlash("Şarjım bitiyor… 🪫 %12", 0xFFB547, CACurrentMediaTime() + 3); return
         default: break
         }
         switch k {

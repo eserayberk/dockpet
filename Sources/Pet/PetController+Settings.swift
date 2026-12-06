@@ -33,7 +33,7 @@ extension PetController {
         if settings.walk != walkMode { settings.walk = walkMode }
         if settings.effects != effects { settings.effects = effects }
         if settings.mood != mood.on { settings.mood = mood.on }
-        if settings.react != reactOn { settings.react = reactOn }
+        if settings.react != reactions.on { settings.react = reactions.on }
         if settings.rude != temper.rudeOn { settings.rude = temper.rudeOn }
         if settings.voice != voiceOn { settings.voice = voiceOn }
         if settings.visitors != visits.visitorsOn { settings.visitors = visits.visitorsOn }

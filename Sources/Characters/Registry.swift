@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Bütün karakterler, Ayarlar'daki sırayla. Yeni karakter: buraya bir `case`, `def`'e bir satır.
+/// Bütün karakterler, Ayarlar'daki sırayla. Yeni karakter: buraya bir `case`, `def`'e bir satır (ikisini scripts/new-character.sh yazar).
 /// Ham değer ayarlarda ve ziyaret mesajlarında saklanır: değiştirme.
 enum CharKind: String, CaseIterable {
     case zombie, blob, aira, komiser, pati, fox, haydo, eduardo, bidik, chibi, coco, foster, panter
