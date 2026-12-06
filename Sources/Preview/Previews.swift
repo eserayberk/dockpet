@@ -126,6 +126,21 @@ let hugBoth: MoveSetup = { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSid
 // Erpiliç'in yumurtaları elinden çıkar: misafirin ortası ve elindeki nokta (guestEggToss / guestEggBarrage ile aynı)
 let eggX = 900 * 0.55 - kWinW * 0.62 + kWinW / 2
 
+/// Görünümü `dir/name.png` olarak yazar; `dir` nil ise yalnız bir kez çizer (önbelleği oturtan ilk geçiş). SwiftUI bir gradyanı
+/// ilk iki çiziminde başka, sonra önbellekten çizer (kanal başına ±1, üst üste binen ışıltılarda ±5'e kadar); aynı ölçekte iki ön
+/// çizim önizlemeyi hep önbellekli hâlde (canlı uygulamadaki gibi) çıkarır.
+@MainActor
+func savePNG<V: View>(_ v: V, scale: CGFloat, to dir: String?, _ name: String) {
+    func renderer() -> ImageRenderer<V> { let r = ImageRenderer(content: v); r.scale = scale; return r }   // her çizim yeni çizici: eskisi sonucu saklar
+    _ = renderer().cgImage
+    guard let dir else { return }
+    _ = renderer().cgImage
+    if let img = renderer().nsImage, let tiff = img.tiffRepresentation,
+       let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
+        try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+    }
+}
+
 /// Tek karakterlik pozlar (dosya adı, kurulum): `--render` çizer, `--audit` ölçer
 func posePreviews() -> [PosePreview] {
     var cases: [PosePreview] = [
@@ -212,7 +227,9 @@ func renderPreviews(to dir: String) {
     let walls: [String: (minX: CGFloat, maxX: CGFloat, front: Bool)] = [
         "win_lean": (half + 46, kWinW + 20, false), "win_push": (half + 76, kWinW + 20, false), "win_peek": (-20, half - 19, true)]
 
-    for (name, setup) in cases {
+    // İlk geçiş yalnız çizer: SwiftUI'nin çizim önbelleği ilk ~180 çizimde değişir ve o sırada aynı poz ±1–2 farklı çıkar.
+    // Önbellek oturduktan sonra her önizleme, sırası ve kendinden önce ne çizildiği ne olursa olsun aynı çıkar.
+    for (write, (name, setup)) in [false, true].flatMap({ w in cases.map { (w, $0) } }) {
         let s = PetState()
         gSize = 1
         gChar = .zombie
@@ -225,12 +242,8 @@ func renderPreviews(to dir: String) {
             _ = ImageRenderer(content: PetStill(state: s, t: 1.0, hands: hands)).cgImage
             if let r = openPalmReach(hands.openPalms, dir: 1, center: half) { wall?.minX = half + r - 2 }
         }
-        let r = ImageRenderer(content: PetStill(state: s, t: 1.0, backdrop: CharKind.allCases.contains { $0 != .zombie && name.hasPrefix($0.rawValue + "_") }, wall: wall))
-        r.scale = 3
-        if let img = r.nsImage, let tiff = img.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
-        }
+        savePNG(PetStill(state: s, t: 1.0, backdrop: CharKind.allCases.contains { $0 != .zombie && name.hasPrefix($0.rawValue + "_") }, wall: wall),
+                scale: 3, to: write ? dir : nil, name)
     }
     gSize = 1; gChar = .zombie
     do {
@@ -248,26 +261,16 @@ func renderPreviews(to dir: String) {
             q.age = 0.5; q.wide = true
             s.particles.append(q)
         }
-        let r = ImageRenderer(content: ZStack(alignment: .bottomLeading) {
+        savePNG(ZStack(alignment: .bottomLeading) {
             Canvas { g, size in drawScreenFx(&g, size: size, t: 1, s: s) }.frame(width: w, height: h)
             Canvas { g, size in renderScene(&g, size: size, t: 1, s: s) }.frame(width: kWinW, height: kWinH).offset(x: w / 2 - kWinW / 2)
-        }.frame(width: w, height: h).background(Color(white: 0.82)))
-        r.scale = 2
-        if let img = r.nsImage, let tiff = img.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("screen_rage.png"))
-        }
+        }.frame(width: w, height: h).background(Color(white: 0.82)), scale: 2, to: dir, "screen_rage")
     }
     do {   // GIF seçici: anahtar yokken sorulan form
         let gp = GifPicker()
         gp.hasKey = false
-        let r = ImageRenderer(content: GifPickerView(p: gp, onPick: { _ in }, onBack: {})
-            .padding(16).frame(width: 296).background(Color(white: 0.12)).environment(\.colorScheme, .dark))
-        r.scale = 2
-        if let img = r.nsImage, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
-           let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("gif_key_form.png"))
-        }
+        savePNG(GifPickerView(p: gp, onPick: { _ in }, onBack: {})
+            .padding(16).frame(width: 296).background(Color(white: 0.12)).environment(\.colorScheme, .dark), scale: 2, to: dir, "gif_key_form")
     }
     gChar = .zombie
     // ziyaret: misafir zombi (isim etiketi + mesaj balonu) ev sahibinin yanında
@@ -299,15 +302,10 @@ func renderPreviews(to dir: String) {
         gs.look = CGPoint(x: 0.9, y: 0.1)
         host.guest = GuestDraw(s: gs, name: "Mustafa", text: act == .nah ? "Toplantıya gel!" : "Kolay gelsin 💕", showText: act != .fist)
         let ox = host.origin.x
-        let r = ImageRenderer(content: ZStack(alignment: .bottomLeading) {
+        savePNG(ZStack(alignment: .bottomLeading) {
             Canvas { g, size in drawScreenFx(&g, size: size, t: 1, s: host) }.frame(width: w, height: h)
             Canvas { g, size in renderScene(&g, size: size, t: 1, s: host) }.frame(width: kWinW, height: kWinH).offset(x: ox)
-        }.frame(width: w, height: h).background(Color(white: 0.82)))
-        r.scale = 2
-        if let img = r.nsImage, let tiff = img.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
-        }
+        }.frame(width: w, height: h).background(Color(white: 0.82)), scale: 2, to: dir, name)
     }
     // ortak ziyaret hareketleri: kilit an (misafir solda, ev sahibine bakar); izler her ev sahibi karakterinde
     var moves: [(String, CharKind, CharKind, MoveSetup)] = [
@@ -337,7 +335,7 @@ func renderPreviews(to dir: String) {
     for gk in CharKind.allCases {                                              // her karakter en kısaya, en uzuna ve en genişe sarılır
         for hk in [CharKind.pati, .komiser, .blob] where hk != gk { moves.append(("visit_hug_\(gk.rawValue)_\(hk.rawValue)", gk, hk, hugBoth)) }
     }
-    for (name, gk, hk, setup) in moves {
+    for (write, (name, gk, hk, setup)) in [false, true].flatMap({ w in moves.map { (w, $0) } }) {      // ilk geçiş: pozlardaki gibi
         gSize = 1
         let w: CGFloat = 900, h: CGFloat = 380
         let host = PetState()
@@ -375,15 +373,10 @@ func renderPreviews(to dir: String) {
         host.guest = GuestDraw(s: gs, name: "Mustafa", text: gs.chibiTapTarget == nil ? "" : "ばか、ばか、ばか！",
                                showText: gs.chibiTapTarget != nil, prop: prop, spectators: spect)
         let ox = host.origin.x
-        let r = ImageRenderer(content: ZStack(alignment: .bottomLeading) {
+        savePNG(ZStack(alignment: .bottomLeading) {
             Canvas { g, size in drawScreenFx(&g, size: size, t: 1, s: host) }.frame(width: w, height: h)
             Canvas { g, size in renderScene(&g, size: size, t: 1, s: host) }.frame(width: kWinW, height: kWinH).offset(x: ox)
-        }.frame(width: w, height: h).background(Color(white: 0.82)))
-        r.scale = 2
-        if let img = r.nsImage, let tiff = img.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
-        }
+        }.frame(width: w, height: h).background(Color(white: 0.82)), scale: 2, to: write ? dir : nil, name)
     }
     do {
         let vm = VisitModel()
@@ -398,12 +391,7 @@ func renderPreviews(to dir: String) {
         vm.status = ("Yola çıktı: Ali'nin MacBook Pro'su 🏃", false)
         vm.recent = ["Ali", "Zeynep"]
         vm.blocked = ["Zeynep"]
-        let r = ImageRenderer(content: VisitView(m: vm).frame(height: visitWindowSize().height).background(Color(white: 0.82)))
-        r.scale = 2
-        if let img = r.nsImage, let tiff = img.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("visit_panel.png"))
-        }
+        savePNG(VisitView(m: vm).frame(height: visitWindowSize().height).background(Color(white: 0.82)), scale: 2, to: dir, "visit_panel")
     }
     do {
         // ekli resimli ziyaret paneli + misafirin bıraktığı polaroid
@@ -432,12 +420,7 @@ func renderPreviews(to dir: String) {
                               from: "Ali", dl: { let d = GiftDownload(); d.progress = 0.42; return d }(), onOpen: {}, onSave: {}, onClose: {})))] {
             let savedChar = gChar
             if name == "visit_image_empty" { gChar = .bidik }          // Mac seçilmemiş (sönük butonlar) + uzun özel hareket adları
-            let r = ImageRenderer(content: v.background(Color(white: 0.82)))
-            r.scale = 2
-            if let img = r.nsImage, let tiff = img.tiffRepresentation,
-               let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-                try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
-            }
+            savePNG(v.background(Color(white: 0.82)), scale: 2, to: dir, name)
             gChar = savedChar
         }
     }
@@ -457,43 +440,21 @@ func renderPreviews(to dir: String) {
         vm.showRecent = true
         vm.showBlocked = true
         vm.showIP = true
-        let r = ImageRenderer(content: VisitView(m: vm).background(Color(white: 0.82)))
-        r.scale = 2
-        if let img = r.nsImage, let tiff = img.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("visit_panel_many.png"))
-        }
+        savePNG(VisitView(m: vm).background(Color(white: 0.82)), scale: 2, to: dir, "visit_panel_many")
     }
     gSize = 1
     for kind in CharKind.allCases where kind != .zombie {
-        let r = ImageRenderer(content: BlobSheet(kind: kind))
-        r.scale = 2
-        if let img = r.nsImage, let tiff = img.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(kind.rawValue)_designs.png"))
-        }
+        savePNG(BlobSheet(kind: kind), scale: 2, to: dir, "\(kind.rawValue)_designs")
     }
     // sohbet paneli
     for (name, st) in [("chat_login", ClaudeStatus.loggedOut), ("chat_empty", .ready)] {
         let cm = ChatModel()
         cm.shown = true
         cm.status = st
-        let r = ImageRenderer(content: ChatView(m: cm).background(Color(white: 0.82)))
-        r.scale = 3
-        if let img = r.nsImage, let tiff = img.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
-        }
+        savePNG(ChatView(m: cm).background(Color(white: 0.82)), scale: 3, to: dir, name)
     }
     // dosya paneli
-    func renderDrop(_ name: String, _ dm: DropModel) {
-        let r = ImageRenderer(content: DropView(m: dm).background(Color(white: 0.82)))
-        r.scale = 3
-        if let img = r.nsImage, let tiff = img.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
-        }
-    }
+    func renderDrop(_ name: String, _ dm: DropModel) { savePNG(DropView(m: dm).background(Color(white: 0.82)), scale: 3, to: dir, name) }
     let d1 = DropModel()
     d1.reset([URL(fileURLWithPath: "/tmp/Rapor 2026.pdf")])
     d1.shown = true
@@ -547,20 +508,10 @@ func renderPreviews(to dir: String) {
         ClipItem(text: "Toplantı yarın 10:30'da, Zoom linkini takvime ekledim.", date: now.addingTimeInterval(-3600)),
     ]
     cm.copiedID = cm.items[2].id
-    let cr = ImageRenderer(content: ClipboardView(m: cm).background(Color(white: 0.82)))
-    cr.scale = 3
-    if let img = cr.nsImage, let tiff = img.tiffRepresentation,
-       let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-        try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("clipboard.png"))
-    }
+    savePNG(ClipboardView(m: cm).background(Color(white: 0.82)), scale: 3, to: dir, "clipboard")
     let ce = ClipModel()
     ce.shown = true
-    let er = ImageRenderer(content: ClipboardView(m: ce).background(Color(white: 0.82)))
-    er.scale = 2
-    if let img = er.nsImage, let tiff = img.tiffRepresentation,
-       let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-        try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("clipboard_empty.png"))
-    }
+    savePNG(ClipboardView(m: ce).background(Color(white: 0.82)), scale: 2, to: dir, "clipboard_empty")
     // ayarlar paneli
     let m = SettingsModel()
     m.ytStatus = "Gemini · altyazıdan özet"
@@ -578,22 +529,12 @@ func renderPreviews(to dir: String) {
     let savedTab = m.tab
     for t in SettingsTab.allCases {
         m.tab = t
-        let r = ImageRenderer(content: SettingsView(m: m).background(Color(white: 0.82)))
-        r.scale = 3
-        if let img = r.nsImage, let tiff = img.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("settings_\(t.rawValue).png"))
-        }
+        savePNG(SettingsView(m: m).background(Color(white: 0.82)), scale: 3, to: dir, "settings_\(t.rawValue)")
     }
     m.tab = savedTab
     m.picking = true
     m.character = .foster
-    let rc = ImageRenderer(content: SettingsView(m: m).background(Color(white: 0.82)))
-    rc.scale = 3
-    if let img = rc.nsImage, let tiff = img.tiffRepresentation,
-       let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
-        try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("settings_characters.png"))
-    }
+    savePNG(SettingsView(m: m).background(Color(white: 0.82)), scale: 3, to: dir, "settings_characters")
     m.picking = false
     m.character = gChar
 }
