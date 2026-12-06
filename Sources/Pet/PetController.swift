@@ -229,7 +229,6 @@ final class PetController: NSObject {
     var visitMonitor: Any?
     var visitKeyMonitor: Any?
     var giftPanel: NSPanel?
-    lazy var chibiVoice = AVSpeechSynthesizer()
     var giftPlayer: AVAudioPlayer?
     var giftDrag: (mouse: NSPoint, origin: NSPoint)?
     var visitIsOpen = false

@@ -1,6 +1,11 @@
 import SwiftUI
 
 // Madam Foster: kimlik, ölçüler ve davranış. Çizimi FosterArt.swift'te.
+
+/// Baston ve tekme hem boşta tuhaflık hem ziyaret hareketi: ikisinde de aynı ad ve süre
+private let caneQuirk = Quirk(act: .caneSwing, title: "Bastonla vur", duration: 3, tick: PetController.tickFosterStrike)
+private let kickQuirk = Quirk(act: .fosterKick, title: "Uçan tekme at", duration: 3.2, tick: PetController.tickFosterStrike)
+
 extension CharacterDef {
     static let foster = CharacterDef(
         title: "Madam Foster", askLabel: "Madam Foster'a sor", genitive: "Madam Foster'ın", dative: "Madam Foster'a",
@@ -10,9 +15,10 @@ extension CharacterDef {
         fx: .foster, draw: drawFoster,
         brainHit: .custom(fosterBrainHit),
         punchReach: 76, bodyHalf: 42, highFivePalm: pt(337, 450), highFiveRank: 1,
-        quirks: [Quirk(act: .caneSwing, title: "Bastonla vur", duration: 3, tick: PetController.tickFosterStrike),
-            Quirk(act: .fosterKick, title: "Uçan tekme at", duration: 3.2, tick: PetController.tickFosterStrike),
-            Quirk(act: .adjustSpecs, title: "Gözlüğünü düzelt", duration: 3.6, tick: PetController.tickAdjustSpecs)])
+        quirks: [caneQuirk, kickQuirk,
+            Quirk(act: .adjustSpecs, title: "Gözlüğünü düzelt", duration: 3.6, tick: PetController.tickAdjustSpecs)],
+        moves: [VisitMove(action: .caneSwing, title: caneQuirk.title, icon: "figure.cane", duration: caneQuirk.duration, fallback: .fist, run: { c, gu, t in c.guestFosterStrike(gu, act: .caneSwing, at: t.at, dt: t.dt, now: t.now) }),
+            VisitMove(action: .fosterKick, title: kickQuirk.title, icon: "figure.kickboxing", duration: kickQuirk.duration, fallback: .fist, run: { c, gu, t in c.guestFosterStrike(gu, act: .fosterKick, at: t.at, dt: t.dt, now: t.now) })])
 }
 
 /// Topuz: çizerken kaydedilen dönüşümle (pencere → topuz) test edilir
@@ -46,4 +52,35 @@ extension PetController {
         actLook = pt(0, 0.8 * sin(p * .pi))
         if once(0, p > 0.53) { headV -= 58 }
     }
+}
+
+// MARK: Ziyaret hareketleri
+
+extension VisitAction {
+    static let caneSwing = VisitAction("caneSwing")
+    static let fosterKick = VisitAction("fosterKick")
+}
+
+extension PetController {
+    func guestFosterStrike(_ gu: Guest, act: PetAct, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s, p = at / act.duration
+        let contact = FosterArt.contact(act, host: charFX())
+        gs.act = act; gs.actP = min(1, p); gs.aimSide = gu.face; gs.fosterCheekY = contact.y
+        gu.mouthT = (0.34..<0.65).contains(p) ? 1.22 : 1
+        guestLunge(gu, reach: contact.reach, e: lungeEnv(p, from: 0.22, hit: 0.47, hold: 0.58, back: 0.92), dt: dt)
+        if act == .fosterKick {
+            gu.lift = FosterArt.kickHeight(p, cheekY: contact.y) * kScale * gSize
+            gu.vy = 0
+            gs.airborne = gu.lift > 0
+            if gs.airborne { gs.walking = false }
+        }
+        guard gu.once(10, p >= 0.48), outgoing == nil, !state.dragging else { return }
+        state.slapSide = gu.dir; state.markKind = .impactStars; state.mark = 1
+        hostHop(act == .caneSwing ? 230 : 425)
+        headV -= 120; brainV -= 105
+        beginReaction(look: pt(gu.dir, -0.4), mouth: 1.3, for: 0.9)
+        flash = (act == .caneSwing ? "Ah, o baston!" : "Ne çevikmiş!", 0x69C69F, now + 1.8)
+    }
+
+    // Boynuzlama: bir ayağını sürter, başını eğer, kısa bir hamlede değip geri çekilir.
 }

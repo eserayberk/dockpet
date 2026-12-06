@@ -13,7 +13,9 @@ extension CharacterDef {
         punchReach: 82, highFivePalm: pt(369, 434),
         quirks: [Quirk(act: .cocoCoconutBonk, title: "Kafaya hindistan cevizi", duration: 4.0, tick: PetController.tickCocoCoconutBonk),
             Quirk(act: .cocoRuffle, title: "Silkinme", duration: 3.0, tick: PetController.tickCocoRuffle),
-            Quirk(act: .cocoFlamingo, title: "Flamingo duruşu", duration: 6.0, tick: PetController.tickCocoFlamingo)])
+            Quirk(act: .cocoFlamingo, title: "Flamingo duruşu", duration: 6.0, tick: PetController.tickCocoFlamingo)],
+        moves: [VisitMove(action: .coconutThrow, title: "Hindistan cevizi at", icon: "circle.fill", duration: 3.4, fallback: .fist, run: { c, gu, t in c.guestCoconutThrow(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
+            VisitMove(action: .fanCool, title: "Yaprakla yelpazele", icon: "wind", duration: 4.4, fallback: .heart, run: { c, gu, t in c.guestFanCool(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })])
 }
 
 // MARK: Tuhaflıklar
@@ -54,5 +56,67 @@ extension PetController {
         if p > 0.76 && p < 0.9 { actMouth = 1.3 }
         if once(1, p > 0.77) { flash = ("COCO, COCOO!! 😱", 0xEE4136, now + 1.4); brainV -= 120 }
         if once(2, p > 0.92) { sqV += 0.8; flash = ("Coco… coco. 😮‍💨", 0x1FD3C6, now + 2) }
+    }
+}
+
+// MARK: Ziyaret hareketleri
+
+extension VisitAction {
+    static let coconutThrow = VisitAction("coconutThrow")
+    static let fanCool = VisitAction("fanCool")
+}
+
+extension PetController {
+    /// Coco · Hindistan cevizi at: iki kolunu kaldırıp tacından cevizi alır, kavisle ev sahibinin kafasına fırlatır; kafada şiş kalır, başı döner
+    func guestCoconutThrow(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s, throwAt = 1.5, fly = 0.45
+        gs.stretching = at > 0.2 && at < throwAt + 0.1                            // iki kanat havada, ceviz tacın üstünde
+        gs.look = pt(gu.face * 0.6, at < throwAt ? -0.9 : 0)
+        let lift = petWorld(gs, 455, 70)
+        if at > 0.35 && at < throwAt {
+            gu.prop = VisitProp(kind: .coconut, p: pt(lift.x, lift.y + CGFloat(seg(CGFloat(at), 0.35, 0.8)) * 12 * gSize), rot: CGFloat(sin(at * 11)) * 10)
+        } else if at >= throwAt && at < throwAt + fly {
+            let u = CGFloat((at - throwAt) / fly)
+            gu.prop = VisitProp(kind: .coconut, p: pt(lift.x + (hostHead.x - lift.x) * u, lift.y + (hostHead.y - lift.y) * u + sin(u * .pi) * 80 * gSize), rot: gu.face * u * 540)
+        } else {
+            gu.prop = nil
+        }
+        if gu.once(80, at > 0.4) { wideGlyph("Coco, coco!", at: petWorld(gs, 455, 40), color: 0x1FD3C6, size: 13 * max(0.6, gSize), v: CGVector(dx: 0, dy: 40), life: 1) }
+        if at > throwAt + fly && at < 3.0 { guestLaugh(gu, now: now) }
+        guard gu.once(81, at >= throwAt + fly) else {
+            if outgoing == nil && at > throwAt + fly && at < 3.2 { state.mark = max(state.mark, 0.9) }
+            return
+        }
+        gu.mouthT = 1.3
+        wideGlyph("BONK!", at: hostHead, color: 0xC9A574, size: 16 * max(0.6, gSize), v: CGVector(dx: 0, dy: 50), life: 0.9)
+        burst(.spark, at: hostHead, count: 8, speed: 60...160, life: 0.3...0.6, size: 3...5, colors: [0xFFFBF0, 0x9A6236])
+        guard outgoing == nil, !state.dragging else { return }
+        state.markKind = .coconut; state.mark = 1
+        sqV += 1.5; headV += 140; brainV -= 180
+        dizzyUntil = now + 2.0
+        flash = ("Ayy! Ne düştü? 🥥", 0xC9A574, now + 2.2)
+    }
+
+    /// Coco · Yaprakla yelpazele: silkinip kanatlarını ve yaprak tacını yelpaze gibi sallar; ev sahibi rüzgârda geriye yatar, serinler
+    func guestFanCool(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s
+        let fan = lungeEnv(at, from: 0.2, hit: 0.6, hold: 3.6, back: 4.2)
+        guestLunge(gu, reach: 120, e: fan, dt: dt)
+        gs.act = at > 0.3 && at < 3.9 ? .cocoRuffle : nil                        // kendi silkinmesi: kanatlar çırpar, yapraklar savrulur
+        gs.actP = 0.15 + 0.6 * CGFloat((at - 0.3) / 3.6).truncatingRemainder(dividingBy: 1)
+        gs.squint = 0.5 * fan
+        if gu.once(82, at > 0.3) { wideGlyph("Coco coco coco!", at: petWorld(gs, 455, 40), color: 0x12B05A, size: 13 * max(0.6, gSize), v: CGVector(dx: 0, dy: 40), life: 1) }
+        if at > 0.6 && at < 3.7 && now > gu.nextGlyph {                           // rüzgâr çizgileri ev sahibine akar
+            gu.nextGlyph = now + 0.12
+            let from = petWorld(gs, 455 + gu.face * 260, .random(in: 200...600))
+            wideGlyph(["～", "≈", "~"].randomElement()!, at: from, color: [0xBDEBFA, 0x7FD3EF, 0xD8F3FB].randomElement()!,
+                      size: .random(in: 14...20), v: CGVector(dx: gu.face * .random(in: 160...240), dy: .random(in: -10...10)), life: 0.9)
+        }
+        guard outgoing == nil, !state.dragging else { return }
+        let wind = smooth01(seg(CGFloat(at), 0.7, 1.2)) * (1 - smooth01(seg(CGFloat(at), 3.6, 4.1)))
+        state.tilt = gu.face * (10 + 3 * CGFloat(sin(at * 9))) * wind               // rüzgârda geriye yatar
+        state.squint = max(state.squint, 0.7 * wind)
+        if gu.once(83, at > 0.8) { beginReaction(look: pt(-gu.face * 0.6, -0.2), mouth: 1.15, for: 3.0); flash = ("Rüzgâr! Rüzgâr! 🌬️", 0x7FD3EF, now + 1.8) }
+        if gu.once(84, at > 3.8) { soothe(0.5); sqV += 0.6; flash = ("Oh be, serinledim! 😌", 0x1FD3C6, now + 2.2) }
     }
 }

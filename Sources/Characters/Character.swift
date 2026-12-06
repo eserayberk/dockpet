@@ -31,6 +31,7 @@ struct CharacterDef {
     // Davranış
     let quirks: [Quirk]                // boşta tuhaflıklar, kısayol sırasıyla (⌃⌥1, ⌃⌥2 …)
     var visitQuirks: [Quirk] = []      // yalnız ziyarette oynayan hareketler
+    var moves: [VisitMove] = []        // karaktere özel ziyaret hareketleri, paneldeki sırayla
 }
 
 /// Boşta kendi kendine oynayan hareketin (tuhaflığın) kimliği. Değerleri sahibinin dosyasında `static let`,

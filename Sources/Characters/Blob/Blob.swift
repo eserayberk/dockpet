@@ -12,7 +12,9 @@ extension CharacterDef {
         highFivePalm: pt(439, 438),
         quirks: [Quirk(act: .split, title: "İkiye bölünme", duration: 3.6, tick: PetController.tickSplit),
             Quirk(act: .bubbleSneeze, title: "Köpük hapşırığı", duration: 2.6, tick: PetController.tickBubbleSneeze),
-            Quirk(act: .butterfly, title: "Kelebek", duration: 7.5, tick: PetController.tickButterfly)])
+            Quirk(act: .butterfly, title: "Kelebek", duration: 7.5, tick: PetController.tickButterfly)],
+        moves: [VisitMove(action: .jelly, title: "Jöleye sar", icon: "drop.fill", duration: 3.4, fallback: .heart, run: { c, gu, t in c.guestJelly(gu, at: t.at, dt: t.dt, now: t.now) }),
+            VisitMove(action: .foam, title: "Köpük yağmuru", icon: "bubbles.and.sparkles.fill", duration: 3.0, fallback: .dance, run: { c, gu, t in c.guestFoam(gu, at: t.at, dt: t.dt, now: t.now) })])
 }
 
 /// Beyin bakışla kayar, uykuda iner; kafanın zıplaması (headDY) hesaba katılmaz
@@ -71,5 +73,52 @@ extension PetController {
             flash = ("Bir kelebek! 🦋", 0x3FE6D6, now + 2.4)
         }
         if once(1, p > 0.72) { brainV -= 120 }
+    }
+}
+
+// MARK: Ziyaret hareketleri
+
+extension VisitAction {
+    static let jelly = VisitAction("jelly")
+    static let foam = VisitAction("foam")
+}
+
+extension PetController {
+    /// Mochi · Jöleye sar: ev sahibinin üstüne zıplar, onu pembe jöleye sarar, sallanıp bırakır
+    func guestJelly(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let k = max(0.35, gSize)
+        let go = smooth01(CGFloat((at - 0.2) / 0.45)), back = smooth01(CGFloat((at - 2.4) / 0.5))
+        let u = go * (1 - back)
+        gu.x = gu.targetX + (guestHostX(gu) - gu.targetX) * u
+        if gu.once(35, at > 0.2) && gu.lift == 0 { gu.vy = 560 * k }
+        if gu.once(36, at > 2.4) && gu.lift == 0 { gu.vy = 520 * k }
+        guard outgoing == nil, !state.dragging else { return }
+        if at > 0.65 && at < 2.4 {
+            state.markKind = .jelly; state.mark = 1
+            state.tilt = CGFloat(sin(at * 8)) * 4
+        } else if at >= 2.4 {
+            state.mark = min(state.mark, 1 - back)
+        }
+        if gu.once(37, at > 0.7) { headV -= 120; sqV += 1.4; flash = ("Yapış yapış! 😆", 0xFF6FAE, now + 2.4) }
+    }
+
+    /// Mochi · Köpük yağmuru: hapşırır, ev sahibinin başına köpük baloncukları yağar; ev sahibi de hapşırır
+    func guestFoam(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s
+        if at < 0.9 { gs.squint = smooth01(CGFloat(at / 0.8)) * 0.95; gu.mouthT = 1.2 } else { gs.squint = max(0, gs.squint - dt * 3) }
+        if gu.once(38, at > 0.9) {
+            gu.sqV += 4
+            infoFlash("\(gu.from): Hapşu! 🫧", 0xFF6FAE, now + 2)
+            if outgoing == nil { beginReaction(look: CGPoint(x: 0, y: -0.8), mouth: 1.15, for: 1.4) }
+        }
+        if at > 0.95 && at < 2.3 && outgoing == nil && now > gu.nextGlyph {         // baloncuklar ev sahibinin başına yağar
+            gu.nextGlyph = now + 0.08
+            var q = Particle(kind: .bubble, p: world(455 + .random(in: -260...260), .random(in: -80...40)),
+                             v: CGVector(dx: .random(in: -15...15), dy: .random(in: -40 ... -10)), life: .random(in: 1.0...1.6),
+                             size: .random(in: 2.5...5), color: [0xFFD1EC, 0x8FFFF0, 0xFFFFFF].randomElement()!)
+            q.gravity = 60
+            add(q)
+        }
+        if gu.once(39, at > 2.3) { hostSneeze(now) }
     }
 }

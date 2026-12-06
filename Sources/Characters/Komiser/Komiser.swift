@@ -12,7 +12,9 @@ extension CharacterDef {
         highFivePalm: pt(336, 459),
         quirks: [Quirk(act: .sirenTest, title: "Siren testi", duration: 3.2, tick: PetController.tickSirenTest),
             Quirk(act: .scan, title: "Bölge taraması", duration: 4.0, tick: PetController.tickScan),
-            Quirk(act: .salute, title: "Selam durma", duration: 3.0, tick: PetController.tickSalute)])
+            Quirk(act: .salute, title: "Selam durma", duration: 3.0, tick: PetController.tickSalute)],
+        moves: [VisitMove(action: .ticket, title: "Ceza kes", icon: "doc.text.fill", duration: 3.2, fallback: .dance, run: { c, gu, t in c.guestTicket(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
+            VisitMove(action: .freeze, title: "Dur!", icon: "exclamationmark.octagon.fill", duration: 3.0, fallback: .dance, run: { c, gu, t in c.guestFreeze(gu, at: t.at, dt: t.dt, now: t.now) })])
 }
 
 /// Tepe lambası (çizim KK.k ile büyütülmüş: 231 × 120 → 300 × 156)
@@ -48,5 +50,58 @@ extension PetController {
     func tickSalute(_ p: CGFloat, _ now: CFTimeInterval, _ dt: CGFloat) {
         if p > 0.1 && p < 0.85 { actLook = CGPoint(x: 0, y: -0.1) }
         if once(0, p > 0.15) { flash = ("Görev başında! 🫡", 0x3FA9FF, now + 2.2); headV -= 60 }
+    }
+}
+
+// MARK: Ziyaret hareketleri
+
+extension VisitAction {
+    static let ticket = VisitAction("ticket")
+    static let freeze = VisitAction("freeze")
+}
+
+extension PetController {
+    /// Komiser · Ceza kes: not defterine yazar, ceza kâğıdını ev sahibinin alnına yapıştırır
+    func guestTicket(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s, fly = 0.35, throwAt = 1.1
+        gs.gestureSide = gu.face
+        gs.gesture = at < throwAt + 0.3 ? .open : nil
+        gs.gestureP = steadyHand(at, up: 0.3, down: throwAt)
+        let hand = petWorld(gs, 455 + gu.face * 250, 400)
+        if at > 0.2 && at < throwAt {
+            gu.prop = VisitProp(kind: .ticket, p: pt(hand.x, hand.y + CGFloat(sin(at * 30)) * 2), rot: CGFloat(sin(at * 20)) * 6)   // yazarken titrer
+            if gu.once(43, at > 0.3) { wideGlyph("✍️", at: pt(hand.x, hand.y + 20), color: 0xFFFFFF, size: 14, v: CGVector(dx: 0, dy: 20), life: 0.9) }
+        } else if at >= throwAt && at < throwAt + fly {
+            let u = CGFloat((at - throwAt) / fly)
+            gu.prop = VisitProp(kind: .ticket, p: pt(hand.x + (hostHead.x - hand.x) * u, hand.y + (hostHead.y + 30 * gSize - hand.y) * u), rot: -gu.dir * 360 * u)
+        } else {
+            gu.prop = nil
+        }
+        if gu.once(44, at >= throwAt + fly) && outgoing == nil && !state.dragging {
+            state.markKind = .ticket; state.mark = 1
+            headV -= 140; sqV += 1
+            addAnger(0.1, reason: .poke)
+            flash = ("Ama neden?! 😤", 0xFF8A4A, now + 2.2)
+        }
+        if outgoing == nil && at > throwAt + fly && at < 2.8 { state.mark = max(state.mark, 0.9) }
+        if gu.once(45, at > 2.0) { infoFlash("\(gu.from): Kural kuraldır 👮", 0x3FA9FF, now + 2) }
+    }
+
+    /// Komiser · Dur!: düdük çalar, çakarı yanar; ev sahibi olduğu yerde donar, sonra çözülür
+    func guestFreeze(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s
+        gs.act = at < 2.2 ? .sirenTest : nil                                     // çakar ve LED'ler yanıp söner
+        gs.actP = CGFloat(at / 2.2)
+        if gu.once(46, at > 0.3) {
+            wideGlyph("DÜÜT! 🚨", at: petWorld(gs, 455 + gu.face * 150, 120), color: 0xFF3348, size: 18 * max(0.6, gSize),
+                      v: CGVector(dx: gu.face * 30, dy: 50), life: 1.1)
+            if outgoing == nil { glyph("❗", at: world(455, 120), color: 0xFF3348, size: 18, v: CGVector(dx: 0, dy: 30), life: 1.6) }
+        }
+        guard outgoing == nil, !state.dragging else { return }
+        if at > 0.35 && at < 2.2 { state.frozen = 1 }
+        if gu.once(47, at > 2.2) {
+            headV += 150; sqV -= 1.2; state.tilt = 8
+            flash = ("Brrr… 🥶", 0x8FD3FF, now + 2)
+        }
     }
 }

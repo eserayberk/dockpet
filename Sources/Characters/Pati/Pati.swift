@@ -12,7 +12,9 @@ extension CharacterDef {
         punchReach: 84, highFivePalm: pt(218, 591),
         quirks: [Quirk(act: .groom, title: "Yalanma", duration: 4.2, tick: PetController.tickGroom),
             Quirk(act: .purr, title: "Mırlama", duration: 4.0, tick: PetController.tickPurr),
-            Quirk(act: .catStretch, title: "Gerinme", duration: 3.6, tick: PetController.tickCatStretch)])
+            Quirk(act: .catStretch, title: "Gerinme", duration: 3.6, tick: PetController.tickCatStretch)],
+        moves: [VisitMove(action: .yarnRoll, title: "Yumak yuvarla", icon: "circle.circle.fill", duration: 3.2, fallback: .heart, run: { c, gu, t in c.guestYarn(gu, at: t.at, dt: t.dt, now: t.now) }),
+            VisitMove(action: .rub, title: "Sürtün", icon: "cat.fill", duration: 3.2, fallback: .heart, run: { c, gu, t in c.guestRub(gu, at: t.at, dt: t.dt, now: t.now) })])
 }
 
 // MARK: Tuhaflıklar
@@ -45,5 +47,55 @@ extension PetController {
         if p > 0.25 && p < 0.7 { actMouth = 1.3; state.squint = 0.95 }
         if once(0, p > 0.4) { flash = ("Mrrraaav 😺", 0xFFB066, now + 2) }
         if once(1, p > 0.86) { sqV += 1.6; headV += 80 }
+    }
+}
+
+// MARK: Ziyaret hareketleri
+
+extension VisitAction {
+    static let yarnRoll = VisitAction("yarnRoll")
+    static let rub = VisitAction("rub")
+}
+
+extension PetController {
+    /// Pati · Yumak yuvarla: yumağı ev sahibine yuvarlar, ev sahibi ipe dolanır
+    func guestYarn(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let rollAt = 0.3, hitAt = 1.1
+        let x0 = gu.x - gu.dir * 40 * gSize, x1 = guestHostX(gu) + gu.dir * 30 * gSize
+        if at > rollAt && at < hitAt {
+            let u = CGFloat((at - rollAt) / (hitAt - rollAt))
+            gu.prop = VisitProp(kind: .yarn, p: pt(x0 + (x1 - x0) * u, gu.ground + kFootPad), rot: -gu.dir * 720 * u)
+        } else {
+            gu.prop = nil
+        }
+        gu.s.look = CGPoint(x: gu.face * 0.7, y: 0.6)
+        if gu.once(48, at >= hitAt) && outgoing == nil && !state.dragging {
+            state.markKind = .yarn; state.mark = 1
+            flash = ("Dolandım! 🧶", 0xC9A8FF, now + 2.4)
+        }
+        if outgoing == nil && at > hitAt && at < 2.6 {
+            state.mark = max(state.mark, 0.9)
+            state.tilt = CGFloat(sin(at * 14)) * 7                                // çözülmeye çalışır
+        }
+        if at > 1.2 && at < 2.8 { guestLaugh(gu, now: now) }
+        _ = dt
+    }
+
+    /// Pati · Sürtün: ev sahibine kedi gibi sürtünüp mırlar; ev sahibinin üstünde tüyler kalır, hapşırır
+    func guestRub(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s
+        let e = lungeEnv(at, from: 0.1, hit: 0.6, hold: 2.3, back: 2.8)
+        guestLunge(gu, reach: kHugReach, e: e, dt: dt)
+        gs.tilt = gu.face * (6 + CGFloat(sin(at * 6)) * 6) * e
+        gs.squint = 0.8 * e
+        if e > 0.9 && now > gu.nextGlyph {
+            gu.nextGlyph = now + 0.4
+            wideGlyph(["r", "rr", "rrr"].randomElement()!, at: petWorld(gs, 455, 300), color: 0xFFB066, size: 12, v: CGVector(dx: 0, dy: 34), life: 1.1)
+        }
+        guard outgoing == nil, !state.dragging else { return }
+        if at > 0.6 && at < 2.3 { state.tilt = gu.dir * CGFloat(sin(at * 6)) * 4 }
+        if gu.once(49, at > 1.2) { state.markKind = .fur; state.mark = 1; soothe(0.4) }
+        if at > 1.2 && at < 2.6 { state.mark = max(state.mark, 0.9) }
+        if gu.once(50, at > 2.1) { hostSneeze(now) }
     }
 }

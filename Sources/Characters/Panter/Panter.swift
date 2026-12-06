@@ -12,7 +12,9 @@ extension CharacterDef {
         punchReach: 88, highFivePalm: pt(276, 372),
         quirks: [Quirk(act: .panterTongueLick, title: "Dil yalama", duration: 3.5, tick: PetController.tickPanterTongueLick),
             Quirk(act: .panterHatPolish, title: "Şapka parlatma", duration: 5.0, tick: PetController.tickPanterHatPolish),
-            Quirk(act: .panterSmugSwish, title: "Kibirli poz", duration: 6.0, tick: PetController.tickPanterSmugSwish)])   // el hareketi 143°, ×1,4: omuz (605, 540) + 210 · (sin, cos) 143°
+            Quirk(act: .panterSmugSwish, title: "Kibirli poz", duration: 6.0, tick: PetController.tickPanterSmugSwish)],
+        moves: [VisitMove(action: .tongueLick, title: "Şşşşş!", icon: "mouth", duration: 3.0, fallback: .wave, run: { c, gu, t in c.guestTongueLick(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
+            VisitMove(action: .panterHat, title: "Şapka selamı", icon: "hat.widebrim", duration: 4.0, fallback: .dance, run: { c, gu, t in c.guestPanterHat(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })])   // el hareketi 143°, ×1,4: omuz (605, 540) + 210 · (sin, cos) 143°
 }
 
 // MARK: Tuhaflıklar
@@ -54,5 +56,49 @@ extension PetController {
         }
         if once(1, p > 0.8) { flash = ("Mükemmel… 🎩", 0xFF6FA5, now + 2.4) }
         if once(2, p > 0.95) { poseUntil = now + 1.8; sqV += 0.8 }
+    }
+}
+
+// MARK: Ziyaret hareketleri
+
+extension VisitAction {
+    static let tongueLick = VisitAction("tongueLick")
+    static let panterHat = VisitAction("panterHat")
+}
+
+extension PetController {
+    /// Panter · Şşşşş!: tipte yürüyerek yaklaşır, uzun kırmızı diliyle ev sahibinin yanağını yalar;
+    /// ev sahibi hapşırır, yanakta pembe dil izi kalır
+    func guestTongueLick(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s, hit = 1.1
+        gs.act = .panterTongueLick; gs.actP = CGFloat(min(1, at / PetAct.panterTongueLick.duration))
+        gs.aimSide = gu.face                                                      // dil yana, ev sahibinin yanağına uzanır (ucu merkezden 380 birim)
+        gs.squint = at > 0.7 && at < 2.4 ? 0.4 : 0
+        guestLunge(gu, reach: 90, e: lungeEnv(at, from: 0.3, hit: hit, hold: 2.2, back: 2.8), dt: dt)
+        if gu.once(140, at > 0.4) { wideGlyph("Şşşşş!", at: petWorld(gs, 455, 160), color: 0xFF6FA5, size: 14 * max(0.6, gSize), v: CGVector(dx: 0, dy: 40), life: 1) }
+        guard gu.once(141, at >= hit) else { return }
+        let cheek = pt(hostHead.x - gu.dir * 30 * gSize, hostHead.y + 26 * gSize)
+        wideGlyph("Çıt!", at: cheek, color: 0xE8384F, size: 16 * max(0.6, gSize), v: CGVector(dx: -gu.dir * 30, dy: 40), life: 0.8)
+        burst(.spark, at: cheek, count: 6, speed: 40...120, life: 0.3...0.6, size: 3...5, colors: [0xFF8FBE, 0xFF6FA5, 0xFFFFFF])
+        if outgoing == nil && !state.dragging { state.markKind = .tongue }
+        if at > hit && at < 2.6 { state.mark = max(state.mark, 0.9) }
+        hostSneeze(now)
+    }
+
+    /// Panter · Şapka selamı: şapkayı çıkarıp göbek hizasında iki eliyle tutar, sağa sola eğerek sunar;
+    /// ev sahibi şaşkınlıktan kafasını eğip zıplar, başında birkaç saniye minik şapka kalır
+    func guestPanterHat(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s, hit = 1.4
+        gs.act = .panterHatPolish; gs.actP = CGFloat(min(1, at / PetAct.panterHatPolish.duration))
+        gs.squint = at > 0.4 && at < 1.8 ? 0.3 : 0
+        guestLunge(gu, reach: 100, e: lungeEnv(at, from: 0.3, hit: hit, hold: 2.2, back: 2.8), dt: dt)
+        if gu.once(143, at > 0.4) { wideGlyph("Şapka selamı!", at: petWorld(gs, 455, 150), color: 0xFF6FA5, size: 14 * max(0.6, gSize), v: CGVector(dx: 0, dy: 40), life: 1) }
+        guard gu.once(144, at >= hit) else { return }
+        gu.sqV += 0.8
+        guard outgoing == nil, !state.dragging else { return }
+        state.markKind = .hat; state.mark = 1
+        state.tilt = -gu.dir * 8
+        hostHop(240)
+        flash = ("Öyle kibar! ", 0xFF9EE0, now + 2.4)
     }
 }

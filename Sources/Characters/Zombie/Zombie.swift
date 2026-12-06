@@ -12,7 +12,9 @@ extension CharacterDef {
         highFivePalm: pt(336, 603),
         quirks: [Quirk(act: .earDrop, title: "Kulak düşürme", duration: 4.2, tick: PetController.tickEarDrop),
             Quirk(act: .sneeze, title: "Hapşırık", duration: 2.6, tick: PetController.tickSneeze),
-            Quirk(act: .flyCatch, title: "Sinek yakalama", duration: 5.0, tick: PetController.tickFlyCatch)])
+            Quirk(act: .flyCatch, title: "Sinek yakalama", duration: 5.0, tick: PetController.tickFlyCatch)],
+        moves: [VisitMove(action: .bite, title: "Isır", icon: "mouth.fill", duration: 2.8, fallback: .fist, run: { c, gu, t in c.guestBite(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
+            VisitMove(action: .flies, title: "Sinek bırak", icon: "ant.fill", duration: 3.2, fallback: .heart, run: { c, gu, t in c.guestFlies(gu, at: t.at, dt: t.dt, now: t.now) })])
 }
 
 // MARK: Tuhaflıklar
@@ -67,5 +69,51 @@ extension PetController {
             burst(.spark, at: world(f.x, f.y), count: 5, speed: 40...100, life: 0.3...0.5, size: 2.5...4, colors: [0xFFFFFF, 0xFFF3A0])
         }
         if once(2, p > 0.78) { flash = ("Kaçtı! 😤", 0xFFB547, now + 2.2); brainV -= 120 }
+    }
+}
+
+// MARK: Ziyaret hareketleri
+
+extension VisitAction {
+    static let bite = VisitAction("bite")
+    static let flies = VisitAction("flies")
+}
+
+extension PetController {
+    /// Zombi · Isır: kollarını öne uzatıp "Beeeyiiin…" diye yürür, kafasını ısırır; ev sahibi yeşile çalar
+    func guestBite(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s, hit = 1.1
+        gs.stretching = at < 1.6                                                 // zombi yürüyüşü: kollar önde
+        if at > 0.8 && at < 1.4 { gu.mouthT = 1.3 }
+        if gu.once(30) { infoFlash("\(gu.from): Beeeyiiin… 🧠", 0x9BE04A, now + 2.4) }
+        guestLunge(gu, reach: 84, e: lungeEnv(at, from: 0.2, hit: hit, hold: 1.5, back: 2.1), dt: dt)
+        if at > 1.5 && at < 2.6 { guestLaugh(gu, now: now) }
+        guard gu.once(31, at >= hit) else { return }
+        gu.sqV += 1.6
+        wideGlyph("Hamm!", at: hostHead, color: 0x9BE04A, size: 16 * max(0.6, gSize), v: CGVector(dx: 0, dy: 50), life: 1)
+        guard outgoing == nil, !state.dragging else { return }
+        if gChar != .zombie { state.tint = 1; state.tintColor = 0x7FD13B }      // zombi zaten yeşil
+        state.markKind = .bite; state.mark = 1
+        sqV -= 1.5; headV -= 160; state.tilt = -gu.dir * 12
+        addAnger(0.1, reason: .poke)
+        flash = gChar == .zombie ? ("Ben zaten zombiyim! 😅", 0x9BE04A, now + 2.4) : ("Iyy! Zombileşiyorum! 🧟", 0x9BE04A, now + 2.4)
+    }
+
+    /// Zombi · Sinek bırak: sineklerini ev sahibine üfler; sinekler başında döner, kollarını sallayıp kovalar
+    func guestFlies(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s
+        if at > 0.4 && at < 0.9 { gu.mouthT = 0.45 }                             // dudak büzüp üfler
+        if gu.once(32, at > 0.5) {
+            wideGlyph("💨", at: petWorld(gs, 455 + gu.face * 230, 480), color: 0xFFFFFF, size: 18 * max(0.6, gSize),
+                      v: CGVector(dx: gu.face * 140, dy: 10), life: 0.9)
+            if outgoing == nil { state.swarm = 1 }
+        }
+        if gu.once(33, at > 1.1) && outgoing == nil {
+            greetUntil = now + 2.2                                               // kollarını sallayıp kovalar
+            flash = ("Kış kış! 🪰", 0x9BE04A, now + 2.4)
+        }
+        if at > 1.2 && at < 2.8 { guestLaugh(gu, now: now) }
+        if gu.once(34, at > 2.4) && outgoing == nil { addAnger(0.12, reason: .poke) }
+        _ = dt
     }
 }

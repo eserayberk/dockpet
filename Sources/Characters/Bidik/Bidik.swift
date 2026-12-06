@@ -14,7 +14,11 @@ extension CharacterDef {
             Quirk(act: .flapPanic, title: "Panikle çırpınma", duration: 3.6, tick: PetController.tickFlapPanic),
             Quirk(act: .groundPeck, title: "Yerden gagalama", duration: 4.0, tick: PetController.tickGroundPeck),
             Quirk(act: .pushUps, title: "Şınav", duration: 5.0, tick: PetController.tickPushUps)],
-        visitQuirks: [Quirk(act: .eggGun, title: "Yumurta tabancası", duration: 3.4), Quirk(act: .flyKick, title: "Uçan tekme", duration: 2.2)])   // yalnız ziyarette oynar
+        visitQuirks: [Quirk(act: .eggGun, title: "Yumurta tabancası", duration: 3.4), Quirk(act: .flyKick, title: "Uçan tekme", duration: 2.2)],
+        moves: [VisitMove(action: .eggToss, title: "Yumurta at", icon: "oval.portrait.fill", duration: 3.0, fallback: .fist, run: { c, gu, t in c.guestEggToss(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
+            VisitMove(action: .peck, title: "Gagala", icon: "bird.fill", duration: 2.8, fallback: .dance, run: { c, gu, t in c.guestPeck(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
+            VisitMove(action: .eggBarrage, title: "Yumurta taraması", icon: "circle.grid.3x3.fill", duration: 3.4, fallback: .fist, run: { c, gu, t in c.guestEggBarrage(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
+            VisitMove(action: .flyKick, title: "Uçan tekme", icon: "figure.kickboxing", duration: 2.6, fallback: .fist, run: { c, gu, t in c.guestFlyKick(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })])   // yalnız ziyarette oynar
 }
 
 // MARK: Tuhaflıklar
@@ -73,4 +77,126 @@ extension PetController {
             flash = (["Bir set daha! 💪", "Kas yapmak kolay değil 😤", "Protein vakti! 🥚"].randomElement()!, 0xFFD84A, now + 2.2)
         }
     }
+}
+
+// MARK: Ziyaret hareketleri
+
+extension VisitAction {
+    static let eggToss = VisitAction("eggToss")
+    static let peck = VisitAction("peck")
+    static let eggBarrage = VisitAction("eggBarrage")
+    static let flyKick = VisitAction("flyKick")
+}
+
+extension PetController {
+    /// Erpiliç · Yumurta at: pazılarını şişirir, elinde beliren yumurtayı fırlatır; ev sahibinin kafasında kırılır, sarısı akar
+    func guestEggToss(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s, throwAt = 1.75, fly = 0.4
+        gs.posing = at > 0.15 && at < 1.15                                        // önce kaslarını gösterir
+        gs.waving = at >= 1.3 && at < throwAt + 0.15                              // yumurtayı kaldırır
+        let hand = petWorld(gs, 770, 310)
+        if at >= 1.3 && at < throwAt {
+            gu.prop = VisitProp(kind: .egg, p: pt(hand.x, hand.y), rot: CGFloat(sin(at * 9)) * 15)           // avucunda
+        } else if at >= throwAt && at < throwAt + fly {
+            let u = CGFloat((at - throwAt) / fly)
+            gu.prop = VisitProp(kind: .egg, p: pt(hand.x + (hostHead.x - hand.x) * u, hand.y + (hostHead.y - hand.y) * u + sin(u * .pi) * 70 * gSize), rot: u * 540)
+        } else {
+            gu.prop = nil
+        }
+        if gu.once(60, at > 0.75) { wideGlyph("Gıt gıdaak!", at: petWorld(gs, 455, 120), color: 0xFFD84A, size: 13 * max(0.6, gSize), v: CGVector(dx: 0, dy: 40), life: 1) }
+        if at > throwAt + fly && at < 2.9 { guestLaugh(gu, now: now) }
+        guard gu.once(61, at >= throwAt + fly) else {
+            if outgoing == nil && at > throwAt + fly && at < 2.9 { state.mark = max(state.mark, 0.9) }
+            return
+        }
+        wideGlyph("ÇAT!", at: hostHead, color: 0xFFD84A, size: 16 * max(0.6, gSize), v: CGVector(dx: 0, dy: 50), life: 0.9)
+        burst(.spark, at: hostHead, count: 8, speed: 60...160, life: 0.3...0.6, size: 3...5, colors: [0xFFF4E0, 0xFFC21F])
+        guard outgoing == nil, !state.dragging else { return }
+        state.markKind = .yolk; state.mark = 1
+        sqV += 1.4; headV -= 120
+        addAnger(0.15, reason: .poke)
+        flash = ("Yumurta mı bu?! 🥚", 0xFFD84A, now + 2.2)
+    }
+
+    /// Erpiliç · Gagala: koşup ev sahibinin kafasını üç kez gagalar; tüyler uçuşur, ev sahibi sinirlenir
+    func guestPeck(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s
+        let e = lungeEnv(at, from: 0.2, hit: 0.7, hold: 2.1, back: 2.6)
+        guestLunge(gu, reach: 78, e: e, dt: dt)
+        gs.act = at > 0.6 && at < 2.1 ? .groundPeck : nil                       // kendi gagalaması
+        gs.actP = seg(CGFloat(at), 0.6, 2.1)
+        gs.anger = 0.5 * e
+        gs.tilt = gu.face * 8 * e
+        gu.mouthT = 1.15
+        if gu.once(62, at > 0.3) { wideGlyph("Gıdaak!", at: petWorld(gs, 455, 120), color: 0xFF7A2E, size: 14 * max(0.6, gSize), v: CGVector(dx: 0, dy: 40), life: 1) }
+        for (i, hit) in [1.0, 1.3, 1.6].enumerated() where gu.once(63 + i, at > hit) {
+            gu.sqV += 0.6
+            burst(.dust, at: hostHead, count: 5, speed: 60...160, life: 0.6...1.0, size: 4...7, colors: [0xF0975A, 0xFFD3A0, 0xFFFFFF], up: true)
+            wideGlyph("tık", at: hostHead, color: 0xFFD84A, size: 12 * max(0.6, gSize), v: CGVector(dx: -gu.dir * 30, dy: 40), life: 0.7)
+            if outgoing == nil && !state.dragging { headV += 110; sqV -= 0.8; state.tilt = -gu.dir * 6 }
+        }
+        guard outgoing == nil, !state.dragging else { return }
+        if gu.once(66, at > 1.0) { state.markKind = .feathers; state.mark = 1 }
+        if at > 1.0 && at < 2.6 { state.mark = max(state.mark, 0.9) }
+        if gu.once(67, at > 1.7) {
+            addAnger(0.25, reason: .poke)
+            flash = ("Ayy! Gagalama beni! 😤", 0xFF5A3C, now + 2.2)
+        }
+    }
+
+    /// Erpiliç · Yumurta taraması: ev sahibine yakın kanadıyla peş peşe yukarıdan yumurta fırlatır (BidikEggs)
+    func guestEggBarrage(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s, shots = BidikEggs.count
+        gs.act = .eggGun; gs.actP = CGFloat(min(1, at / PetAct.eggGun.duration)); gs.aimSide = gu.face
+        gs.anger = 0.4
+        gu.mouthT = 1.2                                                           // savaş çığlığı
+        gs.squint = at > 0.6 && at < 2.4 ? 0.4 : 0                                // nişan alır
+        let face = hostFace(hostHead), h = BidikEggs.hand(side: gu.face), muzzle = petWorld(gs, h.x, h.y)
+        if gu.once(70, at > 0.2) { wideGlyph("Yumurta yağmuru!", at: petWorld(gs, 455, 120), color: 0xFF7A2E, size: 14 * max(0.6, gSize), v: CGVector(dx: 0, dy: 40), life: 1) }
+        for i in 0..<shots {
+            let st = BidikEggs.first + Double(i) * BidikEggs.gap, fl: CGFloat = 0.22
+            if gu.once(71 + i, at > st) {
+                shoot(.egg, from: muzzle, to: face, time: fl)
+            }
+            guard gu.once(90 + i, at > st + Double(fl)) else { continue }
+            wideGlyph(["ÇAT!", "ŞLAK!", "PAT!"][i % 3], at: pt(face.x + .random(in: -20...20) * gSize, face.y + .random(in: -14...24) * gSize),
+                      color: 0xFFD84A, size: 13 * max(0.6, gSize), v: CGVector(dx: -gu.dir * 40, dy: 40), life: 0.6)
+            burst(.spark, at: face, count: 4, speed: 60...160, life: 0.25...0.5, size: 3...5, colors: [0xFFF4E0, 0xFFC21F])
+            guard outgoing == nil, !state.dragging else { continue }
+            headV += 50; state.tilt = -gu.dir * .random(in: 3...8)
+            if i == 0 { state.markKind = .yolk; state.mark = 1 }
+            if i == 4 { flash = ("Dur! Dur! Yeteeer! 🥚", 0xFFD84A, now + 2) }
+            if i == shots - 1 { addAnger(0.3, reason: .poke); sqV += 1.2 }
+        }
+        if outgoing == nil && at > 0.92 && at < 3.3 { state.mark = max(state.mark, 0.9) }
+        if at > 2.4 && at < 3.3 { guestLaugh(gu, now: now) }
+    }
+
+    /// Erpiliç · Uçan tekme: koşup sıçrar, bacağını uzatır; ev sahibi yumruktaki gibi takla atarak uçar
+    func guestFlyKick(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s, hit = 1.25
+        gs.act = .flyKick; gs.actP = CGFloat(min(1, at / 2.2)); gs.aimSide = gu.face
+        gs.anger = 0.6
+        gu.mouthT = 1.3
+        guestLunge(gu, reach: 95, e: lungeEnv(at, from: 0.55, hit: hit, hold: 1.5, back: 2.3), dt: dt)
+        if at > 0.55 && at < 1.76 { gs.walking = false }                         // havadayken adım atmaz
+        if gu.once(110, at > 0.45) { wideGlyph("HİÇAAA!", at: petWorld(gs, 455, 120), color: 0xFF7A2E, size: 15 * max(0.6, gSize), v: CGVector(dx: 0, dy: 40), life: 1) }
+        guard gu.once(111, at >= hit) else { return }
+        gu.sqV -= 1.2
+        let p = pt(hostHead.x + gu.dir * 34 * gSize, hostHead.y - 30 * gSize)
+        wideGlyph("💥", at: p, color: 0xFFB547, size: 28 * max(0.6, gSize), v: CGVector(dx: -gu.dir * 30, dy: 40), life: 0.8)
+        guard outgoing == nil, !state.dragging else { return }
+        bonk(side: gu.dir, speed: 1400, at: p)
+        endAct()
+        let k = max(0.35, gSize)
+        vx = -gu.dir * 640 * k                                   // misafirin ters yönüne, yumruktan sert
+        vy = 1000 * k
+        thrown = true; punchSpin = vx < 0 ? -345 : 345; wallHits = 0
+        var f = petFrame
+        f.origin.y += 2
+        placePanel(f.origin)
+        flash = ("Uçan tekme yedim! 😵", 0xFF5A3C, now + 2.2)
+    }
+
+    // Dev Kalp (3,6 sn): %0–25 avuçlarda büyür, %25–46 yay çizip uçar, çarpınca ekranı kalpler kaplar.
 }

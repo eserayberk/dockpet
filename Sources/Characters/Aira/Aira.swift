@@ -12,7 +12,9 @@ extension CharacterDef {
         punchReach: 82, highFivePalm: pt(207, 546),
         quirks: [Quirk(act: .twirl, title: "Dönüp poz verme", duration: 3.4, tick: PetController.tickTwirl),
             Quirk(act: .bubbleGum, title: "Balonlu sakız", duration: 4.2, tick: PetController.tickBubbleGum),
-            Quirk(act: .heartCatch, title: "Kalp yakalama", duration: 5.0, tick: PetController.tickHeartCatch)])
+            Quirk(act: .heartCatch, title: "Kalp yakalama", duration: 5.0, tick: PetController.tickHeartCatch)],
+        moves: [VisitMove(action: .sprinkle, title: "Şeker serp", icon: "sparkles", duration: 3.0, fallback: .heart, run: { c, gu, t in c.guestSprinkle(gu, at: t.at, dt: t.dt, now: t.now) }),
+            VisitMove(action: .pinkify, title: "Pembeleştir", icon: "wand.and.stars", duration: 3.4, fallback: .wave, run: { c, gu, t in c.guestPinkify(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })])
 }
 
 // MARK: Tuhaflıklar
@@ -57,5 +59,55 @@ extension PetController {
             }
             flash = ("Yakaladım! 💕", 0xFF9EE0, now + 2.2); sqV += 1.4
         }
+    }
+}
+
+// MARK: Ziyaret hareketleri
+
+extension VisitAction {
+    static let sprinkle = VisitAction("sprinkle")
+    static let pinkify = VisitAction("pinkify")
+}
+
+extension PetController {
+    /// Aira · Şeker serp: tokasını sallar, ev sahibinin üstüne şeker serpintisi yağar, tadına bakar
+    func guestSprinkle(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s
+        gs.waving = at > 0.2 && at < 1.7
+        if gu.once(40, at > 0.3) && outgoing == nil { beginReaction(look: CGPoint(x: 0, y: -0.8), mouth: 1.15, for: 1.4) }
+        if at > 0.3 && at < 1.6 && outgoing == nil && now > gu.nextGlyph {
+            gu.nextGlyph = now + 0.05
+            var q = Particle(kind: .spark, p: world(455 + .random(in: -230...230), .random(in: -60...60)),
+                             v: CGVector(dx: .random(in: -20...20), dy: .random(in: -60 ... -20)), life: .random(in: 0.7...1.1),
+                             size: .random(in: 2.5...4), color: [0xFF5A9E, 0xFFD84A, 0x5CD9C0, 0x8E5DF0].randomElement()!)
+            q.gravity = 300
+            add(q)
+        }
+        guard outgoing == nil, !state.dragging else { return }
+        if at > 1.0 && at < 1.7 { state.markKind = .sprinkles; state.mark = 1 }
+        if gu.once(41, at > 1.8) { soothe(0.3); headV += 80; flash = ("Mmm, şekerli! 😋", 0xFF9EE0, now + 2.2) }
+    }
+
+    /// Aira · Pembeleştir: minik bir büyü yapar, ev sahibi pastel pembeye boyanır
+    func guestPinkify(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let gs = gu.s
+        gs.gestureSide = gu.face
+        gs.gesture = at < 1.3 ? .open : nil
+        gs.gestureP = steadyHand(at, up: 0.3, down: 1.0)
+        let hand = petWorld(gs, 455 + gu.face * 260, 400)
+        if at > 0.3 && at < 0.9 && now > gu.nextGlyph {                           // büyü tozu ev sahibine akar
+            gu.nextGlyph = now + 0.05
+            let u = CGFloat((at - 0.3) / 0.6)
+            var q = Particle(kind: .spark, p: pt(hand.x + (hostHead.x - hand.x) * u, hand.y + (hostHead.y - hand.y) * u + CGFloat.random(in: -8...8)),
+                             v: .zero, life: 0.5, size: .random(in: 3...5), color: [0xFF9ED2, 0xFFFFFF, 0xFFE680].randomElement()!)
+            q.wide = true
+            add(q)
+        }
+        guard gu.once(42, at > 0.9) else { return }
+        burst(.spark, at: hostHead, count: 16, speed: 60...200, life: 0.5...0.9, size: 3...6, colors: [0xFF9ED2, 0xFFFFFF, 0xFFE680])
+        guard outgoing == nil, !state.dragging else { return }
+        state.tint = 1; state.tintColor = 0xFF8CC6
+        sqV += 1.2
+        flash = ("Ne oldu bana?! 🩷", 0xFF8CC6, now + 2.6)
     }
 }

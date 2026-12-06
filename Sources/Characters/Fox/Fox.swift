@@ -12,7 +12,9 @@ extension CharacterDef {
         punchReach: 88, highFivePalm: pt(189, 563),
         quirks: [Quirk(act: .tailChase, title: "Kuyruk kovalama", duration: 4.4, tick: PetController.tickTailChase),
             Quirk(act: .pounce, title: "Fare avı", duration: 5.2, tick: PetController.tickPounce),
-            Quirk(act: .howl, title: "Uluma", duration: 3.8, tick: PetController.tickHowl)])
+            Quirk(act: .howl, title: "Uluma", duration: 3.8, tick: PetController.tickHowl)],
+        moves: [VisitMove(action: .snowDive, title: "Kar dalışı", icon: "snowflake", duration: 3.4, fallback: .dance, run: { c, gu, t in c.guestSnowDive(gu, at: t.at, dt: t.dt, now: t.now) }),
+            VisitMove(action: .tailTickle, title: "Gıdıkla", icon: "wind", duration: 2.8, fallback: .dance, run: { c, gu, t in c.guestTickle(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })])
 }
 
 // MARK: Tuhaflıklar
@@ -64,5 +66,51 @@ extension PetController {
             glyph(["♪", "♫", "～"].randomElement()!, at: world(.random(in: 440...520), 330), color: [0xFFE36B, 0xFFB04A, 0xFFFFFF].randomElement()!,
                   size: .random(in: 12...16), v: CGVector(dx: .random(in: 6...20), dy: .random(in: 30...44)))
         }
+    }
+}
+
+// MARK: Ziyaret hareketleri
+
+extension VisitAction {
+    static let snowDive = VisitAction("snowDive")
+    static let tailTickle = VisitAction("tailTickle")
+}
+
+extension PetController {
+    /// Fındık · Kar dalışı: ev sahibinin önüne dalar, kar fışkırır, ev sahibi karla kaplanır
+    func guestSnowDive(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval) {
+        let gs = gu.s
+        gs.act = at < 2.6 ? .pounce : nil                                        // tilkinin kendi dalışı
+        gs.actP = CGFloat(min(1, at / 2.6))
+        guestLunge(gu, reach: 120, e: lungeEnv(at, from: 0.7, hit: 1.2, hold: 2.4, back: 3.0), dt: dt)
+        guard gu.once(51, at > 1.27) else {
+            if outgoing == nil && at > 1.27 && at < 2.4 { state.mark = max(state.mark, 0.9) }
+            return
+        }
+        let mid = pt((gu.x + guestHostX(gu)) / 2, gu.ground + kFootPad + 6)
+        burst(.dust, at: mid, count: 22, speed: 120...320, life: 0.6...1.1, size: 5...9, colors: [0xFFFFFF, 0xDCE6F0], up: true, gravity: 260)
+        guard outgoing == nil, !state.dragging else { return }
+        state.markKind = .snow; state.mark = 1
+        sqV += 1.4; headV -= 100
+        flash = ("Brr, kar! ❄️", 0x8FD3FF, now + 2.4)
+    }
+
+    /// Fındık · Gıdıkla: kabarık kuyruğuyla ev sahibinin burnunu gıdıklar; ev sahibi kıkırdar ve hapşırır
+    func guestTickle(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
+        let face = hostFace(hostHead)
+        guestLunge(gu, reach: 110, e: lungeEnv(at, from: 0.1, hit: 0.5, hold: 2.0, back: 2.5), dt: dt)
+        // ev sahibi buradaysa kuyruk onun katmanında (yüzün önünde) çizilir; misafir katmanı onun arkasında kalırdı
+        if at > 0.4 && at < 1.9 && outgoing != nil {
+            gu.prop = VisitProp(kind: .tail, p: pt(face.x + gu.dir * 26 * gSize, face.y - 6 * gSize), rot: CGFloat(sin(at * 11)) * 28 + (gu.dir > 0 ? 180 : 0))
+        } else {
+            gu.prop = nil
+        }
+        guard outgoing == nil, !state.dragging else { return }
+        if at > 0.4 && at < 1.9 { state.tickle = 1; state.tickleSide = gu.dir }
+        if at > 0.4 && at < 1.9 { state.squint = 0.5 + 0.3 * CGFloat(sin(at * 9)) }
+        if gu.once(52, at > 0.9) {
+            wideGlyph("hihi", at: world(455 - gu.dir * 150, 220), color: 0xFFB3DA, size: 13 * max(0.6, gSize), v: CGVector(dx: -gu.dir * 30, dy: 40), life: 1)
+        }
+        if gu.once(53, at > 1.95) { state.squint = 0; hostSneeze(now) }
     }
 }
