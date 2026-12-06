@@ -11,18 +11,19 @@ APP=DockPet.app
 VERSION=${VERSION:-$(git describe --tags --abbrev=0 2>/dev/null | sed "s/^v//")}   # son v* etiketi; uygulama release'lerle bunu kıyaslar
 VERSION=${VERSION:-1.0}
 ARCHS=(${=ARCHS:-arm64})
+SOURCES=(Sources/**/*.swift)      # yalnız Sources/: art/ ve .claude/ altındaki .swift dosyaları derlemeye girmez; -wmo dosyalar arası inline için
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp art/DockPet.icns "$APP/Contents/Resources/DockPet.icns"   # ikon: swift art/make_icon.swift ile üretilir
 
 if (( ${#ARCHS} == 1 )); then
-  swiftc -O -parse-as-library main.swift -o "$APP/Contents/MacOS/DockPet" \
+  swiftc -O -wmo -parse-as-library $SOURCES -o "$APP/Contents/MacOS/DockPet" \
     -target ${ARCHS[1]}-apple-macos14.0 -framework AppKit -framework SwiftUI -framework ServiceManagement -framework IOKit -framework CoreAudio
 else
   # her mimari ayrı (aynı anda) derlenir, sonra tek dosyada birleşir
   TMP=$(mktemp -d)
   for a in $ARCHS; do
-    swiftc -O -parse-as-library main.swift -o "$TMP/DockPet-$a" \
+    swiftc -O -wmo -parse-as-library $SOURCES -o "$TMP/DockPet-$a" \
       -target $a-apple-macos14.0 -framework AppKit -framework SwiftUI -framework ServiceManagement -framework IOKit -framework CoreAudio \
       > "$TMP/$a.log" 2>&1 &
   done

@@ -1,9 +1,9 @@
 #!/usr/bin/env swift
-// DockPet uygulama ikonunu üretir: zombinin kafası (main.swift'teki SVG şekilleriyle aynı) mor bir kare zeminde.
+// DockPet uygulama ikonunu üretir: zombinin kafası (Sources/Characters/Zombie/ZombieArt.swift'teki SVG şekilleriyle aynı) mor bir kare zeminde.
 //   swift art/make_icon.swift            → art/DockPet.icns
 import AppKit
 
-// MARK: - SVG yol çözücü (main.swift'tekiyle aynı, CoreGraphics için)
+// MARK: - SVG yol çözücü (Sources/Drawing/Geometry.swift'teki svgPath ile aynı, CoreGraphics için)
 
 func svg(_ d: String) -> CGPath {
     var tokens: [String] = []
@@ -61,7 +61,7 @@ func oval(_ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> CGPath 
     CGPath(ellipseIn: CGRect(x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2), transform: nil)
 }
 
-// MARK: - Zombi şekilleri (main.swift, enum Z)
+// MARK: - Zombi şekilleri (Sources/Characters/Zombie/ZombieArt.swift, enum Z)
 
 let head = svg("M198 250 L712 250 Q727 250 728 266 C737 410 700 608 455 608 C210 608 171 410 180 266 Q181 250 198 250 Z")
 let face = svg("M170 240 L740 240 C742 380 690 566 455 566 C220 566 168 380 170 240 Z")
