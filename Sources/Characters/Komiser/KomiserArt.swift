@@ -2,20 +2,16 @@ import SwiftUI
 
 // MARK: - Komiser (robot polis)
 
-/// Komiser paleti: lacivert zırh, çelik eklemler, LED ekran yüz, altın rozet, kırmızı-mavi tepe lambası
-enum KK {
+enum KomiserArt {
+    // Palet: lacivert zırh, çelik eklemler, LED ekran yüz, altın rozet, kırmızı-mavi tepe lambası
     static let armorHi: UInt32 = 0x5C8BFF, armor: UInt32 = 0x2F5BD8, armorDeep: UInt32 = 0x1B3796
     static let steelHi: UInt32 = 0xE3E9F4, steel: UInt32 = 0xAAB6CC, steelDeep: UInt32 = 0x6E7C96
-    static let screen: UInt32 = 0x101A33, led: UInt32 = 0x5CF0FF, ledAngry: UInt32 = 0xFF3B4A
+    static let screenColor: UInt32 = 0x101A33, led: UInt32 = 0x5CF0FF, ledAngry: UInt32 = 0xFF3B4A
     static let badge: UInt32 = 0xFFD23F, badgeDeep: UInt32 = 0xD99A12, red: UInt32 = 0xFF3348, blue: UInt32 = 0x3FA9FF
     /// çizim küçük koordinatlarda yapılır, ayak ortasından bu kadar büyütülür (diğer karakterlerin boyuna yetişsin)
     static let k: CGFloat = 1.3
-}
-/// Komiser'in çizim koordinatındaki bir noktanın büyütülmüş SVG karşılığı (CharFX çapaları için)
-func kpt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { pt(455 + (x - 455) * KK.k, 792 + (y - 792) * KK.k) }
 
-/// Komiser şekilleri (SVG koordinatı: ayak ortası 455,792)
-enum KS {
+    // Şekiller (SVG koordinatı: ayak ortası 455,792)
     static let head = Path(roundedRect: CGRect(x: 290, y: 236, width: 330, height: 284), cornerRadius: 92)
     static let screen = Path(roundedRect: CGRect(x: 326, y: 290, width: 258, height: 186), cornerRadius: 58)
     static let body = Path(roundedRect: CGRect(x: 350, y: 548, width: 210, height: 180), cornerRadius: 48)
@@ -34,24 +30,26 @@ enum KS {
         return p
     }
 }
+/// Komiser'in çizim koordinatındaki bir noktanın büyütülmüş SVG karşılığı (CharFX çapaları için)
+func komiserPt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { pt(455 + (x - 455) * KomiserArt.k, 792 + (y - 792) * KomiserArt.k) }
 
 /// Tepe lambası (beyin yerine: pano açar, öfkede fırlar). Yarısı kırmızı yarısı mavi, sırayla yanıp söner.
 func paintKomiserSiren(_ g: GraphicsContext, t: Double, on: Bool) {
     g.fill(Path(roundedRect: CGRect(x: 396, y: 224, width: 118, height: 22), cornerRadius: 8),
-           with: .color(hex(KK.steelDeep)))
+           with: .color(hex(KomiserArt.steelDeep)))
     let blink = sin(t * 9) > 0
-    for (side, c) in [(-1.0, KK.red), (1.0, KK.blue)] as [(CGFloat, UInt32)] {
+    for (side, c) in [(-1.0, KomiserArt.red), (1.0, KomiserArt.blue)] as [(CGFloat, UInt32)] {
         var hg = g
         hg.clip(to: Path(CGRect(x: side < 0 ? 400 : 455, y: 140, width: 55, height: 100)))
         let lit = on && (blink == (side < 0))
-        hg.fill(KS.siren, with: .color(hex(lit ? mixHex(c, 0xFFFFFF, 0.25) : mixHex(c, 0x000000, 0.25))))
+        hg.fill(KomiserArt.siren, with: .color(hex(lit ? mixHex(c, 0xFFFFFF, 0.25) : mixHex(c, 0x000000, 0.25))))
         if lit {
             var gl = hg
             gl.addFilter(.blur(radius: 18))
             gl.fill(ellipse(455 + side * 26, 196, 30, 34), with: .color(.white.opacity(0.55)))
         }
     }
-    g.stroke(line(455, 152, 455, 236), with: .color(hex(KK.steelDeep, 0.6)), lineWidth: 4)
+    g.stroke(line(455, 152, 455, 236), with: .color(hex(KomiserArt.steelDeep, 0.6)), lineWidth: 4)
     g.fill(ellipse(432, 176, 10, 16, rot: -20), with: .color(.white.opacity(0.75)))
 }
 
@@ -72,7 +70,7 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 2.5) }
     g.scaleBy(x: kScale, y: kScale)
     g.translateBy(x: -kSvgFootX, y: -kSvgFootY)              // artık SVG koordinatındayız
-    g.scale(KK.k, KK.k, around: pt(455, 792))
+    g.scale(KomiserArt.k, KomiserArt.k, around: pt(455, 792))
 
     let panic = s.dragging || s.airborne
     let head = airaHead(g, t: t, s: s)                      // aynı kafa yaylanması (boyun 455,590 civarı)
@@ -85,11 +83,11 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         var gl = g
         gl.addFilter(.blur(radius: blur))
         gl.opacity = alpha + 0.08 * sin(t * 2)
-        let c = GraphicsContext.Shading.color(hex(mixHex(KK.blue, 0xFF2A1F, s.anger * 0.8 + s.rage * 0.2)))
+        let c = GraphicsContext.Shading.color(hex(mixHex(KomiserArt.blue, 0xFF2A1F, s.anger * 0.8 + s.rage * 0.2)))
         let st = StrokeStyle(lineWidth: spread, lineJoin: .round)
-        gl.fill(KS.body, with: c); gl.stroke(KS.body, with: c, style: st)
+        gl.fill(KomiserArt.body, with: c); gl.stroke(KomiserArt.body, with: c, style: st)
         let hgl = airaHead(gl, t: t, s: s)
-        hgl.fill(KS.head, with: c); hgl.stroke(KS.head, with: c, style: st)
+        hgl.fill(KomiserArt.head, with: c); hgl.stroke(KomiserArt.head, with: c, style: st)
     }
 
     // ---------------- BACAKLAR: çelik baldır + lacivert bot
@@ -110,27 +108,27 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         lg.translateBy(x: 0, y: off)
         let cx = 455 + side * 52
         let shin = Path(roundedRect: CGRect(x: cx - 24, y: 708, width: 48, height: 66), cornerRadius: 12)
-        lg.fill(shin, with: grad(shin, [(0, KK.steelHi), (1, KK.steel)], from: pt(0, 0.5), to: pt(1, 0.5)))
+        lg.fill(shin, with: grad(shin, [(0, KomiserArt.steelHi), (1, KomiserArt.steel)], from: pt(0, 0.5), to: pt(1, 0.5)))
         let boot = Path(roundedRect: CGRect(x: cx - 42, y: 756, width: 84, height: 36), cornerRadius: 14)
-        lg.fill(boot, with: grad(boot, [(0, KK.armor), (1, KK.armorDeep)]))
+        lg.fill(boot, with: grad(boot, [(0, KomiserArt.armor), (1, KomiserArt.armorDeep)]))
         lg.fill(ellipse(cx - side * 16, 768, 13, 5), with: .color(.white.opacity(0.45)))
     }
 
     // ---------------- GÖVDE: lacivert zırh, beyaz göğüs plakası, altın rozet, kemer
-    g.fill(Path(roundedRect: CGRect(x: 428, y: 506, width: 54, height: 60), cornerRadius: 10), with: .color(hex(KK.steelDeep)))
-    for y in [522.0, 540.0] as [CGFloat] { g.stroke(line(432, y, 478, y), with: .color(hex(KK.steel)), lineWidth: 5) }
-    g.fill(KS.body, with: grad(KS.body, [(0, KK.armorHi), (0.45, KK.armor), (1, KK.armorDeep)]))
+    g.fill(Path(roundedRect: CGRect(x: 428, y: 506, width: 54, height: 60), cornerRadius: 10), with: .color(hex(KomiserArt.steelDeep)))
+    for y in [522.0, 540.0] as [CGFloat] { g.stroke(line(432, y, 478, y), with: .color(hex(KomiserArt.steel)), lineWidth: 5) }
+    g.fill(KomiserArt.body, with: grad(KomiserArt.body, [(0, KomiserArt.armorHi), (0.45, KomiserArt.armor), (1, KomiserArt.armorDeep)]))
     let plate = Path(roundedRect: CGRect(x: 386, y: 572, width: 138, height: 92), cornerRadius: 26)
-    g.fill(plate, with: grad(plate, [(0, KK.steelHi), (1, KK.steel)]))
-    g.fill(KS.star, with: grad(KS.star, [(0, KK.badge), (1, KK.badgeDeep)]))
-    g.fill(ellipse(498, 604, 7, 7), with: .color(hex(KK.badgeDeep)))
-    for (i, c) in [KK.red, KK.led, KK.badge].enumerated() {              // göğüsteki durum ışıkları
+    g.fill(plate, with: grad(plate, [(0, KomiserArt.steelHi), (1, KomiserArt.steel)]))
+    g.fill(KomiserArt.star, with: grad(KomiserArt.star, [(0, KomiserArt.badge), (1, KomiserArt.badgeDeep)]))
+    g.fill(ellipse(498, 604, 7, 7), with: .color(hex(KomiserArt.badgeDeep)))
+    for (i, c) in [KomiserArt.red, KomiserArt.led, KomiserArt.badge].enumerated() {              // göğüsteki durum ışıkları
         let on = sin(t * 3 + Double(i) * 2.1) > -0.3
         g.fill(ellipse(410 + CGFloat(i) * 22, 640, 7, 7), with: .color(hex(c, on ? 1 : 0.3)))
     }
     g.fill(Path(CGRect(x: 350, y: 692, width: 210, height: 20)), with: .color(hex(0x0E1A44)))
-    g.fill(Path(roundedRect: CGRect(x: 436, y: 688, width: 38, height: 28), cornerRadius: 6), with: .color(hex(KK.steelHi)))
-    g.stroke(KS.body, with: .color(hex(KK.armorDeep)), lineWidth: 5)
+    g.fill(Path(roundedRect: CGRect(x: 436, y: 688, width: 38, height: 28), cornerRadius: 6), with: .color(hex(KomiserArt.steelHi)))
+    g.stroke(KomiserArt.body, with: .color(hex(KomiserArt.armorDeep)), lineWidth: 5)
 
     // ---------------- KOLLAR: omuz pedi + çelik kol (Aira'yla aynı açılar)
     var hands: [(GraphicsContext, PetGesture)] = []
@@ -183,10 +181,10 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
-        ag.stroke(arm, with: .color(hex(KK.steelDeep)), style: StrokeStyle(lineWidth: 40, lineCap: .round))
-        ag.stroke(arm, with: .color(hex(KK.steel)), style: StrokeStyle(lineWidth: 28, lineCap: .round))
+        ag.stroke(arm, with: .color(hex(KomiserArt.steelDeep)), style: StrokeStyle(lineWidth: 40, lineCap: .round))
+        ag.stroke(arm, with: .color(hex(KomiserArt.steel)), style: StrokeStyle(lineWidth: 28, lineCap: .round))
         if fingers == nil {
-            ag.fill(ellipse(hand.x, hand.y, 26, 24), with: .color(hex(KK.armor)))
+            ag.fill(ellipse(hand.x, hand.y, 26, 24), with: .color(hex(KomiserArt.armor)))
             ag.fill(ellipse(hand.x - side * 8, hand.y - 8, 9, 6), with: .color(.white.opacity(0.4)))
         } else if let kind = fingers {
             var hgc = ag
@@ -198,32 +196,32 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
             hands.append((hgc, kind))
         }
         let pad = ellipse(sh.x + side * 4, sh.y - 2, 42, 36)
-        ag.fill(pad, with: grad(pad, [(0, KK.armorHi), (1, KK.armorDeep)]))
+        ag.fill(pad, with: grad(pad, [(0, KomiserArt.armorHi), (1, KomiserArt.armorDeep)]))
         ag.fill(ellipse(sh.x - side * 8, sh.y - 16, 14, 8, rot: -side * 20), with: .color(.white.opacity(0.45)))
     }
 
     // ---------------- KAFA: lacivert kask, yan antenler, LED ekran yüz
     for side in [-1.0, 1.0] as [CGFloat] {
         let c = pt(455 + side * 170, 384)
-        head.fill(ellipse(c.x, c.y, 26, 44), with: .color(hex(KK.steelDeep)))
-        head.fill(ellipse(c.x, c.y, 15, 30), with: .color(hex(KK.steel)))
+        head.fill(ellipse(c.x, c.y, 26, 44), with: .color(hex(KomiserArt.steelDeep)))
+        head.fill(ellipse(c.x, c.y, 15, 30), with: .color(hex(KomiserArt.steel)))
     }
-    head.fill(KS.head, with: grad(KS.head, [(0, KK.armorHi), (0.5, KK.armor), (1, KK.armorDeep)]))
+    head.fill(KomiserArt.head, with: grad(KomiserArt.head, [(0, KomiserArt.armorHi), (0.5, KomiserArt.armor), (1, KomiserArt.armorDeep)]))
     head.fill(ellipse(352, 278, 34, 14, rot: -24), with: .color(.white.opacity(0.4)))
-    head.fill(KS.screen, with: .color(hex(KK.screen)))
+    head.fill(KomiserArt.screen, with: .color(hex(KomiserArt.screenColor)))
     do {
         var sg = head
-        sg.clip(to: KS.screen)
+        sg.clip(to: KomiserArt.screen)
         for y in stride(from: 296.0, to: 476, by: 9) {                    // ekran tarama çizgileri
-            sg.fill(Path(CGRect(x: 326, y: y, width: 258, height: 2)), with: .color(hex(KK.led, 0.05)))
+            sg.fill(Path(CGRect(x: 326, y: y, width: 258, height: 2)), with: .color(hex(KomiserArt.led, 0.05)))
         }
         sg.fill(ellipse(380, 312, 70, 18, rot: -10), with: .color(.white.opacity(0.08)))
         if s.anger > 0.01 {
-            sg.fill(KS.screen, with: .color(hex(KK.ledAngry, 0.18 * Double(s.anger) + 0.1 * Double(s.rage))))
+            sg.fill(KomiserArt.screen, with: .color(hex(KomiserArt.ledAngry, 0.18 * Double(s.anger) + 0.1 * Double(s.rage))))
         }
         drawKomiserFace(sg, t: t, s: s, panic: panic)
     }
-    head.stroke(KS.screen, with: .color(hex(KK.steelDeep)), lineWidth: 8)
+    head.stroke(KomiserArt.screen, with: .color(hex(KomiserArt.steelDeep)), lineWidth: 8)
     drawAngerVein(head, at: pt(590, 272), t: t, anger: s.anger)
 
     // tepe lambası: zombinin beyni gibi yaylanır, üstüne gelince parlar, tıklanınca pano açılır; öfkede fırlar
@@ -233,7 +231,7 @@ func drawKomiser(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         cg.rotate(s.brainTilt, around: pt(455, 236))
         if s.brainHover {
             cg.scale(1.06, 1.06, around: pt(455, 200))
-            cg.stroke(KS.siren, with: .color(hex(0xBFE6FF, 0.55 + 0.25 * sin(t * 6))), style: StrokeStyle(lineWidth: 20, lineJoin: .round))
+            cg.stroke(KomiserArt.siren, with: .color(hex(0xBFE6FF, 0.55 + 0.25 * sin(t * 6))), style: StrokeStyle(lineWidth: 20, lineJoin: .round))
         }
         paintKomiserSiren(cg, t: s.act == .sirenTest ? t * 3 : t, on: sl < 0.5 || s.brainHover || s.act == .sirenTest)
     }
@@ -250,8 +248,8 @@ func drawKomiserFace(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) 
         if ph < 0.14 { blink = abs(CGFloat(ph / 0.07) - 1) }
         blink = min(blink, 1 - s.yawn * 0.95, 1 - s.squint * 0.92)
     }
-    var ledC = mixHex(KK.led, KK.ledAngry, min(1, s.anger * 1.3))
-    if s.act == .sirenTest { ledC = sin(t * 18) > 0 ? KK.red : KK.blue }      // çakar testi: LED'ler de yanıp söner
+    var ledC = mixHex(KomiserArt.led, KomiserArt.ledAngry, min(1, s.anger * 1.3))
+    if s.act == .sirenTest { ledC = sin(t * 18) > 0 ? KomiserArt.red : KomiserArt.blue }      // çakar testi: LED'ler de yanıp söner
     let led = GraphicsContext.Shading.color(hex(ledC))
     var gl = g
     gl.addFilter(.blur(radius: 10))
@@ -263,7 +261,7 @@ func drawKomiserFace(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) 
         let x = 455 + CGFloat(sin(Double(seg(s.actP, 0.1, 0.85)) * .pi * 4)) * 78
         let bar = Path(roundedRect: CGRect(x: x - 36, y: 360, width: 72, height: 22), cornerRadius: 11)
         gl.fill(bar, with: led); g.fill(bar, with: led)
-        g.fill(Path(CGRect(x: 330, y: 369, width: 250, height: 4)), with: .color(hex(KK.led, 0.35)))
+        g.fill(Path(CGRect(x: 330, y: 369, width: 250, height: 4)), with: .color(hex(KomiserArt.led, 0.35)))
     }
     for cx in [400.0, 510.0] as [CGFloat] where !scanning {
         let side: CGFloat = cx < 455 ? -1 : 1, c = pt(cx + lx, 372 + ly)
@@ -318,9 +316,9 @@ extension HandPal {
 
 extension CharFX {
     static let komiser = CharFX(motes: [0x5CF0FF, 0x3FA9FF, 0xFF3348, 0xFFD23F], accent: 0xFFD23F, drool: [0x5CF0FF, 0x3FA9FF, 0xAAB6CC],
-        dust: 0xAAB6CC, sigh: 0xCFEFFF, mouthY: kpt(0, 438).y, brain: kpt(455, 196), brainX: 300...610,
-        brainYs: kpt(0, 150).y...kpt(0, 240).y, zY: kpt(0, 200).y,
-        eyes: [kpt(400, 372), kpt(510, 372)], mouth: kpt(455, 438), steamX: (kpt(275, 0).x, kpt(635, 0).x), steamY: kpt(0, 340).y...kpt(0, 390).y,
-        top: kpt(0, 150).y,
-        hand: .komiser, hugRest: pt(610, 515), hugPivot: kpt(559, 584), hugHand: kpt(589, 696))
+        dust: 0xAAB6CC, sigh: 0xCFEFFF, mouthY: komiserPt(0, 438).y, brain: komiserPt(455, 196), brainX: 300...610,
+        brainYs: komiserPt(0, 150).y...komiserPt(0, 240).y, zY: komiserPt(0, 200).y,
+        eyes: [komiserPt(400, 372), komiserPt(510, 372)], mouth: komiserPt(455, 438), steamX: (komiserPt(275, 0).x, komiserPt(635, 0).x), steamY: komiserPt(0, 340).y...komiserPt(0, 390).y,
+        top: komiserPt(0, 150).y,
+        hand: .komiser, hugRest: pt(610, 515), hugPivot: komiserPt(559, 584), hugHand: komiserPt(589, 696))
 }

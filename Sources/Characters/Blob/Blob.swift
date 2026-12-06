@@ -67,7 +67,7 @@ extension PetController {
     }
 
     func tickButterfly(_ p: CGFloat, _ now: CFTimeInterval, _ dt: CGFloat) {
-        let (bp, sitting) = butterflyPos(p, CACurrentMediaTime(), top: pt(455, 792 - 600))
+        let (bp, sitting) = blobButterflyPos(p, CACurrentMediaTime(), top: pt(455, 792 - 600))
         actLook = sitting ? CGPoint(x: 0, y: -1) : toSvg(bp)
         if p > 0.3 && p < 0.8 { actMouth = 1.1 }
         if once(0, p > 0.45) {

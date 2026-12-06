@@ -2,16 +2,16 @@ import SwiftUI
 
 // MARK: - Erpiliç (panikçi tavuk)
 
-enum BK {
+enum BidikArt {
+    // Palet
     static let feather: UInt32 = 0xF0975A, featherDeep: UInt32 = 0xC9642F, featherLight: UInt32 = 0xFFB27A
     static let belly: UInt32 = 0xFFD3A0, bellyDeep: UInt32 = 0xF2A766
-    static let comb: UInt32 = 0xFF3A4E, combDeep: UInt32 = 0xD01F38
+    static let combColor: UInt32 = 0xFF3A4E, combDeep: UInt32 = 0xD01F38
     static let beak: UInt32 = 0xFFD84A, beakDeep: UInt32 = 0xF0A21E
     static let leg: UInt32 = 0xFFB531
     static let line: UInt32 = 0x7A3518, glow: UInt32 = 0xFF7A2E
-}
 
-enum BS {
+    // Şekiller
     static let head = ellipse(455, 380, 138, 132)
     static let body = svgPath("M 262 545 C 258 478 350 452 455 452 C 560 452 652 478 648 545 C 645 612 590 652 568 700 Q 545 748 455 748 Q 365 748 342 700 C 320 652 265 612 262 545 Z")   // V gövde: geniş omuz, dar bel
     static let comb: Path = {
@@ -101,15 +101,15 @@ func drawBidik(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         gl.addFilter(.blur(radius: blur))
         gl.opacity = alpha + 0.08 * sin(t * 2)
         let red = s.anger * 0.8 + s.rage * 0.2
-        let c = GraphicsContext.Shading.color(hex(mixHex(BK.glow, 0xFF2A1F, red)))
+        let c = GraphicsContext.Shading.color(hex(mixHex(BidikArt.glow, 0xFF2A1F, red)))
         let st = StrokeStyle(lineWidth: spread, lineJoin: .round)
-        gl.fill(BS.body, with: c); gl.stroke(BS.body, with: c, style: st)
+        gl.fill(BidikArt.body, with: c); gl.stroke(BidikArt.body, with: c, style: st)
         let hgl = bidikHead(gl, t: t, s: s)
-        hgl.fill(BS.head, with: c); hgl.stroke(BS.head, with: c, style: st)
+        hgl.fill(BidikArt.head, with: c); hgl.stroke(BidikArt.head, with: c, style: st)
         var cgl = hgl
         cgl.translateBy(x: 0, y: s.brainDY)
-        let cc = GraphicsContext.Shading.color(hex(BK.comb))
-        cgl.fill(BS.comb, with: cc); cgl.stroke(BS.comb, with: cc, style: st)
+        let cc = GraphicsContext.Shading.color(hex(BidikArt.combColor))
+        cgl.fill(BidikArt.comb, with: cc); cgl.stroke(BidikArt.comb, with: cc, style: st)
     }
     if !s.airborne {
         g.fill(ellipse(455, 790, 200, 18), with: .radialGradient(Gradient(colors: [hex(0x8A3E14, 0.3), hex(0x8A3E14, 0)]),
@@ -130,7 +130,7 @@ func drawBidik(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         rf = -max(0, sin(ft * 11)) * 14
     }
     if kick > 0 { if kSide > 0 { lf -= 40 * kick } else { rf -= 40 * kick } }      // öbür bacak toplanır
-    let legInk = GraphicsContext.Shading.color(hex(BK.leg))
+    let legInk = GraphicsContext.Shading.color(hex(BidikArt.leg))
     let kicking = kickLeg > 0.05
     let paintLeg = { [g] (side: CGFloat, lift: CGFloat) in
         var leg = g
@@ -140,7 +140,7 @@ func drawBidik(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         let fx = 455 + side * 64, fy = 782 + ext
         leg.stroke(line(455 + side * 62, 740, fx, fy), with: legInk, style: StrokeStyle(lineWidth: 26, lineCap: .round))
         let thigh = ellipse(455 + side * 66, 738 + ext * 0.25, 56, 42 + ext * 0.2)     // kalın but (baget)
-        leg.fill(thigh, with: grad(thigh, [(0, BK.feather), (1, BK.featherDeep)]))
+        leg.fill(thigh, with: grad(thigh, [(0, BidikArt.feather), (1, BidikArt.featherDeep)]))
         for dx in [-62.0, 0.0, 62.0] as [CGFloat] {
             leg.stroke(line(fx, fy + 2, fx + dx, fy + (dx == 0 ? 8 : 5)), with: legInk, style: StrokeStyle(lineWidth: 14, lineCap: .round))
         }
@@ -150,22 +150,22 @@ func drawBidik(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
 
     // ---------------- GÖVDE: V gövde, göğüs kasları, karın kasları, şampiyonluk kemeri
     let pump = 1 + 0.04 * CGFloat(sin(t * 2.6)) * (1 - sl)                        // kaslar nefesle şişer
-    g.fill(BS.body, with: grad(BS.body, [(0, BK.featherLight), (0.55, BK.feather), (1, BK.featherDeep)]))
+    g.fill(BidikArt.body, with: grad(BidikArt.body, [(0, BidikArt.featherLight), (0.55, BidikArt.feather), (1, BidikArt.featherDeep)]))
     var bg = g
-    bg.clip(to: BS.body)
+    bg.clip(to: BidikArt.body)
     for side in [-1.0, 1.0] as [CGFloat] {
         let pec = ellipse(455 + side * 76, 548, 88 * pump, 60 * pump, rot: side * -8)
-        bg.fill(pec, with: grad(pec, [(0, BK.belly), (1, BK.bellyDeep)]))
+        bg.fill(pec, with: grad(pec, [(0, BidikArt.belly), (1, BidikArt.bellyDeep)]))
         var under = Path()
         under.move(to: pt(455 + side * 6, 596)); under.addQuadCurve(to: pt(455 + side * 158, 566), control: pt(455 + side * 84, 632))
-        bg.stroke(under, with: .color(hex(BK.featherDeep)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
+        bg.stroke(under, with: .color(hex(BidikArt.featherDeep)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
         bg.fill(ellipse(455 + side * 62, 522, 30, 12, rot: side * -12), with: .color(.white.opacity(0.5)))    // yağlı parlaklık
     }
-    bg.stroke(line(455, 500, 455, 600), with: .color(hex(BK.featherDeep)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+    bg.stroke(line(455, 500, 455, 600), with: .color(hex(BidikArt.featherDeep)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
     for row in 0..<2 {                                                            // karın kasları
         for col in [-1.0, 1.0] as [CGFloat] {
             let ab = Path(roundedRect: CGRect(x: col < 0 ? 393 : 461, y: 612 + CGFloat(row) * 40, width: 56, height: 34), cornerRadius: 14)
-            bg.fill(ab, with: grad(ab, [(0, BK.belly), (1, BK.bellyDeep)]))
+            bg.fill(ab, with: grad(ab, [(0, BidikArt.belly), (1, BidikArt.bellyDeep)]))
         }
     }
     let beltBand = Path(CGRect(x: 300, y: 694, width: 310, height: 42))
@@ -257,11 +257,11 @@ func drawBidik(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
             wing.addPath(ellipse(x, sh.y + 84, (50 + 12 * flexK) * pump, (64 + 6 * flexK) * pump))
             wing.addPath(ellipse(x, sh.y + 160, 38, 48))
             for dx in [-22.0, 0.0, 22.0] as [CGFloat] { wing.addPath(ellipse(x + dx, sh.y + 202, 14, 24)) }
-            ag.fill(wing, with: grad(wing, [(0, BK.featherLight), (1, BK.featherDeep)]))
+            ag.fill(wing, with: grad(wing, [(0, BidikArt.featherLight), (1, BidikArt.featherDeep)]))
             for (y, w) in [(sh.y + 46, 44.0), (sh.y + 128, 40.0)] as [(CGFloat, CGFloat)] {
                 var c = Path()
                 c.move(to: pt(x - w, y)); c.addQuadCurve(to: pt(x + w, y), control: pt(x, y + 20))
-                ag.stroke(c, with: .color(hex(BK.featherDeep)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                ag.stroke(c, with: .color(hex(BidikArt.featherDeep)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
             }
             ag.fill(ellipse(x - side * 18, sh.y + 74, 13, 26, rot: side * 10), with: .color(.white.opacity(0.45)))
         }
@@ -303,34 +303,34 @@ func drawBidikPlank(_ g: GraphicsContext, t: Double, s: PetState, rep: CGFloat) 
         var gl = g
         gl.addFilter(.blur(radius: 40))
         gl.opacity = 0.45
-        gl.fill(ellipse(455, by - 140, 250, 230), with: .color(hex(BK.glow)))
+        gl.fill(ellipse(455, by - 140, 250, 230), with: .color(hex(BidikArt.glow)))
     }
     // uzaktaki kuyruk ve popo, yakındaki geniş sırt
     for a in [-32.0, 0.0, 32.0] as [CGFloat] {
         var fg = g
         fg.rotate(a + CGFloat(sin(t * 3 + Double(a))) * 4, around: pt(455, by - 250))
         let f = ellipse(455, by - 320, 28, 80)
-        fg.fill(f, with: grad(f, [(0, BK.featherLight), (1, BK.featherDeep)]))
+        fg.fill(f, with: grad(f, [(0, BidikArt.featherLight), (1, BidikArt.featherDeep)]))
     }
     let rump = ellipse(455, by - 255, 135, 62)
-    g.fill(rump, with: grad(rump, [(0, BK.feather), (1, BK.featherDeep)]))
+    g.fill(rump, with: grad(rump, [(0, BidikArt.feather), (1, BidikArt.featherDeep)]))
     let back = ellipse(455, by - 120, 215, 150)
-    g.fill(back, with: grad(back, [(0, BK.featherLight), (0.6, BK.feather), (1, BK.featherDeep)]))
+    g.fill(back, with: grad(back, [(0, BidikArt.featherLight), (0.6, BidikArt.feather), (1, BidikArt.featherDeep)]))
     for side in [-1.0, 1.0] as [CGFloat] {                                     // kürek kemiği kasları
         g.fill(ellipse(455 + side * 85, by - 150, 72, 40, rot: side * 12), with: .color(.white.opacity(0.18)))
     }
     // kollar: omuz → dirsek (inişte dışa açılır) → yerdeki yumruk
     var fists: [GraphicsContext] = []
-    let ink = GraphicsContext.Shading.color(hex(BK.feather))
+    let ink = GraphicsContext.Shading.color(hex(BidikArt.feather))
     for side in [-1.0, 1.0] as [CGFloat] {
         let sh = pt(455 + side * 165, by - 10), hand = pt(455 + side * 250, 772)
         let elbow = pt(455 + side * (250 + 70 * rep), (sh.y + hand.y) / 2 - 10 - 30 * rep)
         var arm = Path(); arm.move(to: sh); arm.addLine(to: elbow); arm.addLine(to: hand)
         g.stroke(arm, with: ink, style: StrokeStyle(lineWidth: 58, lineCap: .round, lineJoin: .round))
         let bi = ellipse((sh.x + elbow.x) / 2, (sh.y + elbow.y) / 2 - 6, 46 + 8 * rep, 38 + 6 * rep)    // inişte pazı şişer
-        g.fill(bi, with: grad(bi, [(0, BK.featherLight), (1, BK.featherDeep)]))
+        g.fill(bi, with: grad(bi, [(0, BidikArt.featherLight), (1, BidikArt.featherDeep)]))
         g.fill(ellipse((sh.x + elbow.x) / 2 - side * 10, (sh.y + elbow.y) / 2 - 22, 16, 9), with: .color(.white.opacity(0.45)))
-        g.fill(ellipse(sh.x, sh.y, 56, 48), with: grad(ellipse(sh.x, sh.y, 56, 48), [(0, BK.featherLight), (1, BK.feather)]))
+        g.fill(ellipse(sh.x, sh.y, 56, 48), with: grad(ellipse(sh.x, sh.y, 56, 48), [(0, BidikArt.featherLight), (1, BidikArt.feather)]))
         var fg = g
         fg.translateBy(x: hand.x, y: hand.y - 10)
         fg.scaleBy(x: side * 0.62, y: 0.62)
@@ -353,17 +353,17 @@ func paintBidikHead(_ head: GraphicsContext, t: Double, s: PetState, panic: Bool
         cg.translateBy(x: 0, y: s.brainDY)
         cg.rotate(s.brainTilt + (panic ? CGFloat(sin(t * 20)) * 6 : 0), around: pt(455, 300))
         if s.brainHover { cg.scale(1.05, 1.05, around: pt(455, 260)) }
-        cg.fill(BS.comb, with: grad(BS.comb, [(0, 0xFF6A78), (0.6, BK.comb), (1, BK.combDeep)]))
+        cg.fill(BidikArt.comb, with: grad(BidikArt.comb, [(0, 0xFF6A78), (0.6, BidikArt.combColor), (1, BidikArt.combDeep)]))
         cg.fill(ellipse(430, 175, 16, 24, rot: -20), with: .color(.white.opacity(0.55)))
-        if s.brainHover { cg.stroke(BS.comb, with: .color(.white.opacity(0.75)), lineWidth: 10) }
+        if s.brainHover { cg.stroke(BidikArt.comb, with: .color(.white.opacity(0.75)), lineWidth: 10) }
     }
 
     // ---------------- KAFA: yüz, kızarma, yanaklar, gözler, gaga, sakal
-    head.fill(BS.head, with: grad(BS.head, [(0, BK.featherLight), (0.75, BK.feather), (1, BK.featherDeep)]))
+    head.fill(BidikArt.head, with: grad(BidikArt.head, [(0, BidikArt.featherLight), (0.75, BidikArt.feather), (1, BidikArt.featherDeep)]))
     head.fill(ellipse(395, 300, 30, 18, rot: -25), with: .color(.white.opacity(0.5)))
     if s.anger > 0.01 {
         var ag = head
-        ag.clip(to: BS.head)
+        ag.clip(to: BidikArt.head)
         let a = s.anger, top = 512 - 270 * min(1, a * 1.1)
         let full = Double(angerTintAlpha(.greatestFiniteMagnitude, anger: a, rage: s.rage))
         ag.fill(Path(CGRect(x: 310, y: top - 60, width: 290, height: 580 - top)), with: .linearGradient(
@@ -393,7 +393,7 @@ func drawBidikEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
     let closed = !panic && (s.sleep > 0.5 || blink < 0.2 || happy)
     let lid = panic ? 0 : min(0.6, s.bored * 0.4 + s.sleep * 0.6)
     let lx = s.look.x * 12, ly = s.look.y * 10
-    let ink = GraphicsContext.Shading.color(hex(BK.line))
+    let ink = GraphicsContext.Shading.color(hex(BidikArt.line))
     for cx in [400.0, 510.0] as [CGFloat] {
         let cy: CGFloat = 370, side: CGFloat = cx < 455 ? -1 : 1
         // kaşlar: normalde endişeli (iç uç yukarı), öfkede çatık, panikte iyice kalkık
@@ -417,7 +417,7 @@ func drawBidikEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
         let pk: CGFloat = panic ? 1.15 : 1
         let eye = ellipse(cx, cy, 40 * pk, 46 * pk)
         eg.fill(eye, with: .color(.white))
-        eg.stroke(eye, with: .color(hex(BK.featherDeep)), lineWidth: 6)
+        eg.stroke(eye, with: .color(hex(BidikArt.featherDeep)), lineWidth: 6)
         var ig = eg
         ig.clip(to: eye)
         let jit = panic ? CGFloat(sin(t * 47 + Double(cx))) * 3 : 0
@@ -426,7 +426,7 @@ func drawBidikEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
         if !panic { ig.fill(ellipse(cx + lx - 6, cy + ly - 4, 6, 7), with: .color(.white)) }
         if lid > 0.02 {
             let top = cy - 46
-            ig.fill(Path(CGRect(x: cx - 44, y: top - 10, width: 88, height: 10 + 92 * lid)), with: .color(hex(BK.feather)))
+            ig.fill(Path(CGRect(x: cx - 44, y: top - 10, width: 88, height: 10 + 92 * lid)), with: .color(hex(BidikArt.feather)))
             ig.stroke(line(cx - 40, top + 92 * lid, cx + 40, top + 92 * lid), with: ink, style: StrokeStyle(lineWidth: 6, lineCap: .round))
         }
     }
@@ -437,7 +437,7 @@ func drawBidikBeak(_ g: GraphicsContext, s: PetState) {
     let o = max(0, s.mouth - 0.8) * 100                   // 0,4 kapalı · 1 aralık · 1,3 çığlık
     let y: CGFloat = 432
     let wattle = ellipse(455, 488 + o * 0.9, 22, 32)
-    g.fill(wattle, with: grad(wattle, [(0, BK.comb), (1, BK.combDeep)]))
+    g.fill(wattle, with: grad(wattle, [(0, BidikArt.combColor), (1, BidikArt.combDeep)]))
     if o > 1 {
         var inside = Path()
         inside.move(to: pt(414, y)); inside.addLine(to: pt(496, y)); inside.addLine(to: pt(489, y + o)); inside.addLine(to: pt(421, y + o)); inside.closeSubpath()
@@ -451,10 +451,10 @@ func drawBidikBeak(_ g: GraphicsContext, s: PetState) {
     lower.addQuadCurve(to: pt(455, y + 40 + o), control: pt(478, y + 16 + o))
     lower.addQuadCurve(to: pt(418, y + o), control: pt(432, y + 16 + o))
     lower.closeSubpath()
-    g.fill(lower, with: grad(lower, [(0, BK.beakDeep), (1, 0xD98612)]))
+    g.fill(lower, with: grad(lower, [(0, BidikArt.beakDeep), (1, 0xD98612)]))
     var upper = Path()
     upper.move(to: pt(408, y)); upper.addQuadCurve(to: pt(502, y), control: pt(455, y - 64)); upper.closeSubpath()
-    g.fill(upper, with: grad(upper, [(0, 0xFFE878), (1, BK.beakDeep)]))
+    g.fill(upper, with: grad(upper, [(0, 0xFFE878), (1, BidikArt.beakDeep)]))
     g.fill(ellipse(440, y - 18, 10, 6), with: .color(.white.opacity(0.7)))
     for side in [-1.0, 1.0] as [CGFloat] { g.fill(ellipse(455 + side * 14, y - 14, 4, 3), with: .color(hex(0xC27A12))) }   // burun delikleri
 }

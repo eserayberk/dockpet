@@ -51,7 +51,7 @@ extension PetController {
     }
 
     func tickHeartCatch(_ p: CGFloat, _ now: CFTimeInterval, _ dt: CGFloat) {
-        let hp = heartCatchPos(p, now)
+        let hp = airaHeartCatchPos(p, now)
         if p < 0.66 { actLook = toSvg(hp) }
         if once(0, p > 0.1) { flash = ("Aa, bir kalp! 💗", 0xFF9EE0, now + 2) }
         if once(1, p > 0.66) {

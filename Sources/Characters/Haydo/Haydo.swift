@@ -23,7 +23,7 @@ extension CharacterDef {
 /// Kovboy şapkası
 func haydoBrainHit(_ p: CGPoint, size: CGSize, s: PetState) -> Bool {
     let q = headSvgPoint(p, size: size, s: s)
-    return q.y < 390 && HS.hat.contains(q)
+    return q.y < 390 && HaydoArt.hat.contains(q)
 }
 
 // MARK: Tuhaflıklar

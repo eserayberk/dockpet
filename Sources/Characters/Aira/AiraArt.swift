@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Aira'nın yakalayacağı kalbin yolu (SVG): sağdan dalgalanarak gelir, başının üstünde durur
-func heartCatchPos(_ p: CGFloat, _ t: Double) -> CGPoint {
+func airaHeartCatchPos(_ p: CGFloat, _ t: Double) -> CGPoint {
     let u = smooth01(seg(p, 0.05, 0.62))
     return pt(455 + 430 * (1 - u), 250 - 160 * u + CGFloat(sin(t * 3.2)) * 26 * (1 - u))      // tokanın üstünde durur
 }
@@ -25,18 +25,16 @@ func drawGumBubble(_ g: GraphicsContext, t: Double, p: CGFloat, at c: CGPoint) {
 
 // MARK: - Aira (şeker kız)
 
-/// Aira paleti: pamuk şeker saç, nane elbise, limon sargılı şeker toka
-enum AK {
+enum AiraArt {
+    // Palet: pamuk şeker saç, nane elbise, limon sargılı şeker toka
     static let hairHi: UInt32 = 0xFFC8E4, hair: UInt32 = 0xFF8CC6, hairDeep: UInt32 = 0xE7609F
     static let skin: UInt32 = 0xFFEADF, skinShade: UInt32 = 0xFFCDBB, blush: UInt32 = 0xFF6F9F
-    static let dressHi: UInt32 = 0xC8FFF0, dress: UInt32 = 0xA6F0DF, dressDeep: UInt32 = 0x5CCDB6
-    static let wrap: UInt32 = 0xFFE680, wrapDeep: UInt32 = 0xFFBE3D, candy: UInt32 = 0xFF4F9A, candyDeep: UInt32 = 0xD9307A
+    static let dressHi: UInt32 = 0xC8FFF0, dressColor: UInt32 = 0xA6F0DF, dressDeep: UInt32 = 0x5CCDB6
+    static let wrap: UInt32 = 0xFFE680, wrapDeep: UInt32 = 0xFFBE3D, candyColor: UInt32 = 0xFF4F9A, candyDeep: UInt32 = 0xD9307A
     static let lash: UInt32 = 0x3D1D4F, irisTop: UInt32 = 0x5B2FB8, irisMid: UInt32 = 0x8E5DF0, irisLow: UInt32 = 0x62E3EC
     static let shoe: UInt32 = 0xFF6FA8, mouth: UInt32 = 0x8E1F4F, tongue: UInt32 = 0xFF8FAE, glow: UInt32 = 0xFF5FB8
-}
 
-/// Aira şekilleri (SVG koordinatı: ayak ortası 455,792)
-enum AS {
+    // Şekiller (SVG koordinatı: ayak ortası 455,792)
     static let backHair = smoothClosed([pt(455, 168), pt(590, 190), pt(675, 270), pt(712, 390), pt(702, 520), pt(664, 598),
                                          pt(590, 610), pt(455, 598), pt(320, 610), pt(246, 598), pt(208, 520), pt(198, 390),
                                          pt(235, 270), pt(320, 190)])
@@ -133,24 +131,24 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         var gl = g
         gl.addFilter(.blur(radius: blur))
         gl.opacity = alpha + 0.08 * sin(t * 2)
-        let pink = GraphicsContext.Shading.color(hex(mixHex(AK.glow, 0xFF2A1F, s.anger * 0.8 + s.rage * 0.2)))
-        let lemon = GraphicsContext.Shading.color(hex(AK.wrap))
+        let pink = GraphicsContext.Shading.color(hex(mixHex(AiraArt.glow, 0xFF2A1F, s.anger * 0.8 + s.rage * 0.2)))
+        let lemon = GraphicsContext.Shading.color(hex(AiraArt.wrap))
         let st = StrokeStyle(lineWidth: spread, lineJoin: .round)
-        gl.fill(AS.dress, with: pink); gl.stroke(AS.dress, with: pink, style: st)
+        gl.fill(AiraArt.dress, with: pink); gl.stroke(AiraArt.dress, with: pink, style: st)
         var hgl = airaHead(gl, t: t, s: s)
-        for p in [AS.backHair, AS.puffL, AS.puffR] { hgl.fill(p, with: pink); hgl.stroke(p, with: pink, style: st) }
+        for p in [AiraArt.backHair, AiraArt.puffL, AiraArt.puffR] { hgl.fill(p, with: pink); hgl.stroke(p, with: pink, style: st) }
         hgl.translateBy(x: 0, y: s.brainDY)
-        for p in [AS.candy, AS.wrapL, AS.wrapR] { hgl.fill(p, with: lemon); hgl.stroke(p, with: lemon, style: st) }
+        for p in [AiraArt.candy, AiraArt.wrapL, AiraArt.wrapR] { hgl.fill(p, with: lemon); hgl.stroke(p, with: lemon, style: st) }
     }
 
     // ---------------- ARKA SAÇ: yan puflar (yaylanmayla sallanır) + küt kesim, gövdenin arkasında
-    for (side, p) in [(-1.0, AS.puffL), (1.0, AS.puffR)] as [(CGFloat, Path)] {
+    for (side, p) in [(-1.0, AiraArt.puffL), (1.0, AiraArt.puffR)] as [(CGFloat, Path)] {
         var pg = head
         pg.rotate(flap * -side, around: pt(455 + side * 193, 330))
-        pg.fill(p, with: grad(p, [(0, AK.hairHi), (0.55, AK.hair), (1, AK.hairDeep)], from: pt(0.2, 0), to: pt(0.8, 1)))
+        pg.fill(p, with: grad(p, [(0, AiraArt.hairHi), (0.55, AiraArt.hair), (1, AiraArt.hairDeep)], from: pt(0.2, 0), to: pt(0.8, 1)))
         pg.fill(ellipse(455 + side * 271 - 26, 290, 22, 12, rot: -30), with: .color(.white.opacity(0.55)))
     }
-    head.fill(AS.backHair, with: grad(AS.backHair, [(0, AK.hair), (1, AK.hairDeep)]))
+    head.fill(AiraArt.backHair, with: grad(AiraArt.backHair, [(0, AiraArt.hair), (1, AiraArt.hairDeep)]))
 
     // ---------------- BACAKLAR: beyaz çorap + pembe ayakkabı, ayrı kalkar
     var lf: CGFloat = 0, rf: CGFloat = 0
@@ -174,34 +172,34 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         let cx = 455 + side * 41
         lg.fill(Path(roundedRect: CGRect(x: cx - 20, y: 700, width: 40, height: 74), cornerRadius: 14), with: .color(.white))
         let shoe = Path(roundedRect: CGRect(x: cx - 38, y: 762, width: 76, height: 30), cornerRadius: 15)
-        lg.fill(shoe, with: grad(shoe, [(0, 0xFF9CC6), (1, AK.shoe)]))
+        lg.fill(shoe, with: grad(shoe, [(0, 0xFF9CC6), (1, AiraArt.shoe)]))
         lg.stroke(line(cx - 18, 768, cx + 18, 768), with: .color(hex(0xD94C8A)), style: StrokeStyle(lineWidth: 6, lineCap: .round))
         lg.fill(ellipse(cx - side * 14, 779, 11, 5), with: .color(.white.opacity(0.6)))
     }
 
     // ---------------- GÖVDE: boyun, dantel etekli nane elbise, şeker serpintisi, yaka + kurdele
-    g.fill(Path(roundedRect: CGRect(x: 430, y: 566, width: 50, height: 60), cornerRadius: 18), with: .color(hex(AK.skin)))
-    g.fill(ellipse(455, 598, 26, 10), with: .color(hex(AK.skinShade, 0.9)))
+    g.fill(Path(roundedRect: CGRect(x: 430, y: 566, width: 50, height: 60), cornerRadius: 18), with: .color(hex(AiraArt.skin)))
+    g.fill(ellipse(455, 598, 26, 10), with: .color(hex(AiraArt.skinShade, 0.9)))
     for i in 0...10 {                                                    // etek danteli: eteğin altından taşan yarım daireler
         let u = CGFloat(i) / 10, a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u
         g.fill(ellipse(a * 612 + b * 455 + c * 298, a * 728 + b * 758 + c * 728 + 4, 15, 13), with: .color(.white.opacity(0.95)))
     }
-    g.fill(AS.dress, with: grad(AS.dress, [(0, AK.dressHi), (0.45, AK.dress), (1, AK.dressDeep)]))
+    g.fill(AiraArt.dress, with: grad(AiraArt.dress, [(0, AiraArt.dressHi), (0.45, AiraArt.dressColor), (1, AiraArt.dressDeep)]))
     do {
         var dg = g
-        dg.clip(to: AS.dress)
-        for (x, y, r, c) in AS.sprinkles {
+        dg.clip(to: AiraArt.dress)
+        for (x, y, r, c) in AiraArt.sprinkles {
             let bar = Path(roundedRect: CGRect(x: -11, y: -4, width: 22, height: 8), cornerRadius: 4)
             dg.fill(bar.applying(CGAffineTransform(rotationAngle: r * .pi / 180).concatenating(CGAffineTransform(translationX: x, y: y))),
                     with: .color(hex(c)))
         }
-        dg.fill(ellipse(455, 738, 170, 22), with: .color(hex(AK.dressDeep, 0.35)))
+        dg.fill(ellipse(455, 738, 170, 22), with: .color(hex(AiraArt.dressDeep, 0.35)))
     }
-    g.stroke(AS.dress, with: .color(hex(0x3FB49C, 0.9)), style: StrokeStyle(lineWidth: 9, lineJoin: .round))   // açık zeminde elbise kaybolmasın
+    g.stroke(AiraArt.dress, with: .color(hex(0x3FB49C, 0.9)), style: StrokeStyle(lineWidth: 9, lineJoin: .round))   // açık zeminde elbise kaybolmasın
     for side in [-1.0, 1.0] as [CGFloat] { g.fill(ellipse(455 + side * 29, 610, 36, 20, rot: side * 18), with: .color(.white)) }
-    g.fill(svgPath("M455 620 L430 606 L430 634 Z"), with: .color(hex(AK.candy)))
-    g.fill(svgPath("M455 620 L480 606 L480 634 Z"), with: .color(hex(AK.candy)))
-    g.fill(ellipse(455, 620, 8, 8), with: .color(hex(AK.candyDeep)))
+    g.fill(svgPath("M455 620 L430 606 L430 634 Z"), with: .color(hex(AiraArt.candyColor)))
+    g.fill(svgPath("M455 620 L480 606 L480 634 Z"), with: .color(hex(AiraArt.candyColor)))
+    g.fill(ellipse(455, 620, 8, 8), with: .color(hex(AiraArt.candyDeep)))
 
     // ---------------- KOLLAR: puf kollu, omuzdan döner (zombiyle aynı açılar)
     var hands: [(GraphicsContext, PetGesture)] = []          // parmaklı eller en son, saçın önünde çizilir
@@ -254,10 +252,10 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
-        ag.stroke(arm, with: .color(hex(AK.skin)), style: StrokeStyle(lineWidth: 30, lineCap: .round))
+        ag.stroke(arm, with: .color(hex(AiraArt.skin)), style: StrokeStyle(lineWidth: 30, lineCap: .round))
         if fingers == nil {
-            ag.fill(ellipse(hand.x, hand.y, 21, 20), with: .color(hex(AK.skin)))
-            ag.fill(ellipse(hand.x - side * 5, hand.y + 7, 12, 7), with: .color(hex(AK.skinShade, 0.7)))
+            ag.fill(ellipse(hand.x, hand.y, 21, 20), with: .color(hex(AiraArt.skin)))
+            ag.fill(ellipse(hand.x - side * 5, hand.y + 7, 12, 7), with: .color(hex(AiraArt.skinShade, 0.7)))
         } else if let kind = fingers {
             var hgc = ag
             hgc.translateBy(x: hand.x, y: hand.y)
@@ -268,7 +266,7 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
             hands.append((hgc, kind))
         }
         let puff = ellipse(sh.x + side * 8, sh.y + 8, 38, 32)
-        ag.fill(puff, with: grad(puff, [(0, AK.dressHi), (1, AK.dress)]))
+        ag.fill(puff, with: grad(puff, [(0, AiraArt.dressHi), (1, AiraArt.dressColor)]))
         var cuff = Path()
         cuff.move(to: pt(sh.x - side * 18, sh.y + 34))
         cuff.addQuadCurve(to: pt(sh.x + side * 42, sh.y + 26), control: pt(sh.x + side * 14, sh.y + 46))
@@ -276,25 +274,25 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     }
 
     // ---------------- KAFA: yüz, allık, gözler, ağız, perçem, şeker toka
-    head.fill(AS.face, with: grad(AS.face, [(0, AK.skin), (0.8, AK.skin), (1, AK.skinShade)]))
+    head.fill(AiraArt.face, with: grad(AiraArt.face, [(0, AiraArt.skin), (0.8, AiraArt.skin), (1, AiraArt.skinShade)]))
     do {
         var fg = head
-        fg.clip(to: AS.face)
+        fg.clip(to: AiraArt.face)
         fg.translateBy(x: 0, y: 10)
-        fg.fill(AS.bangs, with: .color(hex(AK.skinShade, 0.55)))      // perçemin alna düşen gölgesi
+        fg.fill(AiraArt.bangs, with: .color(hex(AiraArt.skinShade, 0.55)))      // perçemin alna düşen gölgesi
     }
     for x in [300.0, 610.0] as [CGFloat] {
-        head.fill(ellipse(x, 500, 42, 22), with: .radialGradient(Gradient(colors: [hex(AK.blush, 0.55), hex(AK.blush, 0)]),
+        head.fill(ellipse(x, 500, 42, 22), with: .radialGradient(Gradient(colors: [hex(AiraArt.blush, 0.55), hex(AiraArt.blush, 0)]),
                                                                center: pt(x, 500), startRadius: 0, endRadius: 42))
         for i in 0..<3 {
             let lx = x - 16 + CGFloat(i) * 14
-            head.stroke(line(lx + 5, 491, lx - 3, 507), with: .color(hex(AK.blush, 0.8)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+            head.stroke(line(lx + 5, 491, lx - 3, 507), with: .color(hex(AiraArt.blush, 0.8)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
         }
     }
     if s.anger > 0.01 {
         // öfke kırmızısı çeneden yukarı dolar
         var ag = head
-        ag.clip(to: AS.face)
+        ag.clip(to: AiraArt.face)
         let a = s.anger, top = 590 - 360 * min(1, a * 1.1)
         ag.fill(Path(CGRect(x: 240, y: top - 60, width: 430, height: 660 - top)), with: .linearGradient(
             Gradient(stops: [.init(color: hex(0xFF3B2F, 0), location: 0),
@@ -303,15 +301,15 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
             startPoint: pt(0, top - 60), endPoint: pt(0, 590)))
     }
     head.fill(ellipse(455, 486, 5, 3.5), with: .color(hex(0xF2A496, 0.8)))
-    drawAnimeEyes(head, t: t, s: s, panic: panic)
+    drawAnimeEyes(head, t: t, s: s, panic: panic, lash: AiraArt.lash, lidColor: AiraArt.skinShade, iris: (AiraArt.irisTop, AiraArt.irisMid, AiraArt.irisLow))
     drawAiraMouth(head, s: s)
     if s.act == .bubbleGum && !panic { drawGumBubble(head, t: t, p: s.actP, at: pt(455, 522)) }
-    head.fill(AS.bangs, with: grad(AS.bangs, [(0, AK.hairHi), (0.5, AK.hair), (1, AK.hairDeep)]))
+    head.fill(AiraArt.bangs, with: grad(AiraArt.bangs, [(0, AiraArt.hairHi), (0.5, AiraArt.hair), (1, AiraArt.hairDeep)]))
     do {
         var hg = head
-        hg.clip(to: AS.bangs)
+        hg.clip(to: AiraArt.bangs)
         for l in [line(455, 212, 455, 320), line(522, 226, 526, 318), line(388, 226, 384, 318), line(590, 250, 598, 330), line(320, 250, 312, 330)] {
-            hg.stroke(l, with: .color(hex(AK.hairDeep, 0.5)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
+            hg.stroke(l, with: .color(hex(AiraArt.hairDeep, 0.5)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
         }
         var ring = Path()                                                  // saçtaki parlak hale
         ring.move(to: pt(318, 246))
@@ -326,13 +324,13 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
             var b = Path()
             b.move(to: pt(cx + side * 52, 322 - 6 * ang))
             b.addQuadCurve(to: pt(cx - side * 34, 330 + 34 * ang), control: pt(cx + side * 6, 316 + 6 * ang))
-            head.stroke(b, with: .color(hex(AK.lash, Double(min(1, ang * 1.6)))), style: StrokeStyle(lineWidth: 14, lineCap: .round))
+            head.stroke(b, with: .color(hex(AiraArt.lash, Double(min(1, ang * 1.6)))), style: StrokeStyle(lineWidth: 14, lineCap: .round))
         }
     }
     drawAngerVein(head, at: pt(606, 262), t: t, anger: s.anger)
     for side in [-1.0, 1.0] as [CGFloat] {                                 // pufların dibinde nane lastik
         let c = pt(455 + side * 205, 326)
-        head.fill(ellipse(c.x, c.y, 17, 25, rot: side * 15), with: .color(hex(AK.dress)))
+        head.fill(ellipse(c.x, c.y, 17, 25, rot: side * 15), with: .color(hex(AiraArt.dressColor)))
         head.fill(ellipse(c.x - 4, c.y - 9, 6, 9, rot: side * 15), with: .color(.white.opacity(0.7)))
     }
     if sl > 0.6 && !panic {
@@ -356,7 +354,7 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     if s.brainHover {
         cg.scale(1.04, 1.04, around: pt(455, 150))
         let pulse = 0.55 + 0.25 * sin(t * 6)
-        for p in [AS.wrapL, AS.wrapR, AS.candy] {
+        for p in [AiraArt.wrapL, AiraArt.wrapR, AiraArt.candy] {
             cg.stroke(p, with: .color(hex(0xFFF3B0, pulse)), style: StrokeStyle(lineWidth: 22, lineJoin: .round))
             cg.stroke(p, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 7, lineJoin: .round))
         }
@@ -364,7 +362,7 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     paintAiraCandy(cg)
     }
     if s.act == .heartCatch && s.actP < 0.66 && !panic {                    // süzülen kalp
-        let hp = heartCatchPos(s.actP, t), r: CGFloat = 34
+        let hp = airaHeartCatchPos(s.actP, t), r: CGFloat = 34
         g.fill(heartShape(hp, r * 1.4), with: .color(hex(0xFF7CC0, 0.35)))
         g.fill(heartShape(hp, r), with: .color(hex(0xFF5A9E)))
         g.fill(ellipse(hp.x - r * 0.45, hp.y - r * 0.4, r * 0.22, r * 0.14, rot: -30), with: .color(.white.opacity(0.8)))
@@ -374,25 +372,25 @@ func drawAira(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
 
 /// Şeker toka: limon sargılar + helezonlu pembe şeker (SVG koordinatı, merkez 455,150)
 func paintAiraCandy(_ cg: GraphicsContext) {
-    for (p, side) in [(AS.wrapL, -1.0), (AS.wrapR, 1.0)] as [(Path, CGFloat)] {
-        cg.fill(p, with: grad(p, [(0, AK.wrap), (1, AK.wrapDeep)]))
+    for (p, side) in [(AiraArt.wrapL, -1.0), (AiraArt.wrapR, 1.0)] as [(Path, CGFloat)] {
+        cg.fill(p, with: grad(p, [(0, AiraArt.wrap), (1, AiraArt.wrapDeep)]))
         for dy in [-14.0, 0.0, 14.0] as [CGFloat] {                         // sargının büzgüleri
             cg.stroke(line(455 + side * 56, 150 + dy * 0.3, 455 + side * 128, 150 + dy * 2.6),
-                      with: .color(hex(AK.wrapDeep, 0.7)), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                      with: .color(hex(AiraArt.wrapDeep, 0.7)), style: StrokeStyle(lineWidth: 5, lineCap: .round))
         }
         cg.fill(ellipse(455 + side * 120, 120, 10, 6, rot: side * 30), with: .color(.white.opacity(0.7)))
     }
-    cg.fill(AS.candy, with: .color(hex(AK.candy)))
+    cg.fill(AiraArt.candy, with: .color(hex(AiraArt.candyColor)))
     do {
         var sg = cg
-        sg.clip(to: AS.candy)
+        sg.clip(to: AiraArt.candy)
         for i in -3...3 {                                                   // beyaz helezon şeritler
             let x = 455 + CGFloat(i) * 34
             sg.stroke(line(x - 40, 214, x + 40, 86), with: .color(.white.opacity(0.92)), style: StrokeStyle(lineWidth: 12))
         }
-        sg.fill(ellipse(455, 196, 70, 20), with: .color(hex(AK.candyDeep, 0.35)))
+        sg.fill(ellipse(455, 196, 70, 20), with: .color(hex(AiraArt.candyDeep, 0.35)))
     }
-    cg.stroke(AS.candy, with: .color(hex(AK.candyDeep)), lineWidth: 8)
+    cg.stroke(AiraArt.candy, with: .color(hex(AiraArt.candyDeep)), lineWidth: 8)
     cg.fill(ellipse(430, 124, 18, 10, rot: -25), with: .color(.white.opacity(0.85)))
 }
 
@@ -404,7 +402,7 @@ func drawAiraMouth(_ g: GraphicsContext, s: PetState) {
         var c = Path()
         c.move(to: pt(424, cy - 2))
         c.addQuadCurve(to: pt(486, cy - 2), control: pt(455, cy + 22))
-        g.stroke(c, with: .color(hex(AK.mouth)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
+        g.stroke(c, with: .color(hex(AiraArt.mouth)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
         return
     }
     let w = min(48, max(28, 36 + 14 * (m - 1)))
@@ -413,10 +411,10 @@ func drawAiraMouth(_ g: GraphicsContext, s: PetState) {
     p.addQuadCurve(to: pt(455 + w, cy - 4), control: pt(455, cy + 2))
     p.addQuadCurve(to: pt(455 - w, cy - 4), control: pt(455, cy + h * 2))
     p.closeSubpath()
-    g.fill(p, with: .color(hex(AK.mouth)))
+    g.fill(p, with: .color(hex(AiraArt.mouth)))
     var tg = g
     tg.clip(to: p)
-    tg.fill(ellipse(455, cy + h * 0.95, w * 0.62, h * 0.5), with: .color(hex(AK.tongue)))
+    tg.fill(ellipse(455, cy + h * 0.95, w * 0.62, h * 0.5), with: .color(hex(AiraArt.tongue)))
 }
 
 // MARK: - Aira: el paleti ve çapa noktaları

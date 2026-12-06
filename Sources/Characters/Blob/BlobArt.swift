@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Kelebeğin konumu (SVG); ikinci değer: konmuş mu
-func butterflyPos(_ p: CGFloat, _ t: Double, top: CGPoint) -> (CGPoint, Bool) {
+func blobButterflyPos(_ p: CGFloat, _ t: Double, top: CGPoint) -> (CGPoint, Bool) {
     let bob = CGFloat(sin(t * 5)) * 14
     if p < 0.35 {
         let e = smooth01(p / 0.35)
@@ -39,31 +39,8 @@ func drawButterfly(_ g: GraphicsContext, at c: CGPoint, t: Double, sitting: Bool
     g.stroke(ant, with: .color(hex(0x3B1773)), lineWidth: 3)
 }
 
-let kBlobVariant = 1          // 0 sakız damlası · 1 mochi · 2 glazürlü (önizleme `s.variant` ile diğerlerini çizer)
-
-struct BlobSpec {
-    let H: CGFloat, W: CGFloat
-    let profile: [(CGFloat, CGFloat)]       // (yükseklik oranı, yarı genişlik oranı)
-    let tipX: CGFloat                        // tepe ucunun sağa kayması (W oranı)
-    let faceY: CGFloat                       // yüzün dikey kayması
-}
-
-func blobSpec(_ v: Int) -> BlobSpec {
-    switch v {
-    case 1:
-        return BlobSpec(H: 600, W: 325, profile: [(0, 1.06), (0.035, 1.1), (0.1, 1.03), (0.25, 1.0), (0.42, 0.97), (0.58, 0.9),
-                                                    (0.72, 0.78), (0.84, 0.6), (0.93, 0.38), (0.985, 0.15)], tipX: 0, faceY: 150)
-    case 2:
-        return BlobSpec(H: 610, W: 292, profile: [(0, 1.04), (0.035, 1.09), (0.1, 1.0), (0.25, 0.97), (0.4, 0.94), (0.55, 0.87),
-                                                    (0.68, 0.76), (0.8, 0.6), (0.9, 0.4), (0.965, 0.2)], tipX: 0.04, faceY: 150)
-    default:
-        return BlobSpec(H: 645, W: 292, profile: [(0, 1.05), (0.03, 1.1), (0.085, 1.0), (0.2, 0.98), (0.35, 0.94), (0.5, 0.86),
-                                                    (0.63, 0.74), (0.74, 0.6), (0.83, 0.45), (0.9, 0.31), (0.95, 0.18)], tipX: 0.22, faceY: 150)
-    }
-}
-
 /// Jöle gövdesi: her karede yeniden hesaplanır (titrer, yana yatar, uykuda erir)
-func blobBody(t: Double, s: PetState, panic: Bool, spec: BlobSpec) -> (path: Path, top: CGPoint, lean: CGFloat) {
+func blobBody(t: Double, s: PetState, panic: Bool, spec: BlobArt.Spec) -> (path: Path, top: CGPoint, lean: CGFloat) {
     let ft = CGFloat(t)
     let sl = s.sleep
     let H = spec.H * (1 - 0.18 * sl - 0.05 * s.bored + 0.05 * s.yawn)
@@ -94,20 +71,44 @@ func blobBody(t: Double, s: PetState, panic: Bool, spec: BlobSpec) -> (path: Pat
     return (smoothClosed(pts), top, lean)
 }
 
-/// Jöle beyninin renk seçenekleri: (üst, orta, alt, alt lob üst, alt lob alt, kıvrım çizgisi, gölge, kıvrımlar, hover)
-struct BrainTint { let name: String; let a, b, c, la, lb, crease, shade, folds, hover: UInt32 }
-let kBrainTints: [BrainTint] = [
-    BrainTint(name: "Limon yeşili", a: 0xD6FF5C, b: 0xA8E83A, c: 0x7CC72A, la: 0x5FB52A, lb: 0x3E8A1C, crease: 0x2F6E14, shade: 0x5FAE22, folds: 0x4F9C1E, hover: 0xF2FFD0),
-    BrainTint(name: "Turkuaz", a: 0x8FFFF0, b: 0x3FE6D6, c: 0x17BFB4, la: 0x14A89F, lb: 0x0B7C76, crease: 0x07605B, shade: 0x0FA69C, folds: 0x0B8F87, hover: 0xD8FFFB),
-    BrainTint(name: "Altın sarısı", a: 0xFFF08A, b: 0xFFD23F, c: 0xF5A623, la: 0xE08E1B, lb: 0xB86A10, crease: 0x8F4F0A, shade: 0xE0961C, folds: 0xC97D14, hover: 0xFFF8D6),
-    BrainTint(name: "Elektrik mavisi", a: 0x9FD8FF, b: 0x4FA8FF, c: 0x2D72F0, la: 0x2A5FD6, lb: 0x1B3FA8, crease: 0x132D80, shade: 0x2A63D9, folds: 0x1F52C2, hover: 0xDDF0FF),
-]
-let kBrainTint = 1          // turkuaz (önizleme `s.brainTint` ile diğerlerini çizer)
-
-/// Pembe jöle paleti
-enum PK {
+/// Mochi: palet, beyin renkleri ve gövde ölçüleri
+enum BlobArt {
+    // Palet: pembe jöle
     static let light: UInt32 = 0xFF9EE0, mid: UInt32 = 0xFF3FB0, deep: UInt32 = 0xF2148C, shade: UInt32 = 0xC4006E
     static let clear: UInt32 = 0xFFE6F6
+
+    /// Jöle beyninin renk seçenekleri: (üst, orta, alt, alt lob üst, alt lob alt, kıvrım çizgisi, gölge, kıvrımlar, hover)
+    struct BrainTint { let name: String; let a, b, c, la, lb, crease, shade, folds, hover: UInt32 }
+    static let brainTints: [BrainTint] = [
+        BrainTint(name: "Limon yeşili", a: 0xD6FF5C, b: 0xA8E83A, c: 0x7CC72A, la: 0x5FB52A, lb: 0x3E8A1C, crease: 0x2F6E14, shade: 0x5FAE22, folds: 0x4F9C1E, hover: 0xF2FFD0),
+        BrainTint(name: "Turkuaz", a: 0x8FFFF0, b: 0x3FE6D6, c: 0x17BFB4, la: 0x14A89F, lb: 0x0B7C76, crease: 0x07605B, shade: 0x0FA69C, folds: 0x0B8F87, hover: 0xD8FFFB),
+        BrainTint(name: "Altın sarısı", a: 0xFFF08A, b: 0xFFD23F, c: 0xF5A623, la: 0xE08E1B, lb: 0xB86A10, crease: 0x8F4F0A, shade: 0xE0961C, folds: 0xC97D14, hover: 0xFFF8D6),
+        BrainTint(name: "Elektrik mavisi", a: 0x9FD8FF, b: 0x4FA8FF, c: 0x2D72F0, la: 0x2A5FD6, lb: 0x1B3FA8, crease: 0x132D80, shade: 0x2A63D9, folds: 0x1F52C2, hover: 0xDDF0FF),
+    ]
+    static let brainTint = 1          // turkuaz (önizleme `s.brainTint` ile diğerlerini çizer)
+
+    static let variant = 1          // 0 sakız damlası · 1 mochi · 2 glazürlü (önizleme `s.variant` ile diğerlerini çizer)
+
+    struct Spec {
+        let H: CGFloat, W: CGFloat
+        let profile: [(CGFloat, CGFloat)]       // (yükseklik oranı, yarı genişlik oranı)
+        let tipX: CGFloat                        // tepe ucunun sağa kayması (W oranı)
+        let faceY: CGFloat                       // yüzün dikey kayması
+    }
+
+    static func spec(_ v: Int) -> Spec {
+        switch v {
+        case 1:
+            return Spec(H: 600, W: 325, profile: [(0, 1.06), (0.035, 1.1), (0.1, 1.03), (0.25, 1.0), (0.42, 0.97), (0.58, 0.9),
+                                                    (0.72, 0.78), (0.84, 0.6), (0.93, 0.38), (0.985, 0.15)], tipX: 0, faceY: 150)
+        case 2:
+            return Spec(H: 610, W: 292, profile: [(0, 1.04), (0.035, 1.09), (0.1, 1.0), (0.25, 0.97), (0.4, 0.94), (0.55, 0.87),
+                                                    (0.68, 0.76), (0.8, 0.6), (0.9, 0.4), (0.965, 0.2)], tipX: 0.04, faceY: 150)
+        default:
+            return Spec(H: 645, W: 292, profile: [(0, 1.05), (0.03, 1.1), (0.085, 1.0), (0.2, 0.98), (0.35, 0.94), (0.5, 0.86),
+                                                    (0.63, 0.74), (0.74, 0.6), (0.83, 0.45), (0.9, 0.31), (0.95, 0.18)], tipX: 0.22, faceY: 150)
+        }
+    }
 }
 
 /// Mochi: ikiye bölünme sırasında iki küçük kopya çizer
@@ -122,7 +123,7 @@ func drawBlob(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     if sep > 0.01 && sep < 0.75 {
         let base = pt(size.width / 2, size.height - kFootPad - 12 * gSize)
         let h = (1 - sep / 0.75) * 16 * gSize
-        g.fill(Path(ellipseIn: CGRect(x: base.x - off, y: base.y - h / 2, width: off * 2, height: h)), with: .color(hex(PK.mid, 0.55)))
+        g.fill(Path(ellipseIn: CGRect(x: base.x - off, y: base.y - h / 2, width: off * 2, height: h)), with: .color(hex(BlobArt.mid, 0.55)))
     }
     let savedLook = s.look
     for side in [-1.0, 1.0] as [CGFloat] {
@@ -140,8 +141,8 @@ func drawBlob(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
 func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState, brain showBrain: Bool) {
     let ft = CGFloat(t)
     let sl = s.sleep
-    let v = s.variant >= 0 ? s.variant : kBlobVariant
-    let spec = blobSpec(v)
+    let v = s.variant >= 0 ? s.variant : BlobArt.variant
+    let spec = BlobArt.spec(v)
     let breathe = CGFloat(sin(t * 2.4)) * 0.02 * (1 - sl) + CGFloat(sin(t * 1.15)) * 0.04 * sl
     let sx = 1 + s.squash * 1.1 - breathe * 0.5
     let sy = 1 - s.squash * 1.1 + breathe * 0.6
@@ -235,17 +236,17 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     }
 
     let bodyShade = GraphicsContext.Shading.linearGradient(
-        Gradient(stops: [.init(color: hex(PK.light), location: 0), .init(color: hex(PK.mid), location: 0.38),
-                         .init(color: hex(PK.deep), location: 1)]),
+        Gradient(stops: [.init(color: hex(BlobArt.light), location: 0), .init(color: hex(BlobArt.mid), location: 0.38),
+                         .init(color: hex(BlobArt.deep), location: 1)]),
         startPoint: pt(bb.minX + bb.width * 0.3, bb.minY), endPoint: pt(bb.maxX - bb.width * 0.2, bb.maxY))
 
     // zemin: renkli gölge + yere damlamış minik damlalar
     if !s.airborne {
         g.fill(ellipse(455, 790, bb.width * 0.6, 26), with: .radialGradient(
-            Gradient(colors: [hex(PK.shade, 0.45), hex(PK.shade, 0)]), center: pt(455, 790), startRadius: 0, endRadius: bb.width * 0.6))
+            Gradient(colors: [hex(BlobArt.shade, 0.45), hex(BlobArt.shade, 0)]), center: pt(455, 790), startRadius: 0, endRadius: bb.width * 0.6))
         for (dx, r) in [(-0.62, 16.0), (0.66, 11.0), (0.74, 7.0)] as [(CGFloat, CGFloat)] {
             let c = pt(455 + dx * bb.width * 0.95 / 1.0 * 0.85, 786)
-            g.fill(ellipse(c.x, c.y, r * 1.5, r * 0.8), with: .color(hex(PK.deep)))
+            g.fill(ellipse(c.x, c.y, r * 1.5, r * 0.8), with: .color(hex(BlobArt.deep)))
             g.fill(ellipse(c.x - r * 0.4, c.y - r * 0.3, r * 0.45, r * 0.22), with: .color(.white.opacity(0.8)))
         }
     }
@@ -274,8 +275,8 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         rg.scaleBy(x: 1, y: bb.height / bb.width * 1.15)
         let r = bb.width * 0.62
         rg.fill(Path(ellipseIn: CGRect(x: -r * 1.6, y: -r * 1.6, width: r * 3.2, height: r * 3.2)), with: .radialGradient(
-            Gradient(stops: [.init(color: hex(PK.mid, 0), location: 0), .init(color: hex(PK.mid, 0.04), location: 0.5),
-                             .init(color: hex(PK.deep, 0.45), location: 0.82), .init(color: hex(PK.deep, 0.62), location: 1)]),
+            Gradient(stops: [.init(color: hex(BlobArt.mid, 0), location: 0), .init(color: hex(BlobArt.mid, 0.04), location: 0.5),
+                             .init(color: hex(BlobArt.deep, 0.45), location: 0.82), .init(color: hex(BlobArt.deep, 0.62), location: 1)]),
             center: .zero, startRadius: 0, endRadius: r))
     }
     do {
@@ -311,13 +312,13 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         bg.translateBy(x: -450, y: -200)
         let lower = smoothClosed([pt(206, 236), pt(300, 300), pt(450, 318), pt(600, 300), pt(694, 236), pt(450, 232)])
         bg.fill(lower, with: grad(lower, [(0, 0x6FB42E), (1, 0x4F9C26)]))
-        bg.fill(Z.brain, with: grad(Z.brain, [(0, 0xB8E04A), (0.6, 0x8CC437), (1, 0x6FB42E)]))
+        bg.fill(ZombieArt.brain, with: grad(ZombieArt.brain, [(0, 0xB8E04A), (0.6, 0x8CC437), (1, 0x6FB42E)]))
         var cg = bg
-        cg.clip(to: Z.brain)
-        for f in Z.brainFolds { cg.stroke(f, with: .color(hex(0x5C9F27, 0.7)), style: StrokeStyle(lineWidth: 10, lineCap: .round)) }
+        cg.clip(to: ZombieArt.brain)
+        for f in ZombieArt.brainFolds { cg.stroke(f, with: .color(hex(0x5C9F27, 0.7)), style: StrokeStyle(lineWidth: 10, lineCap: .round)) }
         bg.fill(ellipse(345, 130, 30, 13, rot: -27), with: .color(.white.opacity(0.6)))
         if s.brainHover {
-            bg.stroke(Z.brain, with: .color(.white.opacity(0.6 + 0.3 * sin(t * 6))), style: StrokeStyle(lineWidth: 12, lineJoin: .round))
+            bg.stroke(ZombieArt.brain, with: .color(.white.opacity(0.6 + 0.3 * sin(t * 6))), style: StrokeStyle(lineWidth: 12, lineJoin: .round))
         }
     } else if v == 1 {
         // jölenin içinde yüzen beyin: yaylanır (tıklanınca pano)
@@ -365,7 +366,7 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     // ışığın içinden geçtiği berrak orta + kalın kenar (sahte saydamlık, renk canlı kalır)
     let cc = pt(455 + lean * 0.4 - 30, bb.minY + bb.height * 0.5)
     ig.fill(ellipse(cc.x, cc.y, bb.width * 0.42, bb.height * 0.42), with: .radialGradient(
-        Gradient(colors: [hex(PK.light, 0.3), hex(PK.light, 0)]), center: cc, startRadius: 0, endRadius: bb.width * 0.42))
+        Gradient(colors: [hex(BlobArt.light, 0.3), hex(BlobArt.light, 0)]), center: cc, startRadius: 0, endRadius: bb.width * 0.42))
     do {
         var sg = ig                                                       // sağ alt gölge: yumuşak kenarlı
         sg.translateBy(x: bb.maxX - 30, y: bb.maxY - 60)
@@ -373,10 +374,10 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         sg.scaleBy(x: 1, y: bb.height * 0.4 / (bb.width * 0.38))
         let r = bb.width * 0.38
         sg.fill(Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)), with: .radialGradient(
-            Gradient(colors: [hex(PK.deep, 0.2), hex(PK.deep, 0)]), center: .zero, startRadius: 0, endRadius: r))
+            Gradient(colors: [hex(BlobArt.deep, 0.2), hex(BlobArt.deep, 0)]), center: .zero, startRadius: 0, endRadius: r))
     }
-    ig.stroke(body, with: .color(hex(PK.deep, 0.4)), style: StrokeStyle(lineWidth: 30))
-    ig.stroke(body, with: .color(hex(PK.light, 0.55)), style: StrokeStyle(lineWidth: 12))
+    ig.stroke(body, with: .color(hex(BlobArt.deep, 0.4)), style: StrokeStyle(lineWidth: 30))
+    ig.stroke(body, with: .color(hex(BlobArt.light, 0.55)), style: StrokeStyle(lineWidth: 12))
 
     // glazür: mor şapka, aşağı damlıyor, üstünde şeker serpintisi
     if v == 2 {
@@ -442,7 +443,7 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         d.addQuadCurve(to: pt(dx + 16, dTop + l), control: pt(dx, dTop + l + 36))
         d.addLine(to: pt(dx + 22, dTop))
         d.closeSubpath()
-        ig.fill(d, with: .color(hex(PK.deep, 0.8)))
+        ig.fill(d, with: .color(hex(BlobArt.deep, 0.8)))
         ig.fill(ellipse(dx - 5, dTop + l + 4, 5, 9), with: .color(.white.opacity(0.7)))
     }
 
@@ -469,7 +470,7 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     for ear in ears {
         var eg = g
         eg.clip(to: ear.path)
-        eg.fill(ear.inner, with: .linearGradient(Gradient(colors: [hex(PK.deep, 0.55), hex(PK.shade, 0.3)]),
+        eg.fill(ear.inner, with: .linearGradient(Gradient(colors: [hex(BlobArt.deep, 0.55), hex(BlobArt.shade, 0.3)]),
                                                  startPoint: ear.inner.boundingRect.origin,
                                                  endPoint: pt(ear.inner.boundingRect.maxX, ear.inner.boundingRect.maxY)))
         g.fill(ellipse(ear.hl.x, ear.hl.y, 9, 13, rot: -20), with: .color(.white.opacity(0.75)))
@@ -488,7 +489,7 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         var eg = fg
         eg.translateBy(x: 0, y: 156)
         eg.scale(0.9, 0.9, around: pt(453, 334))
-        drawEyes(eg, t: t, s: s, panic: panic, lidColor: 0xE98AD2, face: 0xE98AD2, browColor: PK.shade, lidEdge: PK.shade)   // kapak görünen jöle tonunda
+        drawEyes(eg, t: t, s: s, panic: panic, lidColor: 0xE98AD2, face: 0xE98AD2, browColor: BlobArt.shade, lidEdge: BlobArt.shade)   // kapak görünen jöle tonunda
     }
     do {
         var mg = fg
@@ -508,27 +509,27 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     drawAngerVein(g, at: pt(bb.maxX - 130, bb.minY + 150), t: t, anger: s.anger)
     for (hgc, kind) in hands { drawHand(hgc, kind: kind, pal: .blob) }
     if s.act == .butterfly {
-        let (bp, sitting) = butterflyPos(s.actP, t, top: pt(top.x, bb.minY))
+        let (bp, sitting) = blobButterflyPos(s.actP, t, top: pt(top.x, bb.minY))
         drawButterfly(g, at: bp, t: t, sitting: sitting)
     }
 }
 
-/// Mochi'nin jöle beyni (beyin koordinatı: Z.brain); gövdede ve öfkede uçarken çizilir
+/// Mochi'nin jöle beyni (beyin koordinatı: ZombieArt.brain); gövdede ve öfkede uçarken çizilir
 func paintBlobBrain(_ bg: GraphicsContext, t: Double, s: PetState) {
-    let bt = kBrainTints[s.brainTint >= 0 ? s.brainTint : kBrainTint]
+    let bt = BlobArt.brainTints[s.brainTint >= 0 ? s.brainTint : BlobArt.brainTint]
     if s.brainHover {
         let pulse = 0.55 + 0.25 * sin(t * 6)
-        bg.stroke(Z.brain, with: .color(hex(bt.hover, pulse)), style: StrokeStyle(lineWidth: 24, lineJoin: .round))
+        bg.stroke(ZombieArt.brain, with: .color(hex(bt.hover, pulse)), style: StrokeStyle(lineWidth: 24, lineJoin: .round))
     }
     let lower = smoothClosed([pt(206, 236), pt(300, 300), pt(450, 318), pt(600, 300), pt(694, 236), pt(450, 232)])
     bg.fill(lower, with: grad(lower, [(0, bt.la), (1, bt.lb)]))
     bg.stroke(svgPath("M300 270 C360 296 410 292 450 280 C500 296 560 294 610 268"), with: .color(hex(bt.crease, 0.75)),
               style: StrokeStyle(lineWidth: 10, lineCap: .round))
-    bg.fill(Z.brain, with: grad(Z.brain, [(0, bt.a), (0.6, bt.b), (1, bt.c)]))
+    bg.fill(ZombieArt.brain, with: grad(ZombieArt.brain, [(0, bt.a), (0.6, bt.b), (1, bt.c)]))
     var cg = bg
-    cg.clip(to: Z.brain)
-    cg.fill(Z.brainShade, with: .color(hex(bt.shade, 0.5)))
-    for f in Z.brainFolds {
+    cg.clip(to: ZombieArt.brain)
+    cg.fill(ZombieArt.brainShade, with: .color(hex(bt.shade, 0.5)))
+    for f in ZombieArt.brainFolds {
         cg.stroke(f, with: .color(hex(bt.folds, 0.75)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
     }
     for (e, a) in [(ellipse(345, 130, 27, 12, rot: -27), 0.7), (ellipse(397, 124, 6, 6), 0.6),

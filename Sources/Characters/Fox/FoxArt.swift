@@ -2,18 +2,16 @@ import SwiftUI
 
 // MARK: - Fındık (tilki)
 
-/// Fındık paleti: turuncu kürk, krem yüz ve kuyruk ucu, koyu kahve çoraplar, başında fındık toka
-enum FK {
+enum FoxArt {
+    // Palet: turuncu kürk, krem yüz ve kuyruk ucu, koyu kahve çoraplar, başında fındık toka
     static let furHi: UInt32 = 0xFFB25C, fur: UInt32 = 0xFF8A2E, furDeep: UInt32 = 0xE0601A, line: UInt32 = 0xB8480F
     static let cream: UInt32 = 0xFFF6EA, creamShade: UInt32 = 0xF4DCC4
     static let sock: UInt32 = 0x5A2E1C, sockHi: UInt32 = 0x7A4430, earIn: UInt32 = 0xFFB3B8
-    static let eye: UInt32 = 0x2A1610, nose: UInt32 = 0x2E1812, mouth: UInt32 = 0x7A2A1E, tongue: UInt32 = 0xFF8FA0
+    static let eye: UInt32 = 0x2A1610, noseColor: UInt32 = 0x2E1812, mouth: UInt32 = 0x7A2A1E, tongue: UInt32 = 0xFF8FA0
     static let blush: UInt32 = 0xFF7F8F, glow: UInt32 = 0xFF9A3C, brow: UInt32 = 0x8A3410
-    static let nut: UInt32 = 0xD08A4A, nutDeep: UInt32 = 0x7E4620, husk: UInt32 = 0x9BCB5A, huskDeep: UInt32 = 0x6E9E36
-}
+    static let nutColor: UInt32 = 0xD08A4A, nutDeep: UInt32 = 0x7E4620, huskColor: UInt32 = 0x9BCB5A, huskDeep: UInt32 = 0x6E9E36
 
-/// Fındık şekilleri (SVG koordinatı: ayak ortası 455,792)
-enum FS {
+    // Şekiller (SVG koordinatı: ayak ortası 455,792)
     /// kafa: yanlarda kabarık yanak tüyleri
     static let head = smoothClosed([pt(455, 238), pt(570, 252), pt(650, 320), pt(688, 410), pt(724, 486), pt(654, 516),
                                      pt(580, 574), pt(455, 604), pt(330, 574), pt(256, 516), pt(186, 486), pt(222, 410),
@@ -138,8 +136,8 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
     let fluff = 1 + 0.2 * smooth01(s.anger / 0.6) + 0.1 * s.rage + (s.anger > 0.5 ? CGFloat(sin(t * 40)) * 0.02 : 0)
     func tailCtx(_ c: GraphicsContext) -> GraphicsContext {
         var tg = c
-        tg.rotate(wag, around: FS.tailPivot)
-        if fluff > 1.001 { tg.scale(fluff, fluff, around: FS.tailPivot) }
+        tg.rotate(wag, around: FoxArt.tailPivot)
+        if fluff > 1.001 { tg.scale(fluff, fluff, around: FoxArt.tailPivot) }
         return tg
     }
 
@@ -148,26 +146,26 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
         var gl = g
         gl.addFilter(.blur(radius: blur))
         gl.opacity = alpha + 0.08 * sin(t * 2)
-        let c = GraphicsContext.Shading.color(hex(mixHex(FK.glow, 0xFF2A1F, s.anger * 0.8 + s.rage * 0.2)))
+        let c = GraphicsContext.Shading.color(hex(mixHex(FoxArt.glow, 0xFF2A1F, s.anger * 0.8 + s.rage * 0.2)))
         let st = StrokeStyle(lineWidth: spread, lineJoin: .round)
-        gl.fill(FS.body, with: c); gl.stroke(FS.body, with: c, style: st)
+        gl.fill(FoxArt.body, with: c); gl.stroke(FoxArt.body, with: c, style: st)
         let tg = tailCtx(gl)
-        tg.fill(FS.tail, with: c); tg.stroke(FS.tail, with: c, style: st)
+        tg.fill(FoxArt.tail, with: c); tg.stroke(FoxArt.tail, with: c, style: st)
         let hg = foxHead(gl, t: t, s: s, howl: howl)
-        hg.fill(FS.head, with: c); hg.stroke(FS.head, with: c, style: st)
+        hg.fill(FoxArt.head, with: c); hg.stroke(FoxArt.head, with: c, style: st)
     }
 
     // ---------------- KUYRUK (gövdenin arkasında)
     do {
         let tg = tailCtx(g)
-        tg.fill(FS.tail, with: grad(FS.tail, [(0, FK.furHi), (0.55, FK.fur), (1, FK.furDeep)], from: pt(1, 0), to: pt(0, 1)))
+        tg.fill(FoxArt.tail, with: grad(FoxArt.tail, [(0, FoxArt.furHi), (0.55, FoxArt.fur), (1, FoxArt.furDeep)], from: pt(1, 0), to: pt(0, 1)))
         var cg = tg
-        cg.clip(to: FS.tail)
-        cg.fill(ellipse(770, 400, 96, 104, rot: 30), with: .color(hex(FK.cream)))
+        cg.clip(to: FoxArt.tail)
+        cg.fill(ellipse(770, 400, 96, 104, rot: 30), with: .color(hex(FoxArt.cream)))
         for (x1, y1, x2, y2) in [(700.0, 520.0, 742, 470), (650, 600, 700, 560), (746, 560, 776, 506)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
-            cg.stroke(line(x1, y1, x2, y2), with: .color(hex(FK.furDeep, 0.5)), style: StrokeStyle(lineWidth: 9, lineCap: .round))
+            cg.stroke(line(x1, y1, x2, y2), with: .color(hex(FoxArt.furDeep, 0.5)), style: StrokeStyle(lineWidth: 9, lineCap: .round))
         }
-        tg.stroke(FS.tail, with: .color(hex(FK.line, 0.9)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
+        tg.stroke(FoxArt.tail, with: .color(hex(FoxArt.line, 0.9)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
     }
 
     // ---------------- BACAKLAR: kahve çoraplı patiler, ayrı kalkar
@@ -197,22 +195,22 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
         lg.translateBy(x: 0, y: off)
         let cx = 455 + side * 93                                              // taban 250 birim
         let leg = Path(roundedRect: CGRect(x: cx - 32, y: 716, width: 64, height: 76), cornerRadius: 27)
-        lg.fill(leg, with: grad(leg, [(0, FK.sockHi), (1, FK.sock)]))
+        lg.fill(leg, with: grad(leg, [(0, FoxArt.sockHi), (1, FoxArt.sock)]))
         lg.fill(ellipse(cx - side * 10, 774, 12, 6), with: .color(.white.opacity(0.35)))
         for dx in [-14.0, 0.0, 14.0] as [CGFloat] {                      // pati çizgileri: çorabın koyusu
-            lg.stroke(line(cx + dx, 778, cx + dx, 790), with: .color(hex(mixHex(FK.sock, 0x000000, 0.35))), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+            lg.stroke(line(cx + dx, 778, cx + dx, 790), with: .color(hex(mixHex(FoxArt.sock, 0x000000, 0.35))), style: StrokeStyle(lineWidth: 8, lineCap: .round))
         }
     }
 
     // ---------------- GÖVDE: turuncu, krem göbek
-    g.fill(FS.body, with: grad(FS.body, [(0, FK.furHi), (0.5, FK.fur), (1, FK.furDeep)]))
+    g.fill(FoxArt.body, with: grad(FoxArt.body, [(0, FoxArt.furHi), (0.5, FoxArt.fur), (1, FoxArt.furDeep)]))
     do {
         var bg = g
-        bg.clip(to: FS.body)
-        bg.fill(FS.belly, with: grad(FS.belly, [(0, FK.cream), (1, FK.creamShade)]))
-        bg.fill(ellipse(455, 590, 90, 26), with: .color(hex(FK.furDeep, 0.35)))      // kafanın gölgesi
+        bg.clip(to: FoxArt.body)
+        bg.fill(FoxArt.belly, with: grad(FoxArt.belly, [(0, FoxArt.cream), (1, FoxArt.creamShade)]))
+        bg.fill(ellipse(455, 590, 90, 26), with: .color(hex(FoxArt.furDeep, 0.35)))      // kafanın gölgesi
     }
-    g.stroke(FS.body, with: .color(hex(FK.line, 0.9)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
+    g.stroke(FoxArt.body, with: .color(hex(FoxArt.line, 0.9)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
 
     // ---------------- KOLLAR: omuzdan döner (Aira ile aynı açılar), kahve pati
     var hands: [(GraphicsContext, PetGesture)] = []
@@ -271,10 +269,10 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
         var arm = Path()
         arm.move(to: sh)
         arm.addLine(to: hand)
-        ag.stroke(arm, with: .color(hex(FK.line)), style: StrokeStyle(lineWidth: 50, lineCap: .round))
-        ag.stroke(arm, with: .color(hex(FK.fur)), style: StrokeStyle(lineWidth: 42, lineCap: .round))
+        ag.stroke(arm, with: .color(hex(FoxArt.line)), style: StrokeStyle(lineWidth: 50, lineCap: .round))
+        ag.stroke(arm, with: .color(hex(FoxArt.fur)), style: StrokeStyle(lineWidth: 42, lineCap: .round))
         if fingers == nil {
-            ag.fill(ellipse(hand.x, hand.y, 26, 24), with: .color(hex(FK.sock)))
+            ag.fill(ellipse(hand.x, hand.y, 26, 24), with: .color(hex(FoxArt.sock)))
             ag.fill(ellipse(hand.x - side * 6, hand.y - 6, 8, 5), with: .color(.white.opacity(0.3)))
         } else if let kind = fingers {
             var hgc = ag
@@ -288,7 +286,7 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
     }
 
     // ---------------- KULAKLAR: ara ara seğirir; sinirde geriye yatar, uykuda/sıkılınca sarkar
-    for (side, ear, inner) in [(-1.0, FS.earL, FS.earInL), (1.0, FS.earR, FS.earInR)] as [(CGFloat, Path, Path)] {
+    for (side, ear, inner) in [(-1.0, FoxArt.earL, FoxArt.earInL), (1.0, FoxArt.earR, FoxArt.earInR)] as [(CGFloat, Path, Path)] {
         var eg = head
         var r = CGFloat(sin(t * 1.7 + Double(side))) * 2
         let tw = (t + Double(side) * 0.9).truncatingRemainder(dividingBy: 5.3)
@@ -296,32 +294,32 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
         r += 34 * smooth01(s.anger / 0.5) + 26 * max(sl, s.bored * 0.6) + 22 * howl
         if panic { r += 28 + CGFloat(sin(t * 20)) * 6 }
         eg.rotate(r * side, around: pt(455 + side * 120, 290))
-        eg.fill(ear, with: grad(ear, [(0, FK.furHi), (1, FK.fur)]))
+        eg.fill(ear, with: grad(ear, [(0, FoxArt.furHi), (1, FoxArt.fur)]))
         do {
             var tg = eg
             tg.clip(to: ear)
-            tg.fill(Path(CGRect(x: 455 + side * 120 - 140, y: 60, width: 280, height: 100)), with: .color(hex(FK.sock)))
+            tg.fill(Path(CGRect(x: 455 + side * 120 - 140, y: 60, width: 280, height: 100)), with: .color(hex(FoxArt.sock)))
         }
-        eg.fill(inner, with: grad(inner, [(0, FK.earIn), (1, FK.cream)]))
-        eg.stroke(ear, with: .color(hex(FK.line, 0.9)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
+        eg.fill(inner, with: grad(inner, [(0, FoxArt.earIn), (1, FoxArt.cream)]))
+        eg.stroke(ear, with: .color(hex(FoxArt.line, 0.9)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
     }
 
     // ---------------- KAFA: kürk, krem maske, allık, gözler, burun, ağız
-    head.fill(FS.head, with: grad(FS.head, [(0, FK.furHi), (0.6, FK.fur), (1, FK.furDeep)]))
+    head.fill(FoxArt.head, with: grad(FoxArt.head, [(0, FoxArt.furHi), (0.6, FoxArt.fur), (1, FoxArt.furDeep)]))
     do {
         var mg = head
-        mg.clip(to: FS.head)
-        mg.fill(FS.mask, with: grad(FS.mask, [(0, FK.cream), (1, FK.creamShade)]))
-        mg.fill(ellipse(455, 286, 60, 34), with: .color(hex(FK.furHi, 0.7)))        // alında parlak leke
+        mg.clip(to: FoxArt.head)
+        mg.fill(FoxArt.mask, with: grad(FoxArt.mask, [(0, FoxArt.cream), (1, FoxArt.creamShade)]))
+        mg.fill(ellipse(455, 286, 60, 34), with: .color(hex(FoxArt.furHi, 0.7)))        // alında parlak leke
     }
-    head.stroke(FS.head, with: .color(hex(FK.line, 0.9)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
+    head.stroke(FoxArt.head, with: .color(hex(FoxArt.line, 0.9)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
     for x in [300.0, 610.0] as [CGFloat] {
-        head.fill(ellipse(x, 512, 40, 22), with: .radialGradient(Gradient(colors: [hex(FK.blush, 0.6), hex(FK.blush, 0)]),
+        head.fill(ellipse(x, 512, 40, 22), with: .radialGradient(Gradient(colors: [hex(FoxArt.blush, 0.6), hex(FoxArt.blush, 0)]),
                                                                center: pt(x, 512), startRadius: 0, endRadius: 40))
     }
     if s.anger > 0.01 {
         var ag = head
-        ag.clip(to: FS.head)
+        ag.clip(to: FoxArt.head)
         let a = s.anger, top = 600 - 360 * min(1, a * 1.1)
         let full = Double(angerTintAlpha(.greatestFiniteMagnitude, anger: a, rage: s.rage))     // ortak kızarma: çamur değil kırmızı
         ag.fill(Path(CGRect(x: 180, y: top - 60, width: 560, height: 680 - top)), with: .linearGradient(
@@ -339,7 +337,7 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
             var b = Path()
             b.move(to: pt(cx + side * 44, 372 - 4 * ang))
             b.addQuadCurve(to: pt(cx - side * 30, 384 + 26 * ang), control: pt(cx + side * 6, 368 + 6 * ang))
-            head.stroke(b, with: .color(hex(FK.brow, Double(min(1, ang * 1.6)))), style: StrokeStyle(lineWidth: 13, lineCap: .round))
+            head.stroke(b, with: .color(hex(FoxArt.brow, Double(min(1, ang * 1.6)))), style: StrokeStyle(lineWidth: 13, lineCap: .round))
         }
     }
     drawAngerVein(head, at: pt(600, 320), t: t, anger: s.anger)
@@ -363,7 +361,7 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
         if s.brainHover {
             cg.scale(1.06, 1.06, around: pt(455, 215))
             let pulse = 0.55 + 0.25 * sin(t * 6)
-            for p in [FS.nut, FS.husk] {
+            for p in [FoxArt.nut, FoxArt.husk] {
                 cg.stroke(p, with: .color(hex(0xFFF3B0, pulse)), style: StrokeStyle(lineWidth: 22, lineJoin: .round))
                 cg.stroke(p, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 7, lineJoin: .round))
             }
@@ -383,12 +381,12 @@ func drawFox(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
 
 /// Fındık toka (SVG koordinatı, merkez 455,215)
 func paintFoxNut(_ g: GraphicsContext) {
-    g.fill(FS.nut, with: grad(FS.nut, [(0, FK.nut), (1, FK.nutDeep)], from: pt(0.2, 0), to: pt(0.8, 1)))
+    g.fill(FoxArt.nut, with: grad(FoxArt.nut, [(0, FoxArt.nutColor), (1, FoxArt.nutDeep)], from: pt(0.2, 0), to: pt(0.8, 1)))
     g.fill(ellipse(440, 226, 11, 16, rot: -20), with: .color(.white.opacity(0.45)))
-    g.stroke(FS.nut, with: .color(hex(FK.nutDeep)), lineWidth: 6)
-    g.fill(FS.husk, with: grad(FS.husk, [(0, FK.husk), (1, FK.huskDeep)]))
-    g.stroke(FS.husk, with: .color(hex(FK.huskDeep)), style: StrokeStyle(lineWidth: 4, lineJoin: .round))
-    g.stroke(line(455, 166, 462, 146), with: .color(hex(FK.huskDeep)), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+    g.stroke(FoxArt.nut, with: .color(hex(FoxArt.nutDeep)), lineWidth: 6)
+    g.fill(FoxArt.husk, with: grad(FoxArt.husk, [(0, FoxArt.huskColor), (1, FoxArt.huskDeep)]))
+    g.stroke(FoxArt.husk, with: .color(hex(FoxArt.huskDeep)), style: StrokeStyle(lineWidth: 4, lineJoin: .round))
+    g.stroke(line(455, 166, 462, 146), with: .color(hex(FoxArt.huskDeep)), style: StrokeStyle(lineWidth: 7, lineCap: .round))
 }
 
 /// Parlak kara gözler: bakar, kırpar; panikte beyazı görünür, pozda ^^, uykuda ︶
@@ -419,7 +417,7 @@ func drawFoxEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool, shut
                 c.move(to: pt(cx - 32, cy))
                 c.addQuadCurve(to: pt(cx + 32, cy), control: pt(cx, cy + 28))
             }
-            g.stroke(c, with: .color(hex(FK.eye)), style: StrokeStyle(lineWidth: 12, lineCap: .round))
+            g.stroke(c, with: .color(hex(FoxArt.eye)), style: StrokeStyle(lineWidth: 12, lineCap: .round))
             continue
         }
         var eg = g
@@ -428,8 +426,8 @@ func drawFoxEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool, shut
         let eye = ellipse(cx, cy, 34, 42)
         if panic {
             eg.fill(eye, with: .color(.white))
-            eg.stroke(eye, with: .color(hex(FK.eye)), lineWidth: 6)
-            eg.fill(ellipse(cx + lx * 0.6, cy + ly * 0.6, 13, 16), with: .color(hex(FK.eye)))
+            eg.stroke(eye, with: .color(hex(FoxArt.eye)), lineWidth: 6)
+            eg.fill(ellipse(cx + lx * 0.6, cy + ly * 0.6, 13, 16), with: .color(hex(FoxArt.eye)))
             continue
         }
         eg.fill(eye, with: grad(eye, [(0, 0x4A2A1E), (1, 0x120804)]))
@@ -441,25 +439,25 @@ func drawFoxEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool, shut
         ig.fill(ellipse(cx, cy + 34, 30, 12), with: .color(hex(0xFF9A3C, 0.35)))          // alt kenarda sıcak yansıma
         if lid > 0.02 {
             let top = cy - 42
-            ig.fill(Path(CGRect(x: cx - 40, y: top - 4, width: 80, height: 84 * lid + 4)), with: .color(hex(FK.fur)))
-            ig.stroke(line(cx - 36, top + 84 * lid, cx + 36, top + 84 * lid), with: .color(hex(FK.eye)), lineWidth: 8)
+            ig.fill(Path(CGRect(x: cx - 40, y: top - 4, width: 80, height: 84 * lid + 4)), with: .color(hex(FoxArt.fur)))
+            ig.stroke(line(cx - 36, top + 84 * lid, cx + 36, top + 84 * lid), with: .color(hex(FoxArt.eye)), lineWidth: 8)
         }
     }
 }
 
 /// Burun + "ω" ağız; açıldıkça dilli ağız, ulurken yuvarlak "o"
 func drawFoxMouth(_ g: GraphicsContext, s: PetState, howl: CGFloat) {
-    g.fill(FS.nose, with: grad(FS.nose, [(0, 0x5A3428), (1, FK.nose)]))
+    g.fill(FoxArt.nose, with: grad(FoxArt.nose, [(0, 0x5A3428), (1, FoxArt.noseColor)]))
     g.fill(ellipse(447, 515, 9, 5), with: .color(.white.opacity(0.7)))
     let m = max(s.mouth, 1 + 0.5 * howl), cy: CGFloat = 552
-    g.stroke(line(455, 542, 455, 550), with: .color(hex(FK.mouth)), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+    g.stroke(line(455, 542, 455, 550), with: .color(hex(FoxArt.mouth)), style: StrokeStyle(lineWidth: 7, lineCap: .round))
     let h = max(0, (m - 0.5) * 44)
     if h < 4 {
         var c = Path()
         c.move(to: pt(421, cy - 2))
         c.addQuadCurve(to: pt(455, cy - 2), control: pt(436, cy + 18))
         c.addQuadCurve(to: pt(489, cy - 2), control: pt(474, cy + 18))
-        g.stroke(c, with: .color(hex(FK.mouth)), style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+        g.stroke(c, with: .color(hex(FoxArt.mouth)), style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
         return
     }
     let w = howl > 0.3 ? 20 : min(40, max(24, 30 + 12 * (m - 1)))
@@ -472,10 +470,10 @@ func drawFoxMouth(_ g: GraphicsContext, s: PetState, howl: CGFloat) {
         p.addQuadCurve(to: pt(455 - w, cy - 2), control: pt(455, cy + h * 2))
         p.closeSubpath()
     }
-    g.fill(p, with: .color(hex(FK.mouth)))
+    g.fill(p, with: .color(hex(FoxArt.mouth)))
     var tg = g
     tg.clip(to: p)
-    tg.fill(ellipse(455, cy + h * 1.0, w * 0.65, h * 0.5), with: .color(hex(FK.tongue)))
+    tg.fill(ellipse(455, cy + h * 1.0, w * 0.65, h * 0.5), with: .color(hex(FoxArt.tongue)))
 }
 
 // MARK: - Fındık: el paleti ve çapa noktaları
