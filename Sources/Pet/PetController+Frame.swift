@@ -327,6 +327,7 @@ extension PetController {
         }
         if state.dropHover { state.look = CGPoint(x: 0, y: -0.9) }
         updateEffects(now: now, dt: dt)
+        pace(now: now)
     }
 
     func updateMouth(now: CFTimeInterval, dt: CGFloat) {
