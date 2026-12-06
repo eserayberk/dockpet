@@ -17,7 +17,8 @@ extension CharacterDef {
             VisitMove(action: .foam, title: "Köpük yağmuru", icon: "bubbles.and.sparkles.fill", duration: 3.0, fallback: .dance, run: { c, gu, t in c.guestFoam(gu, at: t.at, dt: t.dt, now: t.now) })],
         marks: [.jelly: paintJellyMark],
         beatSquash: true,
-        previews: blobPreviews, visitPreviews: blobVisitPreviews)
+        previews: blobPreviews, visitPreviews: blobVisitPreviews,
+        ruleExceptions: [.height: "Alçak, yayvan jöle: boyu kısa ama tabanı yaklaşık 850 birim (2026-12, kullanıcı kararı)"])
 }
 
 /// Beyin bakışla kayar, uykuda iner; kafanın zıplaması (headDY) hesaba katılmaz

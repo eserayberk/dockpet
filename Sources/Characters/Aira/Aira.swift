@@ -16,7 +16,8 @@ extension CharacterDef {
         moves: [VisitMove(action: .sprinkle, title: "Şeker serp", icon: "sparkles", duration: 3.0, fallback: .heart, run: { c, gu, t in c.guestSprinkle(gu, at: t.at, dt: t.dt, now: t.now) }),
             VisitMove(action: .pinkify, title: "Pembeleştir", icon: "wand.and.stars", duration: 3.4, fallback: .wave, run: { c, gu, t in c.guestPinkify(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })],
         marks: [.sprinkles: paintSprinklesMark],
-        previews: airaPreviews, visitPreviews: airaVisitPreviews)
+        previews: airaPreviews, visitPreviews: airaVisitPreviews,
+        ruleExceptions: [.base: "İnce bacaklı, pabuçları birbirine yakın şeker kız: dar taban tasarım gereği (2026-12, kullanıcı kararı)"])
 }
 
 // MARK: Tuhaflıklar

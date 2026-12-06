@@ -17,7 +17,8 @@ extension CharacterDef {
             VisitMove(action: .freeze, title: "Dur!", icon: "exclamationmark.octagon.fill", duration: 3.0, fallback: .dance, run: { c, gu, t in c.guestFreeze(gu, at: t.at, dt: t.dt, now: t.now) })],
         marks: [.ticket: paintTicketMark],
         props: [.ticket: paintTicketProp],
-        previews: komiserPreviews, visitPreviews: komiserVisitPreviews)
+        previews: komiserPreviews, visitPreviews: komiserVisitPreviews,
+        ruleExceptions: [.height: "Uzun robot polis: çizim KomiserArt.k ile 1,3 büyütülmüş, tepe lambası boyu uzatıyor (2026-12, kullanıcı kararı)"])
 }
 
 /// Tepe lambası (çizim KomiserArt.k ile büyütülmüş: 231 × 120 → 300 × 156)

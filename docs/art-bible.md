@@ -51,7 +51,7 @@ Koordinatlar SVG birimindedir: **ayakların ortası x = 455, zemin y = 792**, y 
 | Kafa/yüz bölgesi | Boyun en az %45'i | Dock üstünde ifade okunsun |
 | Çizgi kalınlığı | En az 8 birim (1×'te ~1,2 pt) | İnce çizgi 1×'te kaybolur |
 | İfade taşıyan şekil | En az 40 birim (göz bebeği, ağız, kaş) | 0,5×'te bile okunsun |
-| Tıklanan obje ("beyin") | Görünür, ayrı renkli, en az 300 × 120 birim | Pano geçmişini açar; küçükse tıklanmaz |
+| Tıklanan obje ("beyin") | Görünür, ayrı renkli; tıklama alanı (`brainHit`) en az 300 × 120 birim ve objenin üstünde. Çizilen obje daha küçük olabilir | Pano geçmişini açar; alan küçükse tıklanmaz |
 | Simetri | Kollar, gözler, kulaklar x = 455'e göre aynalı | Tüm hareketler iki tarafı aynı açıyla oynatır |
 | Adlar | Palet ve şekiller tek `enum <Ad>Art`'ta; diğer üst düzey adlar karakterin adını taşır (2. bölüm) | Bütün karakterler tek ad alanında: kısa ya da genel adlar çakışır |
 
@@ -278,7 +278,7 @@ Neyin değiştiğini görmek için tabanla karşılaştır: `scripts/check.sh` b
 - [ ] Palet ve şekiller tek `enum <Ad>Art`'ta; diğer üst düzey adlar karakterin adını taşıyor (2. bölüm).
 - [ ] Siyah kontur yok; çizgiler ≥ 8, ifade şekilleri ≥ 40 birim.
 - [ ] Işıltı doygun; açık parçaların koyu kenarı var; yüz koyu zeminde de okunuyor; yer gölgesi yumuşak.
-- [ ] Tıklanan obje ≥ 300 × 120 birim, `brainHit` doğru.
+- [ ] Tıklanan objenin tıklama alanı (`brainHit`) ≥ 300 × 120 birim ve objenin üstünde.
 - [ ] Ağız 0,4 / 1 / 1,3 hâllerinde okunuyor; 1,3 çığlık gibi.
 - [ ] 7. bölümdeki her alana tepki var.
 - [ ] Öfke: `angerTintAlpha` ile kızarma, kaş, `drawAngerVein`; nöbette iki yumruk havada.
@@ -289,11 +289,13 @@ Neyin değiştiğini görmek için tabanla karşılaştır: `scripts/check.sh` b
 - [ ] 11. bölümdeki bütün önizlemelere bakıldı.
 
 **Ölçüm:** `DockPet.app/Contents/MacOS/DockPet --audit <case>` (önce `./build.sh`; karakter verilmezse hepsi) listedeki sayıları ölçer ve her biri için PASS/FAIL ile ölçülen değeri yazar; biri geçmezse çıkış kodu 1'dir. Pozlar `--render`'ınkilerdir. Ölçtükleri:
-- "Ayak ortası …": ayak ortası (±12; alttaki 8 birimin ortası), boy (792 − çizimin tepesi), taban (zeminin 20 birim üstüne kadar en geniş satır; yuvarlak ya da sivri taban bu bantta dar kalır), karakterin bütün pozları ışıltısıyla pencerede (asılı pozlar hariç).
+- "Ayak ortası …": ayak ortası (±12; alttaki 8 birimin ortası), boy (792 − çizimin tepesi), taban (zeminin 20 birim üstüne kadar en geniş satır; yuvarlak ya da sivri taban bu bantta dar kalır; kenar yumuşatması için 5 birim tolerans: ≥ 245 geçer), karakterin bütün pozları ışıltısıyla pencerede (asılı pozlar hariç).
 - "Önden çizim …": yalnız göz çapalarının x = 455'e göre aynalı olması; çizimin simetrisi elle.
-- "Tıklanan obje …": obje (`brainHover`'da büyüyüp çerçeve alan bölge) ve `brainHit` en az 300 × 120; `brainHit` objenin üstünde.
+- "Tıklanan obje …": `brainHit` en az 300 × 120 ve objenin (`brainHover`'da büyüyüp çerçeve alan bölge) üstünde. Kural tıklama alanı içindir; çizilen objenin boyu ölçülmez.
 - "13 ortak ziyaret hareketi …": göz ve ağız çapaları çizimin üstünde, `CharFX.top` çizimin tepesinde (±15).
 - "Sarılma …": Pati, Komiser ve Mochi'ye iki kolla sarılırken açık avuç yandakinin `hugRest`'ine iniyor (≤ 30), yani `hugPivot` ve `hugHand` kol döngüsüyle aynı. `hugRest`'in omuzda olması önizlemeden.
 - "10. bölümdeki bütün kayıt noktaları …": `highFivePalm` çizilen açık avuçla aynı (±12).
 
 Ölçülen maddelerin kanıtı `--audit` çıktısıdır. Geri kalanı (ve yukarıdaki "elle" kısımlar) koddan ve önizlemelerden işaretlenir.
+
+**Tasarım istisnası:** bir ölçü karakterin tasarımı gereği kuraldan bilerek sapıyorsa (ör. alçak, yayvan Mochi'nin boyu), karakterin `CharacterDef`'ine `ruleExceptions: [.height: "gerekçe"]` yazılır. `--audit` o maddeyi FAIL yerine İSTİSNA diye, gerekçesiyle yazar ve geçer; madde sonradan kurala uyarsa istisnanın silinmesini ister. Yeni istisna kullanıcı onayıyla eklenir ve PR açıklamasında gerekçesiyle belirtilir; "sonra düzeltilir" bir gerekçe değildir.

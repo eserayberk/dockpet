@@ -44,6 +44,8 @@ struct CharacterDef {
     // Önizlemeler (DockPet --render): elle yazılmayan zorunlu pozları çalıştırıcı tamamlar
     var previews: [PosePreview] = []
     var visitPreviews: [VisitPreview] = []
+    // Art bible'dan bilinçli sapmalar: kural → gerekçe. `--audit` bunları FAIL değil İSTİSNA diye yazar
+    var ruleExceptions: [ArtRule: String] = [:]
 }
 
 /// Önizleme pozu: dosya adı (zombi dışında `<case>_` önekli) ve durum kurulumu
@@ -174,4 +176,9 @@ func registryProblems() -> [String] {
     for m in defs.flatMap(\.moves) where gestures.contains(m.action.rawValue) { out.append("özel hareket adı bir el hareketiyle çakışıyor: \(m.action.rawValue)") }
     for k in CharKind.allCases where k.def.quirks.isEmpty { out.append("\(k.rawValue): boşta tuhaflığı yok") }
     return out
+}
+
+/// `DockPet --audit`'in ölçtüğü art bible §12 maddeleri (karakterin `ruleExceptions`'ı bunlara gerekçe yazar)
+enum ArtRule: String {
+    case feet, base, height, window, brainHit, top, anchors, hug, palm
 }
