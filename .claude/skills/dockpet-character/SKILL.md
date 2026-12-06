@@ -162,7 +162,7 @@ output contract again. Don't rewrite its drawing to make it compile.
 DockPet.app/Contents/MacOS/DockPet --render .claude/character-work/<case>/previews-N
 ```
 
-Render into a new, empty folder each round. This renders all ~380 PNGs in a few seconds and exits; it does not start
+Render into a new, empty folder each round. This renders all ~610 PNGs in about 12 seconds and exits; it does not start
 the pet. Open every preview art bible §11 lists for the character with
 the Read tool and look at it. Then go through the §12 checklist item by item and write down each failure with a number.
 
@@ -174,6 +174,12 @@ DockPet.app/Contents/MacOS/DockPet --audit <case>
 its glow inside the window, clickable object and `brainHit`, face anchors and `CharFX.top`, hug landing on the
 partner's `hugRest`, `highFivePalm`) and prints PASS/FAIL with the measured value; exit code 1 on any FAIL. Each FAIL is
 a feedback item with its number. It doesn't replace looking: the rest of §12 is checked on the previews.
+
+Renders are deterministic (particle seeds come from the preview's name, clocks are fixed), so two rounds can be compared
+exactly: `swift scripts/pngdiff.swift <previews-1> <previews-2>` lists what changed and by how much (±1 is rounding).
+Before the PR, commit and run `scripts/check.sh`: it builds the base (`origin/main`) in a temporary worktree and compares
+all previews. A new character's previews show up as `YENİ`; a `FARK` on another character means your integration
+touched shared code, so find out why before you go on.
 
 Measure instead of guessing. Positions are easiest to compute from the code: an arm tip is
 `(shoulder.x + side * L * sin a, shoulder.y + L * cos a)` with `L = armLength * reach` in SVG units
@@ -218,6 +224,7 @@ Follow `AGENTS.md` §2 exactly; the PR isn't opened until every item holds:
    preview file name. A tick without evidence doesn't count.
 6. Check the §12 **Yasak** list one by one and write "Yasaklar: kontrol edildi, hiçbiri yok".
 7. Say who drew it (the subagent or the local model's name) and how many feedback rounds it took.
+8. Run `scripts/check.sh` on the committed branch and paste its summary (`AGENTS.md` §4); explain every `FARK` line.
 
 No `v*` tags, no `gh release`, no version changes, before or after the PR. If an item can't be satisfied, don't open
 the PR: tell the user what fails and why.

@@ -29,3 +29,12 @@ Karakterin kendi kendine yaptığı her hareket Ayarlar › Kısayollar'dan elle
 
 - Boşta tuhaflıklar (`CharacterDef.quirks`) listeye kendiliğinden girer. O karakter seçiliyken sırasıyla ⌃⌥1, ⌃⌥2… tuşlarına bağlanır. Senin işin `Quirk`'ün `title`'ına Türkçe adını yazmak; yazmazsan derleme durur.
 - Başka bir yoldan kendi kendine oynayan yeni bir hareket eklersen onu da `HotkeyAction`'a bağla. Bağlanmamışsa PR açılmaz.
+
+## 4. Her PR önizleme karşılaştırmasıyla açılır
+
+GitHub Actions yok; denetim yereldir. Her PR'dan önce, değişiklikleri commit ettikten sonra `scripts/check.sh` çalıştır (taban varsayılan `origin/main`; başka bir dala açılan PR için `scripts/check.sh <taban>`). Bu dalı ve dalın tabandan ayrıldığı commit'i derler, ikisinin önizlemelerini çıkarıp piksel piksel karşılaştırır (~2 dk). Çalışan DockPet'e dokunmaz.
+
+- Çıktıyı `Önizleme karşılaştırması:` satırından sonuna kadar PR açıklamasına aynen yapıştır.
+- Derleme hatası, `KAYIT HATASI` ya da `EKSİK` satırı varsa PR açılmaz.
+- Her `FARK` satırı PR'ın kasıtlı bir değişikliğinden gelmeli; PR açıklamasında hangisinden geldiğini yaz ve önizlemeyi aç (`.build/check/yeni/` ve `.build/check/taban/`). Açıklayamadığın fark varsa düzelt.
+- `yuvarlama (±1)` açıklama istemez. `gürültü` tabanın iki render'ı arasında değişen, bu yüzden karşılaştırılmayan dosyadır. Önizlemeler her çalıştırmada aynı çıkar; panellerde ara sıra ±1 kayma olur. Bir karakter ya da ziyaret önizlemesi gürültüdeyse bir yer rastgelelik ya da saat okuyordur: kullanıcıya bildir.
