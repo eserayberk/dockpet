@@ -279,11 +279,8 @@ func renderPreviews(to dir: String) {
     gChar = .zombie
     // ziyaret: misafir zombi (isim etiketi + mesaj balonu) ev sahibinin yanında
     for (name, act, kind) in [("visit_guest_nah", VisitAction.nah, CharKind.zombie), ("visit_guest_heart", .heart, .zombie),
-                              ("visit_guest_aira_nah", .nah, .aira), ("visit_guest_blob_heart", .heart, .blob),
-                              ("visit_punch_zombie", .fist, .zombie), ("visit_punch_blob", .fist, .blob),
-                              ("visit_punch_aira", .fist, .aira), ("visit_punch_chibi", .fist, .chibi), ("visit_punch_komiser", .fist, .komiser),
-                              ("visit_punch_pati", .fist, .pati), ("visit_punch_fox", .fist, .fox),
-                              ("visit_punch_foster", .fist, .foster), ("visit_punch_eduardo", .fist, .eduardo), ("visit_punch_haydo", .fist, .haydo), ("visit_punch_bidik", .fist, .bidik), ("visit_punch_coco", .fist, .coco), ("visit_punch_panter", .fist, .panter)] {
+                              ("visit_guest_aira_nah", .nah, .aira), ("visit_guest_blob_heart", .heart, .blob)]
+        + CharKind.allCases.map { ("visit_punch_\($0.rawValue)", VisitAction.fist, $0) } {
         gSize = 1
         let w: CGFloat = 900, h: CGFloat = 380
         let host = PetState()
@@ -364,9 +361,9 @@ func renderPreviews(to dir: String) {
         if host.hug > 0 { host.hugPartner = gk }
         gs.origin.x = w * 0.55 - dist
         var spect: [PetState] = []
-        if gk == .haydo, let tt = gs.tantrumTime {
+        if let tt = gs.tantrumTime, let watchers = gk.def.moves.first(where: { !$0.spectators.isEmpty })?.spectators {
             let face: CGFloat = 1, hostX = w * 0.55, gx = w * 0.55 - dist
-            for (i, kind) in [CharKind.fox, .pati, .aira].filter { $0 != hk }.prefix(2).enumerated() {
+            for (i, kind) in watchers.filter { $0 != hk }.prefix(2).enumerated() {
                 var pet = PetState(); pet.charOverride = kind
                 let side: CGFloat = i == 0 ? -1 : 1
                 let anchor = side == face ? hostX : gx
