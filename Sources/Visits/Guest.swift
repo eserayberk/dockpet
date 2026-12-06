@@ -44,7 +44,7 @@ final class Guest {
     let shakeOnly: Bool               // yumruk yalnız sallanır (ev sahibi ayıp hareketleri kapatmış)
 
     init(act: VisitAction, from: String, text: String, hostX: CGFloat, ground: CGFloat, screen: CGRect, delay: Double,
-         char: CharKind = .fallback, shakeOnly: Bool = false, gift: VisitGift? = nil) {
+         char: CharKind = .fallback, shakeOnly: Bool = false, gift: VisitGift? = nil, now: CFTimeInterval = CACurrentMediaTime()) {
         s.charOverride = char
         self.shakeOnly = shakeOnly
         self.gift = gift
@@ -66,7 +66,7 @@ final class Guest {
         enterT = Double(dist / v)
         exitT = Double(dist / (v * 1.8))
         actT = act.actDuration + (text.isEmpty ? 0 : max(0, 3.4 - act.actDuration))
-        startAt = CACurrentMediaTime() + max(0, min(4, delay))
+        startAt = now + max(0, min(4, delay))
         x = edgeX
         exitFromX = edgeX
         s.facing = -dir
