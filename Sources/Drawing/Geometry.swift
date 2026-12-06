@@ -1,21 +1,4 @@
-import AppKit
-import AVFoundation
-import Carbon
-import Network
-import SystemConfiguration
-import CoreAudio
-import IOKit.ps
-import IOKit.pwr_mgt
-import NaturalLanguage
-import PDFKit
-import ServiceManagement
 import SwiftUI
-import UniformTypeIdentifiers
-import Vision
-import WebKit
-#if canImport(FoundationModels)
-import FoundationModels
-#endif
 
 /// Kalp şekli (merkez c, yarıçap r)
 func heartShape(_ c: CGPoint, _ r: CGFloat) -> Path {

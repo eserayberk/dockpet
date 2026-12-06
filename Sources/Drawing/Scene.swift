@@ -1,21 +1,4 @@
-import AppKit
-import AVFoundation
-import Carbon
-import Network
-import SystemConfiguration
-import CoreAudio
-import IOKit.ps
-import IOKit.pwr_mgt
-import NaturalLanguage
-import PDFKit
-import ServiceManagement
 import SwiftUI
-import UniformTypeIdentifiers
-import Vision
-import WebKit
-#if canImport(FoundationModels)
-import FoundationModels
-#endif
 
 /// Öfkenin gövde dönüşümü (tüm karakterler, gSize ölçeğinden sonra): sinirliyken titreme, öfke nöbetinde şişme
 func moveTransform(_ g: inout GraphicsContext, t: Double, s: PetState) {

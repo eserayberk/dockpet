@@ -2,21 +2,8 @@
 // Karakter: ../zombie.svg (parça parça Swift'e aktarıldı, her parça ayrı canlanıyor)
 // Derleme: ./build.sh  →  DockPet.app      Önizleme: DockPet.app/Contents/MacOS/DockPet --render <klasör>
 
-import AppKit
-import AVFoundation
-import Carbon
 import Network
-import SystemConfiguration
-import CoreAudio
-import IOKit.ps
-import IOKit.pwr_mgt
-import NaturalLanguage
-import PDFKit
-import ServiceManagement
 import SwiftUI
-import UniformTypeIdentifiers
-import Vision
-import WebKit
 #if canImport(FoundationModels)
 import FoundationModels
 #endif

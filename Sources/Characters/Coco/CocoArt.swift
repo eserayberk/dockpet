@@ -1,21 +1,4 @@
-import AppKit
-import AVFoundation
-import Carbon
-import Network
-import SystemConfiguration
-import CoreAudio
-import IOKit.ps
-import IOKit.pwr_mgt
-import NaturalLanguage
-import PDFKit
-import ServiceManagement
 import SwiftUI
-import UniformTypeIdentifiers
-import Vision
-import WebKit
-#if canImport(FoundationModels)
-import FoundationModels
-#endif
 
 /// Coco yalnız "Coco" diyebilir: konuşmayı aynı uzunlukta Coco'lara çevirir, emojiyi ve son noktalamayı korur.
 /// Ünlemli cümle heyecandır: "COCOO!". Aynı metin hep aynı sonucu verir (ipucu her karede yeniden yazılır).

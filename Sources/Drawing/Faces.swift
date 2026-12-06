@@ -1,21 +1,4 @@
-import AppKit
-import AVFoundation
-import Carbon
-import Network
-import SystemConfiguration
-import CoreAudio
-import IOKit.ps
-import IOKit.pwr_mgt
-import NaturalLanguage
-import PDFKit
-import ServiceManagement
 import SwiftUI
-import UniformTypeIdentifiers
-import Vision
-import WebKit
-#if canImport(FoundationModels)
-import FoundationModels
-#endif
 
 /// Gözler: kırpar, fareye bakar, panikte titrer; sıkılınca kapak iner, uykuda kapanır (zombi ve jöle ortak)
 func drawEyes(_ hg: GraphicsContext, t: Double, s: PetState, panic: Bool, lidColor: UInt32, face: UInt32 = 0x9CCC3C, browColor: UInt32 = 0x2E5A12,

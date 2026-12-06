@@ -1,21 +1,4 @@
-import AppKit
-import AVFoundation
-import Carbon
-import Network
-import SystemConfiguration
-import CoreAudio
-import IOKit.ps
-import IOKit.pwr_mgt
-import NaturalLanguage
-import PDFKit
-import ServiceManagement
 import SwiftUI
-import UniformTypeIdentifiers
-import Vision
-import WebKit
-#if canImport(FoundationModels)
-import FoundationModels
-#endif
 
 /// Ev sahibinin yüzüne yapışan pasta kreması ve yanaktaki tokat izi: karakterin yüz çapalarından (charFX: gözler, ağız),
 /// gövdeyle birlikte ezilip eğilir. Her karakterde ortak.
