@@ -143,6 +143,8 @@ let eggX = 900 * 0.55 - kWinW * 0.62 + kWinW / 2
 
 @MainActor
 func renderPreviews(to dir: String) {
+    let problems = registryProblems()
+    guard problems.isEmpty else { problems.forEach { print("KAYIT HATASI:", $0) }; exit(1) }
     gRenderingPreviews = true
     var cases: [PosePreview] = [
         ("idle", { demoParticles($0) }),

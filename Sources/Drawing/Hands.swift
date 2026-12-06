@@ -19,7 +19,7 @@ import FoundationModels
 
 // MARK: - Eller ve el hareketleri
 
-enum PetGesture: String { case nah, finger, fist, open, point }      // open: açık avuç · point: işaret parmağı (dürtme)
+enum PetGesture: String, CaseIterable { case nah, finger, fist, open, point }      // open: açık avuç · point: işaret parmağı (dürtme)
 
 /// El hareketinin zarfı: 0-0.15 kalkar, 0.85-1 iner
 func gestureEnv(_ p: CGFloat) -> CGFloat { smooth01(p / 0.15) * (1 - smooth01(seg(p, 0.85, 1))) }

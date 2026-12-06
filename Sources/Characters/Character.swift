@@ -153,3 +153,25 @@ func highFiveReach(_ a: CharKind, _ b: CharKind) -> CGFloat {
     }
     return (a.def.punchReach + b.def.punchReach) / 2 + 18
 }
+
+/// Kayıt denetimi: enum'ların derlemede yakaladığı hataların yerine `DockPet --render` başında çalışır
+func registryProblems() -> [String] {
+    var out: [String] = []
+    func unique(_ what: String, _ ids: [String]) {
+        var seen = Set<String>()
+        for id in ids where !seen.insert(id).inserted { out.append("\(what) iki kez tanımlı: \(id)") }
+    }
+    let defs = CharKind.allCases.map(\.def)
+    let quirks = defs.flatMap { $0.quirks + $0.visitQuirks }.map(\.act.rawValue)
+    unique("tuhaflık", quirks)
+    unique("ziyaret hareketi", kVisitMoves.map(\.move.action.rawValue))
+    unique("ziyaret izi", [HostMark.soot.rawValue] + defs.flatMap { $0.marks.keys.map(\.rawValue) })
+    unique("ziyaret nesnesi", [VisitProp.Kind.gift, .pie, .bomb].map(\.rawValue) + defs.flatMap { $0.props.keys.map(\.rawValue) })
+    unique("önizleme", defs.flatMap { $0.previews.map(\.name) + $0.visitPreviews.map(\.name) })
+    let fixedKeys = Set(HotkeyAction.allCases.filter { $0.owner == nil }.map(\.rawValue))    // kısayol ayarı ham değerle saklanır
+    for q in quirks where fixedKeys.contains(q) { out.append("tuhaflık adı bir kısayolla çakışıyor: \(q)") }
+    let gestures = Set(PetGesture.allCases.map(\.rawValue))                                  // VisitAction.gesture ham değerden okunur
+    for m in defs.flatMap(\.moves) where gestures.contains(m.action.rawValue) { out.append("özel hareket adı bir el hareketiyle çakışıyor: \(m.action.rawValue)") }
+    for k in CharKind.allCases where k.def.quirks.isEmpty { out.append("\(k.rawValue): boşta tuhaflığı yok") }
+    return out
+}

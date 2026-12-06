@@ -149,7 +149,7 @@ func paintYarnProp(_ g: GraphicsContext, _ pr: VisitProp) {
 private let patiPreviews: [PosePreview] = [
         ("pati_groom", { gChar = .pati; $0.act = .groom; $0.actP = 0.3; $0.squint = 0.6 }),
         ("pati_purr", { gChar = .pati; $0.act = .purr; $0.actP = 0.5; $0.squint = 0.92 }),
-        ("pati_stretch", { gChar = .pati; $0.act = .catStretch; $0.actP = 0.47; $0.mouth = 1.3; $0.squint = 0.95 }),
+        ("pati_catstretch", { gChar = .pati; $0.act = .catStretch; $0.actP = 0.47; $0.mouth = 1.3; $0.squint = 0.95 }),
         ("pati_idle", { _ in gChar = .pati }),
         ("pati_look", { gChar = .pati; $0.look = CGPoint(x: 0.9, y: 0.4) }),
         ("pati_land", { gChar = .pati; $0.squash = 0.18; $0.headDY = 16; $0.brainDY = -32; $0.brainTilt = 4 }),
