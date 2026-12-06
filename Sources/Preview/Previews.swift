@@ -126,11 +126,8 @@ let hugBoth: MoveSetup = { h, g in g.hug = 1; g.hugSide = 1; h.hug = 1; h.hugSid
 // Erpiliç'in yumurtaları elinden çıkar: misafirin ortası ve elindeki nokta (guestEggToss / guestEggBarrage ile aynı)
 let eggX = 900 * 0.55 - kWinW * 0.62 + kWinW / 2
 
-@MainActor
-func renderPreviews(to dir: String) {
-    let problems = registryProblems()
-    guard problems.isEmpty else { problems.forEach { print("KAYIT HATASI:", $0) }; exit(1) }
-    gRenderingPreviews = true
+/// Tek karakterlik pozlar (dosya adı, kurulum): `--render` çizer, `--audit` ölçer
+func posePreviews() -> [PosePreview] {
     var cases: [PosePreview] = [
         ("idle", { demoParticles($0) }),
         ("look", { $0.look = CGPoint(x: 0.9, y: 0.4) }),
@@ -202,6 +199,15 @@ func renderPreviews(to dir: String) {
             ("\(x)win_knocked", { gChar = k; $0.airborne = true; $0.spin = 70; $0.mouth = 1.25; $0.brainDY = -18 }),
         ]
     }
+    return cases
+}
+
+@MainActor
+func renderPreviews(to dir: String) {
+    let problems = registryProblems()
+    guard problems.isEmpty else { problems.forEach { print("KAYIT HATASI:", $0) }; exit(1) }
+    gRenderingPreviews = true
+    let cases = posePreviews()
     let half = kWinW / 2
     let walls: [String: (minX: CGFloat, maxX: CGFloat, front: Bool)] = [
         "win_lean": (half + 46, kWinW + 20, false), "win_push": (half + 76, kWinW + 20, false), "win_peek": (-20, half - 19, true)]
