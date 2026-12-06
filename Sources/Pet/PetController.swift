@@ -94,10 +94,7 @@ final class PetController: NSObject {
     var nextWaveSweat: CFTimeInterval = 0
 
     // hatırlatıcılar
-    let reminders = ReminderStore()
-    var activeReminder: ReminderKind?
-    var reminderStart: CFTimeInterval = 0
-    var lastReminderCheck: CFTimeInterval = 0
+    let reminders = ReminderCenter()
     var nextRain: CFTimeInterval = 0
     var nextStretch: CFTimeInterval = 0
     var flash: (text: String, color: UInt32, until: CFTimeInterval)? { didSet { flashInfo = false } }
@@ -420,14 +417,14 @@ final class PetController: NSObject {
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(youtubeEvent(_:)),
                                                             name: Notification.Name("local.dockpet.youtube"), object: nil,
                                                             suspensionBehavior: .deliverImmediately)
+        reminders.host = self
         settings.onRemToggle = { [weak self] k in
             guard let self else { return }
-            self.reminders.setOn(k, !(self.reminders.on[k] ?? true))
-            if self.activeReminder == k { self.endReminder(done: false) }
+            self.reminders.toggle(k)
             self.syncSettings()
         }
         settings.onRemCycle = { [weak self] k in
-            self?.reminders.cycle(k)
+            self?.reminders.store.cycle(k)
             self?.syncSettings()
         }
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(remindEvent(_:)),

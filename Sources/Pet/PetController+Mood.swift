@@ -97,7 +97,7 @@ extension PetController {
             sysIdle = ReminderStore.idleSeconds
         }
         let busy = state.dragging || state.airborne || state.dropHover || menuIsOpen || settingsIsOpen || clipIsOpen
-            || dropIsOpen || chatIsOpen || visitIsOpen || outgoing != nil || activeReminder != nil || !claudeWaiting.isEmpty || claudeDone != nil
+            || dropIsOpen || chatIsOpen || visitIsOpen || outgoing != nil || reminders.active != nil || !claudeWaiting.isEmpty || claudeDone != nil
             || dropModel.busy != nil || chatModel.busy || (pendingYouTube.map { now < $0.until } ?? false)
         if !moodOn || busy {
             poke()

@@ -280,7 +280,10 @@ extension PetController {
             || MainActor.assumeIsolated { petPixelHit(NSEvent.mouseLocation) }   // tick ana iş parçacığında çalışır
         if panel.ignoresMouseEvents == catchMouse { panel.ignoresMouseEvents = !catchMouse }
 
-        updateReminders(now: now)
+        reminders.update(now: now)
+        state.stretching = reminders.active == .stand
+        state.posing = CACurrentMediaTime() < poseUntil
+        state.eyesRest = reminders.active == .eyes
 
         // Claude Code bekleme: 15 dk sonra kendiliğinden düşer
         claudeWaiting = claudeWaiting.filter { now - $0.value.since < 900 }
@@ -307,9 +310,9 @@ extension PetController {
             let more = claudeWaiting.count > 1 ? " +\(claudeWaiting.count - 1)" : ""
             state.hint = (w.idle ? "Claude seni bekliyor · " : "Claude izin bekliyor · ") + w.project + more
             state.hintColor = 0xFFB547
-        } else if let r = activeReminder {
+        } else if let r = reminders.active {
             if r == .eyes {
-                let left = max(0, 20 - Int(now - reminderStart))
+                let left = max(0, 20 - Int(now - reminders.started))
                 state.hint = "Uzağa bak · \(left) sn 👀"
             } else {
                 state.hint = r.hint
