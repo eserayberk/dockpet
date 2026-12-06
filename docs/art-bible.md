@@ -110,7 +110,7 @@ skeleton(&g, size: size, t: t, s: s,
 // artık SVG koordinatındayız: ayak ortası (455, 792)
 ```
 
-Sıra: pencerenin alt ortası (`kFootPad` yukarıda) → `gSize` → `moveTransform` (öfke titremesi, nöbette şişme) → `squash` → `stretch` (isteğe bağlı: tuhaflığın ek ezilmesi, Pati'nin gerinmesi) → `tilt` → `lift` → `pose` (isteğe bağlı kapanış, pt biriminde: karaktere özel dönüş ya da zıplama, Aira'nın piruet, Fındık'ın kuyruk kovalaması) → `kScale` → SVG ayak ortası. Zincire kendi adımını ekleme; ek hareketi `stretch`, `lift` ya da `pose` ile ver. Tıklama testi gibi dönüşümü bilmesi gereken kod aynı fonksiyonu `CGAffineTransform.identity` ile çağırır (`FosterArt.spaces`).
+Sıra: pencerenin alt ortası (`kFootPad` yukarıda) → `gSize` → `moveTransform` (öfke titremesi, nöbette şişme) → `squash` → `stretch` (isteğe bağlı: tuhaflığın ek ezilmesi, Pati'nin gerinmesi) → `tilt` → `lift` → `pose` (isteğe bağlı kapanış, pt biriminde: karaktere özel dönüş ya da zıplama, Aira'nın pirueti, Fındık'ın kuyruk kovalaması) → `kScale` → SVG ayak ortası. Zincire kendi adımını ekleme; ek hareketi `stretch`, `lift` ya da `pose` ile ver. Tıklama testi gibi dönüşümü bilmesi gereken kod aynı fonksiyonu `CGAffineTransform.identity` ile çağırır (`FosterArt.spaces`).
 
 Yüz izleri (`drawFaceMarks`: pasta kreması, tokat izi) bu iskeleti varsayar. Farklı bir dönüşüm kullanırsan izler yüzünden kayar.
 
