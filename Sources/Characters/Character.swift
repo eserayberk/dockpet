@@ -41,7 +41,16 @@ struct CharacterDef {
     var beatSquash = false                       // müzikte baş sallamak yerine zıplar
     var drawLayer: ((inout GraphicsContext, CGSize, Double, PetState, Bool) -> Void)? = nil   // gövdenin arkasında / önünde (true) ek katman, renk filtresinin dışında
     var drawOverHost: ((inout GraphicsContext, CGSize, Double, PetState, PetState) -> Void)? = nil   // misafirken ev sahibinin önüne çizilen parça (misafir, ev sahibi)
+    // Önizlemeler (DockPet --render): elle yazılmayan zorunlu pozları çalıştırıcı tamamlar
+    var previews: [PosePreview] = []
+    var visitPreviews: [VisitPreview] = []
 }
+
+/// Önizleme pozu: dosya adı (zombi dışında `<case>_` önekli) ve durum kurulumu
+typealias PosePreview = (name: String, setup: (PetState) -> Void)
+/// Önizlemede misafirle ev sahibinin kilit anı: kurulum merkezler arası mesafeyi ve varsa nesneyi döndürür
+typealias MoveSetup = (PetState, PetState) -> (CGFloat, VisitProp?)
+struct VisitPreview { let name: String; let guest: CharKind; let host: CharKind; let setup: MoveSetup }
 
 /// Boşta kendi kendine oynayan hareketin (tuhaflığın) kimliği. Değerleri sahibinin dosyasında `static let`,
 /// adı ve süresi karakterin `quirks` tablosunda. Ham değer kısayol ayarlarında saklanır: değiştirme.

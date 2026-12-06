@@ -15,7 +15,8 @@ extension CharacterDef {
             Quirk(act: .tailTuck, title: "Kuyruğunu toplama", duration: 3.2, tick: PetController.tickTailTuck)],
         moves: [VisitMove(action: .bearHug, title: "Sıkıca Sarılma", icon: "heart.circle.fill", duration: 3.8, fallback: .heart, run: { c, gu, t in c.guestBearHug(gu, at: t.at, dt: t.dt, now: t.now) }),
             VisitMove(action: .hornBump, title: "Boynuzlama", icon: "bolt.fill", duration: 3.0, fallback: .fist, run: { c, gu, t in c.guestHornBump(gu, at: t.at, dt: t.dt, now: t.now) })],
-        chewOpens: true)
+        chewOpens: true,
+        previews: eduardoPreviews, visitPreviews: eduardoVisitPreviews)
 }
 
 // MARK: Tuhaflıklar
@@ -93,3 +94,40 @@ extension PetController {
         wideGlyph("✦", at: world(455, charFX().mouth.y), color: 0xDABE76, size: 18 * gSize, v: CGVector(dx: gu.face * 22, dy: 35), life: 0.55)
     }
 }
+
+// MARK: Önizlemeler (DockPet --render; art bible 11)
+
+private let eduardoPreviews: [PosePreview] = [
+        ("eduardo_polish", { gChar = .eduardo; $0.act = .hornPolish; $0.actP = 0.55 }),
+        ("eduardo_snuffle", { gChar = .eduardo; $0.act = .snuffle; $0.actP = 0.34 }),
+        ("eduardo_tuck", { gChar = .eduardo; $0.act = .tailTuck; $0.actP = 0.5 }),
+        ("eduardo_idle", { _ in gChar = .eduardo }),
+        ("eduardo_look", { gChar = .eduardo; $0.look = CGPoint(x: 0.9, y: 0.4) }),
+        ("eduardo_land", { gChar = .eduardo; $0.squash = 0.18; $0.headDY = 16; $0.brainDY = -32; $0.brainTilt = 4 }),
+        ("eduardo_walk", { gChar = .eduardo; $0.walking = true; $0.walkPhase = 1.3; $0.look = CGPoint(x: 1, y: 0.1) }),
+        ("eduardo_wave", { gChar = .eduardo; $0.waving = true; $0.mouth = 1.12 }),
+        ("eduardo_bored", { gChar = .eduardo; $0.bored = 1; $0.mouth = 0.78; $0.look = CGPoint(x: -0.6, y: 0.5) }),
+        ("eduardo_yawn", { gChar = .eduardo; $0.bored = 1; $0.yawn = 1; $0.mouth = 1.3 }),
+        ("eduardo_stretch", { gChar = .eduardo; $0.stretching = true }),
+        ("eduardo_typing", { gChar = .eduardo; $0.typing = 1 }),
+        ("eduardo_finger", { s in gChar = .eduardo; s.anger = 0.75; s.gesture = .finger; s.gestureP = 0.5; s.gestureSide = -1; s.mouth = 1.15 }),
+        ("eduardo_rage", { s in gChar = .eduardo; s.anger = 1; s.rage = 1; s.mouth = 1.3; s.brainDY = -40 }),
+        ("eduardo_dizzy", { gChar = .eduardo; $0.dizzy = 1 }),
+        ("eduardo_drag", { gChar = .eduardo; $0.dragging = true; $0.airborne = true; $0.tilt = 12; $0.mouth = 1.12; $0.brainDY = -18 }),
+        ("eduardo_pose", { gChar = .eduardo; $0.posing = true; $0.mouth = 1.15 }),
+        ("eduardo_sleep", { gChar = .eduardo; $0.sleep = 1; $0.mouth = 0.4 }),
+        ("eduardo_hover", { gChar = .eduardo; $0.brainHover = true; $0.clipCount = 7; $0.hint = "Pano geçmişi · 7" }),
+        ("eduardo_angry", { s in gChar = .eduardo; s.anger = 0.8; s.stomping = true; s.mouth = 0.5; s.look = CGPoint(x: 0.3, y: 0.3) }),
+        ("eduardo_nah", { s in gChar = .eduardo; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15 })
+]
+
+private let eduardoVisitPreviews: [VisitPreview] = [
+        VisitPreview(name: "visit_highfive_eduardo", guest: .eduardo, host: .fox, setup: { h, g in raiseHand(g, .open); g.gestureSide = 1; raiseHand(h, .open); h.gestureSide = -1; return (highFiveReach(.eduardo, .fox), nil) }),
+        VisitPreview(name: "visit_poke_eduardo", guest: .eduardo, host: .aira, setup: { h, g in raiseHand(g, .point); g.gestureSide = 1; h.tilt = 9; return (CharKind.eduardo.def.punchReach, nil) }),
+        VisitPreview(name: "visit_hug_eduardo", guest: .pati, host: .eduardo, setup: hugBoth),
+        VisitPreview(name: "visit_hug_blob_eduardo", guest: .blob, host: .eduardo, setup: hugBoth),
+        VisitPreview(name: "visit_bearhug_mochi", guest: .eduardo, host: .blob, setup: { h, g in h.tilt = -4; g.embrace = 1; g.hug = 1; g.hugSide = 1; g.squint = 0.65; g.tilt = 10; return (59, nil) }),
+        VisitPreview(name: "visit_bearhug_komiser", guest: .eduardo, host: .komiser, setup: { h, g in h.tilt = -4; g.embrace = 1; g.hug = 1; g.hugSide = 1; g.squint = 0.65; g.tilt = 10; return (59, nil) }),
+        VisitPreview(name: "visit_hornbump_mochi", guest: .eduardo, host: .blob, setup: { h, g in g.tilt = 50; g.squint = 0.7; h.mouth = 1.3; h.headDY = -16; return (58, nil) }),
+        VisitPreview(name: "visit_hornbump_komiser", guest: .eduardo, host: .komiser, setup: { h, g in g.tilt = 50; g.squint = 0.7; h.mouth = 1.3; h.headDY = -16; return (58, nil) })
+]

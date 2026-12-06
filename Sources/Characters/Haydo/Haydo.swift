@@ -16,7 +16,8 @@ extension CharacterDef {
         moves: [VisitMove(action: .lasso, title: "Kement at", icon: "lasso", duration: 3.2, fallback: .dance, run: { c, gu, t in c.guestLasso(gu, at: t.at, dt: t.dt, now: t.now) }),
             VisitMove(action: .tantrum, title: "Sinir Krizi", icon: "burst.fill", duration: 4.4, fallback: .dance, run: { c, gu, t in c.guestTantrum(gu, at: t.at, now: t.now) }, spectators: [.fox, .pati, .aira])],
         marks: [.rope: paintRopeMark],
-        props: [.lasso: paintLassoProp])
+        props: [.lasso: paintLassoProp],
+        previews: haydoPreviews, visitPreviews: haydoVisitPreviews)
 }
 
 /// Kovboy şapkası
@@ -161,3 +162,42 @@ func paintLassoProp(_ g: GraphicsContext, _ pr: VisitProp) {
     g.stroke(ellipse(0, 0, 26, 9), with: .color(hex(0x7A4A22)), lineWidth: 4)
     g.stroke(ellipse(0, 0, 26, 9), with: .color(hex(0xC08A4E)), lineWidth: 2)
 }
+
+// MARK: Önizlemeler (DockPet --render; art bible 11)
+
+private let haydoPreviews: [PosePreview] = [
+        ("haydo_idle", { _ in gChar = .haydo }),
+        ("haydo_hattip", { gChar = .haydo; $0.act = .hatTip; $0.actP = 0.5; $0.squint = 0.6; $0.mouth = 1.1 }),
+        ("haydo_draw", { gChar = .haydo; $0.act = .quickDraw; $0.actP = 0.6 }),
+        ("haydo_yeehaw", { gChar = .haydo; $0.act = .yeehaw; $0.actP = 0.27; $0.mouth = 1.2 }),
+        ("haydo_look", { gChar = .haydo; $0.look = CGPoint(x: 0.9, y: 0.4) }),
+        ("haydo_land", { gChar = .haydo; $0.squash = 0.18; $0.headDY = 16; $0.brainDY = -32; $0.brainTilt = 4 }),
+        ("haydo_walk", { gChar = .haydo; $0.walking = true; $0.walkPhase = 1.3; $0.look = CGPoint(x: 1, y: 0.1) }),
+        ("haydo_wave", { gChar = .haydo; $0.waving = true; $0.mouth = 1.12 }),
+        ("haydo_bored", { gChar = .haydo; $0.bored = 1; $0.mouth = 0.78; $0.look = CGPoint(x: -0.6, y: 0.5) }),
+        ("haydo_yawn", { gChar = .haydo; $0.bored = 1; $0.yawn = 1; $0.mouth = 1.3 }),
+        ("haydo_stretch", { gChar = .haydo; $0.stretching = true }),
+        ("haydo_typing", { gChar = .haydo; $0.typing = 1 }),
+        ("haydo_finger", { s in gChar = .haydo; s.anger = 0.75; s.gesture = .finger; s.gestureP = 0.5; s.gestureSide = -1; s.mouth = 1.15 }),
+        ("haydo_rage", { s in gChar = .haydo; s.anger = 1; s.rage = 1; s.mouth = 1.3; s.brainDY = -40 }),
+        ("haydo_dizzy", { gChar = .haydo; $0.dizzy = 1 }),
+        ("haydo_drag", { gChar = .haydo; $0.dragging = true; $0.airborne = true; $0.tilt = 12; $0.mouth = 1.12; $0.brainDY = -18 }),
+        ("haydo_pose", { gChar = .haydo; $0.posing = true; $0.mouth = 1.15 }),
+        ("haydo_sleep", { gChar = .haydo; $0.sleep = 1; $0.mouth = 0.4 }),
+        ("haydo_hover", { gChar = .haydo; $0.brainHover = true; $0.clipCount = 7; $0.hint = "Pano geçmişi · 7" }),
+        ("haydo_angry", { s in gChar = .haydo; s.anger = 0.8; s.stomping = true; s.mouth = 0.5; s.look = CGPoint(x: 0.3, y: 0.3) }),
+        ("haydo_nah", { s in gChar = .haydo; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15 }),
+        ("haydo_hang_head", hanging(.haydo, 455, 200, 22, 40)),
+        ("haydo_hang_foot", hanging(.haydo, 513, 772, -172, -160)),
+        ("haydo_hang_hand", hanging(.haydo, 635, 560, -139, -120))
+]
+
+private let haydoVisitPreviews: [VisitPreview] = [
+        VisitPreview(name: "visit_highfive_haydo_aira", guest: .haydo, host: .aira, setup: { h, g in raiseHand(g, .open); g.gestureSide = 1; raiseHand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
+        VisitPreview(name: "visit_poke_haydo", guest: .haydo, host: .blob, setup: { h, g in raiseHand(g, .point); g.gestureSide = 1; h.tilt = 10; return (CharKind.haydo.def.punchReach, nil) }),
+        // sarılma: her karakterin Pati, Komiser ve Mochi'ye sarılması aşağıdaki döngüde; bunlar diğer ev sahipleri
+        VisitPreview(name: "visit_tantrum", guest: .haydo, host: .blob, setup: { h, g in g.tantrumTime = 1.02; g.anger = 1; h.walking = true; h.walkPhase = 1.6; h.mouth = 1.3; return (220, nil) }),
+        VisitPreview(name: "visit_tantrum_komiser", guest: .haydo, host: .komiser, setup: { h, g in g.tantrumTime = 1.72; g.anger = 1; h.walking = true; h.walkPhase = 3.8; h.mouth = 1.3; return (245, nil) }),
+        VisitPreview(name: "visit_lasso", guest: .haydo, host: .blob, setup: { h, g in g.waving = true; h.markKind = .rope; h.mark = 1; return (kWinW * 0.62, nil) }),
+        VisitPreview(name: "visit_lasso_komiser", guest: .haydo, host: .komiser, setup: { h, g in g.waving = true; h.markKind = .rope; h.mark = 1; return (kWinW * 0.62, nil) })
+]

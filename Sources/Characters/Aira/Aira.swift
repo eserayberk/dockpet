@@ -15,7 +15,8 @@ extension CharacterDef {
             Quirk(act: .heartCatch, title: "Kalp yakalama", duration: 5.0, tick: PetController.tickHeartCatch)],
         moves: [VisitMove(action: .sprinkle, title: "Şeker serp", icon: "sparkles", duration: 3.0, fallback: .heart, run: { c, gu, t in c.guestSprinkle(gu, at: t.at, dt: t.dt, now: t.now) }),
             VisitMove(action: .pinkify, title: "Pembeleştir", icon: "wand.and.stars", duration: 3.4, fallback: .wave, run: { c, gu, t in c.guestPinkify(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })],
-        marks: [.sprinkles: paintSprinklesMark])
+        marks: [.sprinkles: paintSprinklesMark],
+        previews: airaPreviews, visitPreviews: airaVisitPreviews)
 }
 
 // MARK: Tuhaflıklar
@@ -131,3 +132,36 @@ func paintSprinklesMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: M
         sg.fill(Path(roundedRect: CGRect(x: -11, y: -4, width: 22, height: 8), cornerRadius: 4), with: .color(hex(cols[i % cols.count])))
     }
 }
+
+// MARK: Önizlemeler (DockPet --render; art bible 11)
+
+private let airaPreviews: [PosePreview] = [
+        ("aira_idle", { _ in gChar = .aira }),
+        ("aira_twirl", { gChar = .aira; $0.act = .twirl; $0.actP = 0.27 }),
+        ("aira_gum", { gChar = .aira; $0.act = .bubbleGum; $0.actP = 0.55; $0.mouth = 0.5; $0.look = CGPoint(x: 0, y: 0.7) }),
+        ("aira_heart", { gChar = .aira; $0.act = .heartCatch; $0.actP = 0.4; $0.look = CGPoint(x: 0.9, y: -0.3) }),
+        ("aira_catch", { gChar = .aira; $0.act = .heartCatch; $0.actP = 0.63; $0.look = CGPoint(x: 0, y: -0.6); $0.mouth = 1.15 }),
+        ("aira_look", { gChar = .aira; $0.look = CGPoint(x: 0.9, y: 0.4) }),
+        ("aira_drag", { gChar = .aira; $0.dragging = true; $0.airborne = true; $0.tilt = 12; $0.mouth = 1.12; $0.brainDY = -18; $0.brainTilt = -8 }),
+        ("aira_land", { gChar = .aira; $0.squash = 0.18; $0.headDY = 16; $0.brainDY = -32; $0.brainTilt = 4 }),
+        ("aira_walk", { gChar = .aira; $0.walking = true; $0.walkPhase = 1.3; $0.look = CGPoint(x: 1, y: 0.1) }),
+        ("aira_wave", { gChar = .aira; $0.waving = true; $0.mouth = 1.12 }),
+        ("aira_hover", { gChar = .aira; $0.brainHover = true; $0.clipCount = 7; $0.hint = "Pano geçmişi · 7" }),
+        ("aira_bored", { gChar = .aira; $0.bored = 1; $0.mouth = 0.78; $0.look = CGPoint(x: -0.6, y: 0.5) }),
+        ("aira_yawn", { gChar = .aira; $0.bored = 1; $0.yawn = 1; $0.mouth = 1.3 }),
+        ("aira_pose", { gChar = .aira; $0.posing = true; $0.mouth = 1.15 }),
+        ("aira_sleep", { gChar = .aira; $0.sleep = 1; $0.mouth = 0.4 }),
+        ("aira_angry", { s in gChar = .aira; s.anger = 0.8; s.stomping = true; s.mouth = 0.5; s.look = CGPoint(x: 0.3, y: 0.3) }),
+        ("aira_nah", { s in gChar = .aira; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15; s.look = CGPoint(x: 0.8, y: 0.2) }),
+        ("aira_finger", { s in gChar = .aira; s.anger = 0.75; s.gesture = .finger; s.gestureP = 0.5; s.gestureSide = -1; s.mouth = 1.15; s.look = CGPoint(x: -0.8, y: 0.2) }),
+        ("aira_rage", { s in gChar = .aira; s.anger = 1; s.rage = 1; s.mouth = 1.3; s.brainDY = -40 }),
+        ("aira_hang_head", hanging(.aira, 455, 130, 22, 40)),
+        ("aira_hang_foot", hanging(.aira, 500, 780, -172, -160)),
+        ("aira_hang_hand", hanging(.aira, 652, 696, -139, -120))
+]
+
+private let airaVisitPreviews: [VisitPreview] = [
+        VisitPreview(name: "visit_poke_aira", guest: .aira, host: .zombie, setup: { h, g in raiseHand(g, .point); g.gestureSide = 1; h.tilt = 10; return (CharKind.aira.def.punchReach, nil) }),
+        VisitPreview(name: "visit_sprinkle", guest: .aira, host: .fox, setup: { h, g in g.waving = true; h.markKind = .sprinkles; h.mark = 1; h.look = CGPoint(x: 0, y: -0.8); return (kWinW * 0.62, nil) }),
+        VisitPreview(name: "visit_pinkify", guest: .aira, host: .zombie, setup: { h, g in raiseHand(g, .open); g.gestureSide = 1; h.tint = 0.9; h.tintColor = 0xFF8CC6; return (kWinW * 0.62, nil) })
+]

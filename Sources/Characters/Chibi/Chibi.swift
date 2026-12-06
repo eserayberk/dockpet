@@ -17,7 +17,8 @@ extension CharacterDef {
         moves: [VisitMove(action: .giantHeart, title: "Dev Kalp", icon: "heart.circle.fill", duration: 3.6, fallback: .heart, run: { c, gu, t in c.guestGiantHeart(gu, at: t.at, now: t.now, hostHead: t.hostHead) }),
             VisitMove(action: .bakaBaka, title: "Baka Baka", icon: "hand.raised.fill", duration: 2.7, fallback: .fist, run: { c, gu, t in c.guestBakaBaka(gu, at: t.at, dt: t.dt, now: t.now) })],
         marks: [.heartCheeks: paintHeartCheeksMark],
-        props: [.giantHeart: paintGiantHeartProp])
+        props: [.giantHeart: paintGiantHeartProp],
+        previews: chibiPreviews, visitPreviews: chibiVisitPreviews)
 }
 
 /// Kakül: brainTilt kadar dönmüş
@@ -147,4 +148,53 @@ func paintGiantHeartProp(_ g: GraphicsContext, _ pr: VisitProp) {
     let heart = heartShape(.zero, pr.radius)
     g.fill(heart, with: grad(heart, [(0, 0xFFA4CA), (1, 0xE63C83)]))
     g.fill(ellipse(-pr.radius * 0.45, -pr.radius * 0.53, pr.radius * 0.21, pr.radius * 0.09, rot: -26), with: .color(.white.opacity(0.8)))
+}
+
+// MARK: Önizlemeler (DockPet --render; art bible 11)
+
+private let chibiPreviews: [PosePreview] = [
+        ("chibi_idle", { _ in gChar = .chibi }),
+        ("chibi_look", { gChar = .chibi; $0.look = CGPoint(x: 0.9, y: 0.4) }),
+        ("chibi_drag", { gChar = .chibi; $0.dragging = true; $0.airborne = true; $0.tilt = 12; $0.mouth = 1.12; $0.brainDY = -18; $0.brainTilt = -8 }),
+        ("chibi_wave", { gChar = .chibi; $0.waving = true; $0.mouth = 1.12 }),
+        ("chibi_hover", { gChar = .chibi; $0.brainHover = true; $0.clipCount = 7; $0.hint = "Pano geçmişi · 7" }),
+        ("chibi_bored", { gChar = .chibi; $0.bored = 1; $0.mouth = 0.78; $0.look = CGPoint(x: -0.6, y: 0.5) }),
+        ("chibi_sleep", { gChar = .chibi; $0.sleep = 1; $0.mouth = 0.4 }),
+        ("chibi_angry", { s in gChar = .chibi; s.anger = 0.8; s.stomping = true; s.mouth = 0.5; s.look = CGPoint(x: 0.3, y: 0.3) }),
+        ("chibi_nah", { s in gChar = .chibi; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15; s.look = CGPoint(x: 0.8, y: 0.2) }),
+        ("chibi_rage", { s in gChar = .chibi; s.anger = 1; s.rage = 1; s.mouth = 1.3; s.brainDY = -40 }),
+        ("chibi_ribbon", { gChar = .chibi; $0.act = .ribbonTidy; $0.actP = 0.47 }),
+        ("chibi_bow", { gChar = .chibi; $0.act = .shyBow; $0.actP = 0.5; $0.squint = 0.9 }),
+        ("chibi_star", { gChar = .chibi; $0.act = .starPolish; $0.actP = 0.67 }),
+        ("chibi_hang_head", hanging(.chibi, 455, 156, 22, 40)),
+        ("chibi_hang_foot", hanging(.chibi, 522, 780, -172, -160)),
+        ("chibi_hang_hand", hanging(.chibi, 601, 723, -139, -120))
+]
+
+private let chibiVisitPreviews: [VisitPreview] = [
+        VisitPreview(name: "visit_highfive_chibi", guest: .chibi, host: .fox, setup: { h, g in g.highFivePalmY = CharKind.fox.def.highFivePalm.y; raiseHand(g, .open); g.gestureSide = 1; raiseHand(h, .open); h.gestureSide = -1; return (highFiveReach(.chibi, .fox), nil) }),
+        VisitPreview(name: "visit_poke_chibi", guest: .chibi, host: .zombie, setup: { h, g in raiseHand(g, .point); g.gestureSide = 1; h.tilt = 9; return (CharKind.chibi.def.punchReach, nil) }),
+        VisitPreview(name: "visit_highfive_chibi_coco", guest: .chibi, host: .coco, setup: { h, g in raiseHand(g, .open); g.gestureSide = 1; raiseHand(h, .open); h.gestureSide = -1; return (highFiveReach(.chibi, .coco), nil) })
+] + [CharKind.blob, .komiser].flatMap { hk -> [VisitPreview] in
+        var out: [VisitPreview] = []
+        out.append(VisitPreview(name: "visit_giantHeart_\(hk.rawValue)", guest: .chibi, host: hk, setup: { h, g in
+            g.gesture = .open; g.gestureSide = 1; g.gestureP = 0.5
+            let face = petWorld(h, 455, charFX(hk).eyes[0].y)
+            return (kWinW * 0.62, VisitProp(kind: .giantHeart, p: pt(face.x - 72, face.y + 82), radius: 54))
+        }))
+        out.append(VisitPreview(name: "visit_giantHeart_burst_\(hk.rawValue)", guest: .chibi, host: hk, setup: { h, _ in
+            h.markKind = .heartCheeks; h.mark = 1
+            h.fx = [ScreenFx(kind: .hearts, p: petWorld(h, 455, charFX(hk).mouth.y), age: 1.32, life: 1.95, size: 1, color: 0xFF518C)]
+            return (kWinW * 0.62, nil)
+        }))
+        out.append(VisitPreview(name: "visit_bakaBaka_\(hk.rawValue)", guest: .chibi, host: hk, setup: { h, g in
+            let at = chibiTapBeats[1], top = charFX(hk).top
+            g.origin.y = chibiTapLift(at, top: top)
+            g.airborne = true; g.mouth = 1.3; g.gesture = .open; g.gestureSide = 1
+            let crown = petWorld(h, 395, top + 35)
+            g.chibiTapTarget = chibiTapWrist(at, crown: crown, x: h.origin.x + kWinW / 2 - 55, floor: g.origin.y)
+            h.headDY = 6; h.mouth = 1.2
+            return (55, nil)
+        }))
+        return out
 }

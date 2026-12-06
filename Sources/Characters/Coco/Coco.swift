@@ -18,7 +18,8 @@ extension CharacterDef {
             VisitMove(action: .fanCool, title: "Yaprakla yelpazele", icon: "wind", duration: 4.4, fallback: .heart, run: { c, gu, t in c.guestFanCool(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })],
         marks: [.coconut: paintCoconutMark],
         props: [.coconut: paintCoconutProp],
-        speech: cocoSpeak, laugh: ["co", "coco", "co!"])
+        speech: cocoSpeak, laugh: ["co", "coco", "co!"],
+        previews: cocoPreviews, visitPreviews: cocoVisitPreviews)
 }
 
 // MARK: Tuhaflıklar
@@ -167,3 +168,43 @@ func paintCoconutProp(_ g: GraphicsContext, _ pr: VisitProp) {
     for (x, y) in [(-3.0, -13.0), (3.0, -13.0), (0.0, -8.5)] as [(CGFloat, CGFloat)] { g.fill(ellipse(x, y, 1.6, 1.6), with: .color(hex(0x3E2412))) }
     g.fill(ellipse(-4, -15, 2.4, 1.6, rot: -30), with: .color(.white.opacity(0.6)))
 }
+
+// MARK: Önizlemeler (DockPet --render; art bible 11)
+
+private let coconutThrow: MoveSetup = { h, g in
+    g.stretching = true; g.look = CGPoint(x: 0.6, y: 0); g.mouth = 1.3; h.markKind = .coconut; h.mark = 1; h.squint = 0.6; h.dizzy = 1; h.squash = 0.12
+    return (kWinW * 0.62, nil) }
+
+private let fanCool: MoveSetup = { h, g in
+    g.act = .cocoRuffle; g.actP = 0.45; g.squint = 0.5; h.tilt = 11; h.squint = 0.7; h.mouth = 1.15
+    return (120, nil) }
+
+private let cocoPreviews: [PosePreview] = [
+        ("coco_idle", { _ in gChar = .coco }),
+        ("coco_look", { gChar = .coco; $0.look = CGPoint(x: 0.9, y: 0.4) }),
+        ("coco_drag", { gChar = .coco; $0.dragging = true; $0.airborne = true; $0.tilt = 12; $0.mouth = 1.3; $0.brainDY = -18; $0.brainTilt = -8 }),
+        ("coco_wave", { gChar = .coco; $0.waving = true; $0.mouth = 1.12 }),
+        ("coco_hover", { gChar = .coco; $0.brainHover = true; $0.clipCount = 7; $0.hint = "Pano geçmişi · 7" }),
+        ("coco_bored", { gChar = .coco; $0.bored = 1; $0.mouth = 0.78; $0.look = CGPoint(x: -0.6, y: 0.5) }),
+        ("coco_sleep", { gChar = .coco; $0.sleep = 1; $0.mouth = 0.4 }),
+        ("coco_angry", { s in gChar = .coco; s.anger = 0.8; s.stomping = true; s.mouth = 0.5; s.look = CGPoint(x: 0.3, y: 0.3) }),
+        ("coco_nah", { s in gChar = .coco; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15 }),
+        ("coco_rage", { s in gChar = .coco; s.anger = 1; s.rage = 1; s.mouth = 1.3; s.brainDY = -40 }),
+        ("coco_bonk_up", { gChar = .coco; $0.act = .cocoCoconutBonk; $0.actP = 0.2; $0.look = CGPoint(x: 0, y: -1) }),
+        ("coco_bonk", { gChar = .coco; $0.act = .cocoCoconutBonk; $0.actP = 0.45; $0.mouth = 1.3 }),
+        ("coco_bonk_roll", { gChar = .coco; $0.act = .cocoCoconutBonk; $0.actP = 0.9 }),
+        ("coco_ruffle", { gChar = .coco; $0.act = .cocoRuffle; $0.actP = 0.45 }),
+        ("coco_flamingo", { gChar = .coco; $0.act = .cocoFlamingo; $0.actP = 0.5; $0.look = CGPoint(x: 0, y: 0.6) }),
+        ("coco_flamingo_fall", { gChar = .coco; $0.act = .cocoFlamingo; $0.actP = 0.83; $0.mouth = 1.3 }),
+        ("coco_mouth_04", { gChar = .coco; $0.mouth = 0.4 }),
+        ("coco_mouth_13", { gChar = .coco; $0.mouth = 1.3 })
+]
+
+private let cocoVisitPreviews: [VisitPreview] = [
+        VisitPreview(name: "visit_coconut", guest: .coco, host: .blob, setup: coconutThrow),
+        VisitPreview(name: "visit_coconut_komiser", guest: .coco, host: .komiser, setup: coconutThrow),
+        VisitPreview(name: "visit_fan", guest: .coco, host: .blob, setup: fanCool),
+        VisitPreview(name: "visit_fan_komiser", guest: .coco, host: .komiser, setup: fanCool),
+        VisitPreview(name: "visit_highfive_coco_fox", guest: .coco, host: .fox, setup: { h, g in raiseHand(g, .open); g.gestureSide = 1; raiseHand(h, .open); h.gestureSide = -1; return (highFiveReach(.coco, .fox), nil) }),
+        VisitPreview(name: "visit_poke_coco", guest: .coco, host: .aira, setup: { h, g in raiseHand(g, .point); g.gestureSide = 1; h.tilt = 10; return (CharKind.coco.def.punchReach, nil) })
+]

@@ -16,7 +16,8 @@ extension CharacterDef {
         moves: [VisitMove(action: .ticket, title: "Ceza kes", icon: "doc.text.fill", duration: 3.2, fallback: .dance, run: { c, gu, t in c.guestTicket(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
             VisitMove(action: .freeze, title: "Dur!", icon: "exclamationmark.octagon.fill", duration: 3.0, fallback: .dance, run: { c, gu, t in c.guestFreeze(gu, at: t.at, dt: t.dt, now: t.now) })],
         marks: [.ticket: paintTicketMark],
-        props: [.ticket: paintTicketProp])
+        props: [.ticket: paintTicketProp],
+        previews: komiserPreviews, visitPreviews: komiserVisitPreviews)
 }
 
 /// Tepe lambası (çizim KK.k ile büyütülmüş: 231 × 120 → 300 × 156)
@@ -136,3 +137,38 @@ func paintTicketProp(_ g: GraphicsContext, _ pr: VisitProp) {
     g.fill(Path(CGRect(x: -9, y: -11, width: 18, height: 4)), with: .color(hex(0xF5C02E)))
     for y in [-2.0, 3.0, 8.0] as [CGFloat] { g.fill(Path(CGRect(x: -6, y: y, width: 12, height: 1.6)), with: .color(hex(0xB23A1E, 0.7))) }
 }
+
+// MARK: Önizlemeler (DockPet --render; art bible 11)
+
+private let komiserPreviews: [PosePreview] = [
+        ("komiser_siren", { gChar = .komiser; $0.act = .sirenTest; $0.actP = 0.4; $0.mouth = 1.1 }),
+        ("komiser_scan", { gChar = .komiser; $0.act = .scan; $0.actP = 0.3 }),
+        ("komiser_salute", { gChar = .komiser; $0.act = .salute; $0.actP = 0.5 }),
+        ("komiser_idle", { _ in gChar = .komiser }),
+        ("komiser_look", { gChar = .komiser; $0.look = CGPoint(x: 0.9, y: 0.4) }),
+        ("komiser_land", { gChar = .komiser; $0.squash = 0.18; $0.headDY = 16; $0.brainDY = -32; $0.brainTilt = 4 }),
+        ("komiser_walk", { gChar = .komiser; $0.walking = true; $0.walkPhase = 1.3; $0.look = CGPoint(x: 1, y: 0.1) }),
+        ("komiser_wave", { gChar = .komiser; $0.waving = true; $0.mouth = 1.12 }),
+        ("komiser_bored", { gChar = .komiser; $0.bored = 1; $0.mouth = 0.78; $0.look = CGPoint(x: -0.6, y: 0.5) }),
+        ("komiser_yawn", { gChar = .komiser; $0.bored = 1; $0.yawn = 1; $0.mouth = 1.3 }),
+        ("komiser_stretch", { gChar = .komiser; $0.stretching = true }),
+        ("komiser_typing", { gChar = .komiser; $0.typing = 1 }),
+        ("komiser_finger", { s in gChar = .komiser; s.anger = 0.75; s.gesture = .finger; s.gestureP = 0.5; s.gestureSide = -1; s.mouth = 1.15 }),
+        ("komiser_rage", { s in gChar = .komiser; s.anger = 1; s.rage = 1; s.mouth = 1.3; s.brainDY = -40 }),
+        ("komiser_dizzy", { gChar = .komiser; $0.dizzy = 1 }),
+        ("komiser_drag", { gChar = .komiser; $0.dragging = true; $0.airborne = true; $0.tilt = 12; $0.mouth = 1.12; $0.brainDY = -18 }),
+        ("komiser_pose", { gChar = .komiser; $0.posing = true; $0.mouth = 1.15 }),
+        ("komiser_sleep", { gChar = .komiser; $0.sleep = 1; $0.mouth = 0.4 }),
+        ("komiser_hover", { gChar = .komiser; $0.brainHover = true; $0.clipCount = 7; $0.hint = "Pano geçmişi · 7" }),
+        ("komiser_angry", { s in gChar = .komiser; s.anger = 0.8; s.stomping = true; s.mouth = 0.5; s.look = CGPoint(x: 0.3, y: 0.3) }),
+        ("komiser_nah", { s in gChar = .komiser; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15 }),
+        ("komiser_hang_head", hanging(.komiser, 455, 200, 22, 40)),
+        ("komiser_hang_foot", hanging(.komiser, 500, 780, -172, -160)),
+        ("komiser_hang_hand", hanging(.komiser, 640, 720, -139, -120))
+]
+
+private let komiserVisitPreviews: [VisitPreview] = [
+        VisitPreview(name: "visit_hug_komiser_zombie", guest: .komiser, host: .zombie, setup: hugBoth),
+        VisitPreview(name: "visit_ticket", guest: .komiser, host: .blob, setup: { h, _ in h.markKind = .ticket; h.mark = 1; return (kWinW * 0.62, nil) }),
+        VisitPreview(name: "visit_freeze", guest: .komiser, host: .pati, setup: { h, g in g.act = .sirenTest; g.actP = 0.4; h.frozen = 1; return (kWinW * 0.62, nil) })
+]

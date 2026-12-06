@@ -16,7 +16,8 @@ extension CharacterDef {
         moves: [VisitMove(action: .snowDive, title: "Kar dalışı", icon: "snowflake", duration: 3.4, fallback: .dance, run: { c, gu, t in c.guestSnowDive(gu, at: t.at, dt: t.dt, now: t.now) }),
             VisitMove(action: .tailTickle, title: "Gıdıkla", icon: "wind", duration: 2.8, fallback: .dance, run: { c, gu, t in c.guestTickle(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })],
         marks: [.snow: paintSnowMark],
-        props: [.tail: paintTailProp])
+        props: [.tail: paintTailProp],
+        previews: foxPreviews, visitPreviews: foxVisitPreviews)
 }
 
 // MARK: Tuhaflıklar
@@ -141,3 +142,32 @@ func paintTailProp(_ g: GraphicsContext, _ pr: VisitProp) {
     g.fill(ellipse(0, 0, 22, 9), with: .color(hex(0xFF8A2E)))
     g.fill(ellipse(15, 0, 9, 7), with: .color(hex(0xFFF6EA)))
 }
+
+// MARK: Önizlemeler (DockPet --render; art bible 11)
+
+private let foxPreviews: [PosePreview] = [
+        ("fox_idle", { _ in gChar = .fox }),
+        ("fox_look", { gChar = .fox; $0.look = CGPoint(x: 0.9, y: 0.4) }),
+        ("fox_drag", { gChar = .fox; $0.dragging = true; $0.airborne = true; $0.tilt = 12; $0.mouth = 1.12; $0.brainDY = -18; $0.brainTilt = -8 }),
+        ("fox_wave", { gChar = .fox; $0.waving = true; $0.mouth = 1.12 }),
+        ("fox_hover", { gChar = .fox; $0.brainHover = true; $0.clipCount = 7; $0.hint = "Pano geçmişi · 7" }),
+        ("fox_bored", { gChar = .fox; $0.bored = 1; $0.mouth = 0.78; $0.look = CGPoint(x: -0.6, y: 0.5) }),
+        ("fox_sleep", { gChar = .fox; $0.sleep = 1; $0.mouth = 0.4 }),
+        ("fox_angry", { s in gChar = .fox; s.anger = 0.8; s.stomping = true; s.mouth = 0.5; s.look = CGPoint(x: 0.3, y: 0.3) }),
+        ("fox_nah", { s in gChar = .fox; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15 }),
+        ("fox_rage", { s in gChar = .fox; s.anger = 1; s.rage = 1; s.mouth = 1.3; s.brainDY = -40 }),
+        ("fox_chase", { gChar = .fox; $0.act = .tailChase; $0.actP = 0.3; $0.mouth = 1.12; $0.look = CGPoint(x: 1, y: 0.7) }),
+        ("fox_crouch", { gChar = .fox; $0.act = .pounce; $0.actP = 0.2; $0.look = CGPoint(x: 0.2, y: 1) }),
+        ("fox_jump", { gChar = .fox; $0.act = .pounce; $0.actP = 0.38; $0.mouth = 1.2 }),
+        ("fox_dive", { gChar = .fox; $0.act = .pounce; $0.actP = 0.62 }),
+        ("fox_howl", { gChar = .fox; $0.act = .howl; $0.actP = 0.5; $0.look = CGPoint(x: 0, y: -1) })
+]
+
+private let foxVisitPreviews: [VisitPreview] = [
+        VisitPreview(name: "visit_poke_fox", guest: .fox, host: .komiser, setup: { h, g in raiseHand(g, .point); g.gestureSide = 1; h.tilt = 10; return (CharKind.fox.def.punchReach, nil) }),
+        VisitPreview(name: "visit_snow", guest: .fox, host: .zombie, setup: { h, g in g.act = .pounce; g.actP = 0.75; h.markKind = .snow; h.mark = 1; return (120, nil) }),
+        VisitPreview(name: "visit_tickle", guest: .fox, host: .blob, setup: { h, _ in
+            h.squint = 0.6
+            let f = pt(900 * 0.55 + kWinW / 2, kFootPad + svgHeight((charFX(.blob).eyes[0].y * 2 + charFX(.blob).mouth.y) / 3))
+            return (110, VisitProp(kind: .tail, p: pt(f.x - 26, f.y - 6), rot: 180)) })
+]

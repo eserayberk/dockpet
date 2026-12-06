@@ -20,7 +20,8 @@ extension CharacterDef {
             VisitMove(action: .eggBarrage, title: "Yumurta taraması", icon: "circle.grid.3x3.fill", duration: 3.4, fallback: .fist, run: { c, gu, t in c.guestEggBarrage(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
             VisitMove(action: .flyKick, title: "Uçan tekme", icon: "figure.kickboxing", duration: 2.6, fallback: .fist, run: { c, gu, t in c.guestFlyKick(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) })],
         marks: [.yolk: paintYolkMark, .feathers: paintFeathersMark],
-        props: [.egg: paintEggProp])   // yalnız ziyarette oynar
+        props: [.egg: paintEggProp],
+        previews: bidikPreviews, visitPreviews: bidikVisitPreviews)   // yalnız ziyarette oynar
 }
 
 // MARK: Tuhaflıklar
@@ -259,3 +260,56 @@ func paintEggProp(_ g: GraphicsContext, _ pr: VisitProp) {
     g.stroke(ellipse(0, -9, 7, 9), with: .color(hex(0xC9A57A)), lineWidth: 1.2)
     g.fill(ellipse(-2, -12, 2, 2.6), with: .color(.white.opacity(0.9)))
 }
+
+// MARK: Önizlemeler (DockPet --render; art bible 11)
+
+private let eggToss: MoveSetup = { h, g in
+    g.waving = true; h.markKind = .yolk; h.mark = 1; h.squint = 0.6
+    return (kWinW * 0.62, VisitProp(kind: .egg, p: pt(eggX + (770 - kSvgFootX) * kScale, kFootPad + svgHeight(310)), rot: 8)) }
+
+private let eggBarrage: MoveSetup = { h, g in
+    g.act = .eggGun; g.actP = 0.5; g.aimSide = 1; g.anger = 0.4; g.mouth = 1.2; g.squint = 0.4; h.markKind = .yolk; h.mark = 1; h.squint = 0.7
+    let hand = BidikEggs.hand(side: 1), from = pt(eggX + (hand.x - kSvgFootX) * kScale, kFootPad + svgHeight(hand.y))
+    let to = pt(900 * 0.55 + kWinW / 2 - 30, kFootPad + svgHeight(charFX(h.charOverride ?? .blob).eyes[0].y))
+    for (i, u) in ([0.3, 0.55, 0.8] as [CGFloat]).enumerated() {                // uçuştaki yumurtalar (tam ekran katmanı)
+        var q = Particle(kind: .shot, p: pt(from.x + (to.x - from.x) * u, from.y + (to.y - from.y) * u), v: .zero, life: 1, size: 1, color: 0)
+        q.wide = true; q.age = 0.1 * CGFloat(i)
+        h.particles.append(q)
+    }
+    return (kWinW * 0.62, nil) }
+
+private let bidikPreviews: [PosePreview] = [
+        ("bidik_idle", { _ in gChar = .bidik }),
+        ("bidik_look", { gChar = .bidik; $0.look = CGPoint(x: 0.9, y: 0.4) }),
+        ("bidik_drag", { gChar = .bidik; $0.dragging = true; $0.airborne = true; $0.tilt = 12; $0.mouth = 1.3; $0.brainDY = -18; $0.brainTilt = -8 }),
+        ("bidik_wave", { gChar = .bidik; $0.waving = true; $0.mouth = 1.12 }),
+        ("bidik_hover", { gChar = .bidik; $0.brainHover = true; $0.clipCount = 7; $0.hint = "Pano geçmişi · 7" }),
+        ("bidik_bored", { gChar = .bidik; $0.bored = 1; $0.mouth = 0.78; $0.look = CGPoint(x: -0.6, y: 0.5) }),
+        ("bidik_sleep", { gChar = .bidik; $0.sleep = 1; $0.mouth = 0.4 }),
+        ("bidik_angry", { s in gChar = .bidik; s.anger = 0.8; s.stomping = true; s.mouth = 0.5; s.look = CGPoint(x: 0.3, y: 0.3) }),
+        ("bidik_nah", { s in gChar = .bidik; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15 }),
+        ("bidik_rage", { s in gChar = .bidik; s.anger = 1; s.rage = 1; s.mouth = 1.3; s.brainDY = -40 }),
+        ("bidik_egg", { gChar = .bidik; $0.act = .layEgg; $0.actP = 0.75; $0.mouth = 1.15; $0.look = CGPoint(x: 0, y: 1) }),
+        ("bidik_squat", { gChar = .bidik; $0.act = .layEgg; $0.actP = 0.35; $0.squint = 0.85; $0.mouth = 0.5 }),
+        ("bidik_flap", { gChar = .bidik; $0.act = .flapPanic; $0.actP = 0.4; $0.mouth = 1.3 }),
+        ("bidik_pushup", { gChar = .bidik; $0.act = .pushUps; $0.actP = 0.219; $0.squint = 0.5; $0.mouth = 0.6; $0.look = CGPoint(x: 0, y: 0.3) }),
+        ("bidik_pushup_up", { gChar = .bidik; $0.act = .pushUps; $0.actP = 0.15; $0.look = CGPoint(x: 0, y: 0.3) }),
+        ("bidik_pushup_drop", { gChar = .bidik; $0.act = .pushUps; $0.actP = 0.1 }),
+        ("bidik_gun", { gChar = .bidik; $0.act = .eggGun; $0.actP = 0.5; $0.aimSide = 1; $0.anger = 0.4; $0.mouth = 1.2; $0.squint = 0.4 }),
+        ("bidik_throw", { gChar = .bidik; $0.act = .eggGun; $0.actP = 0.399; $0.aimSide = 1; $0.anger = 0.4; $0.mouth = 1.2; $0.squint = 0.4 }),   // yumurtayı bırakma anı: kanat en açıkta
+        ("bidik_kick", { gChar = .bidik; $0.act = .flyKick; $0.actP = 0.52; $0.aimSide = 1; $0.anger = 0.6; $0.mouth = 1.3 }),
+        ("bidik_peck", { gChar = .bidik; $0.act = .groundPeck; $0.actP = 0.47; $0.look = CGPoint(x: 0, y: 1) })
+]
+
+private let bidikVisitPreviews: [VisitPreview] = [
+        VisitPreview(name: "visit_egg", guest: .bidik, host: .blob, setup: eggToss),
+        VisitPreview(name: "visit_egg_haydo", guest: .bidik, host: .haydo, setup: eggToss),
+        VisitPreview(name: "visit_egg_komiser", guest: .bidik, host: .komiser, setup: eggToss),
+        VisitPreview(name: "visit_eggbarrage", guest: .bidik, host: .blob, setup: eggBarrage),
+        VisitPreview(name: "visit_eggbarrage_komiser", guest: .bidik, host: .komiser, setup: eggBarrage),
+        VisitPreview(name: "visit_flykick", guest: .bidik, host: .komiser, setup: { h, g in g.act = .flyKick; g.actP = 0.52; g.aimSide = 1; g.anger = 0.6; h.tilt = 14; h.mouth = 1.3; return (95, nil) }),
+        VisitPreview(name: "visit_peck", guest: .bidik, host: .komiser, setup: { h, g in g.act = .groundPeck; g.actP = 0.47; g.anger = 0.5; h.markKind = .feathers; h.mark = 1; h.tilt = 6; return (78, nil) }),
+        VisitPreview(name: "visit_peck_blob", guest: .bidik, host: .blob, setup: { h, g in g.act = .groundPeck; g.actP = 0.47; g.anger = 0.5; h.markKind = .feathers; h.mark = 1; return (78, nil) }),
+        VisitPreview(name: "visit_highfive_bidik_haydo", guest: .bidik, host: .haydo, setup: { h, g in raiseHand(g, .open); g.gestureSide = 1; raiseHand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
+        VisitPreview(name: "visit_poke_bidik", guest: .bidik, host: .aira, setup: { h, g in raiseHand(g, .point); g.gestureSide = 1; h.tilt = 10; return (CharKind.bidik.def.punchReach, nil) })
+]

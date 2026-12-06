@@ -20,7 +20,8 @@ extension CharacterDef {
         moves: [VisitMove(action: .caneSwing, title: caneQuirk.title, icon: "figure.cane", duration: caneQuirk.duration, fallback: .fist, run: { c, gu, t in c.guestFosterStrike(gu, act: .caneSwing, at: t.at, dt: t.dt, now: t.now) }),
             VisitMove(action: .fosterKick, title: kickQuirk.title, icon: "figure.kickboxing", duration: kickQuirk.duration, fallback: .fist, run: { c, gu, t in c.guestFosterStrike(gu, act: .fosterKick, at: t.at, dt: t.dt, now: t.now) })],
         marks: [.impactStars: paintImpactStarsMark],
-        drawOverHost: fosterOverHost)
+        drawOverHost: fosterOverHost,
+        previews: fosterPreviews, visitPreviews: fosterVisitPreviews)
 }
 
 /// Topuz: çizerken kaydedilen dönüşümle (pencere → topuz) test edilir
@@ -111,4 +112,48 @@ func fosterOverHost(_ g: inout GraphicsContext, size: CGSize, t: Double, guest: 
     let x: CGFloat = guest.aimSide > 0 ? mid + outer : 0
     g.clip(to: Path(CGRect(x: x, y: 0, width: max(0, mid - outer), height: size.height)))
     drawFoster(&g, size: size, t: t, s: guest)
+}
+
+// MARK: Önizlemeler (DockPet --render; art bible 11)
+
+private let fosterPreviews: [PosePreview] = [
+        ("foster_idle", { _ in gChar = .foster }),
+        ("foster_look", { gChar = .foster; $0.look = CGPoint(x: 0.9, y: 0.4) }),
+        ("foster_wave", { gChar = .foster; $0.waving = true; $0.mouth = 1.12 }),
+        ("foster_bored", { gChar = .foster; $0.bored = 1; $0.mouth = 0.78; $0.look = CGPoint(x: -0.6, y: 0.5) }),
+        ("foster_rage", { s in gChar = .foster; s.anger = 1; s.rage = 1; s.mouth = 1.3; s.brainDY = -40 }),
+        ("foster_drag", { gChar = .foster; $0.dragging = true; $0.airborne = true; $0.tilt = 12; $0.mouth = 1.12; $0.brainDY = -18 }),
+        ("foster_sleep", { gChar = .foster; $0.sleep = 1; $0.mouth = 0.4 }),
+        ("foster_hover", { gChar = .foster; $0.brainHover = true; $0.clipCount = 7; $0.hint = "Pano geçmişi · 7" }),
+        ("foster_angry", { s in gChar = .foster; s.anger = 0.8; s.stomping = true; s.mouth = 0.5; s.look = CGPoint(x: 0.3, y: 0.3) }),
+        ("foster_nah", { s in gChar = .foster; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15 }),
+        ("foster_cane_windup", { gChar = .foster; $0.act = .caneSwing; $0.actP = 0.34 }),
+        ("foster_cane", { gChar = .foster; $0.act = .caneSwing; $0.actP = 0.48 }),
+        ("foster_kick", { gChar = .foster; $0.act = .fosterKick; $0.actP = 0.50 }),
+        ("foster_specs", { gChar = .foster; $0.act = .adjustSpecs; $0.actP = 0.50 }),
+        ("foster_mouth_04", { gChar = .foster; $0.mouth = 0.4 }),
+        ("foster_mouth_13", { gChar = .foster; $0.mouth = 1.3 }),
+        ("foster_hang_head", hanging(.foster, 455, 176, 22, 40)),
+        ("foster_hang_foot", hanging(.foster, 554, 781, -172, -160)),
+        ("foster_hang_hand", hanging(.foster, 479, 647, -139, -120))
+]
+
+private let fosterVisitPreviews: [VisitPreview] = [
+        VisitPreview(name: "visit_highfive_foster", guest: .foster, host: .fox, setup: { h, g in g.highFivePalmY = CharKind.fox.def.highFivePalm.y; raiseHand(g, .open); g.gestureSide = 1; raiseHand(h, .open); h.gestureSide = -1; return (highFiveReach(.foster, .fox), nil) }),
+        VisitPreview(name: "visit_poke_foster", guest: .foster, host: .aira, setup: { h, g in raiseHand(g, .point); g.gestureSide = 1; h.tilt = 9; return (CharKind.foster.def.punchReach, nil) })
+] + [CharKind.blob, .komiser].flatMap { hk -> [VisitPreview] in
+        var out: [VisitPreview] = []
+        for act in [PetAct.caneSwing, .fosterKick] {
+            out.append(VisitPreview(name: "visit_\(act.rawValue)_\(hk.rawValue)", guest: .foster, host: hk, setup: { h, g in
+                let contact = FosterArt.contact(act, host: charFX(hk))
+                g.act = act; g.actP = 0.48; g.aimSide = 1; g.fosterCheekY = contact.y
+                if act == .fosterKick {
+                    g.origin.y = FosterArt.kickHeight(g.actP, cheekY: contact.y) * kScale
+                    g.airborne = true
+                }
+                h.slapSide = -1; h.markKind = .impactStars; h.mark = 1; h.mouth = 1.3
+                return (contact.reach, nil)
+            }))
+        }
+        return out
 }

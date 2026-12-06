@@ -16,7 +16,8 @@ extension CharacterDef {
         moves: [VisitMove(action: .yarnRoll, title: "Yumak yuvarla", icon: "circle.circle.fill", duration: 3.2, fallback: .heart, run: { c, gu, t in c.guestYarn(gu, at: t.at, dt: t.dt, now: t.now) }),
             VisitMove(action: .rub, title: "Sürtün", icon: "cat.fill", duration: 3.2, fallback: .heart, run: { c, gu, t in c.guestRub(gu, at: t.at, dt: t.dt, now: t.now) })],
         marks: [.yarn: paintYarnMark, .fur: paintFurMark],
-        props: [.yarn: paintYarnProp])
+        props: [.yarn: paintYarnProp],
+        previews: patiPreviews, visitPreviews: patiVisitPreviews)
 }
 
 // MARK: Tuhaflıklar
@@ -142,3 +143,39 @@ func paintYarnProp(_ g: GraphicsContext, _ pr: VisitProp) {
         g.stroke(c, with: .color(hex(0x9A72F0)), lineWidth: 1.6)
     }
 }
+
+// MARK: Önizlemeler (DockPet --render; art bible 11)
+
+private let patiPreviews: [PosePreview] = [
+        ("pati_groom", { gChar = .pati; $0.act = .groom; $0.actP = 0.3; $0.squint = 0.6 }),
+        ("pati_purr", { gChar = .pati; $0.act = .purr; $0.actP = 0.5; $0.squint = 0.92 }),
+        ("pati_stretch", { gChar = .pati; $0.act = .catStretch; $0.actP = 0.47; $0.mouth = 1.3; $0.squint = 0.95 }),
+        ("pati_idle", { _ in gChar = .pati }),
+        ("pati_look", { gChar = .pati; $0.look = CGPoint(x: 0.9, y: 0.4) }),
+        ("pati_land", { gChar = .pati; $0.squash = 0.18; $0.headDY = 16; $0.brainDY = -32; $0.brainTilt = 4 }),
+        ("pati_walk", { gChar = .pati; $0.walking = true; $0.walkPhase = 1.3; $0.look = CGPoint(x: 1, y: 0.1) }),
+        ("pati_wave", { gChar = .pati; $0.waving = true; $0.mouth = 1.12 }),
+        ("pati_bored", { gChar = .pati; $0.bored = 1; $0.mouth = 0.78; $0.look = CGPoint(x: -0.6, y: 0.5) }),
+        ("pati_yawn", { gChar = .pati; $0.bored = 1; $0.yawn = 1; $0.mouth = 1.3 }),
+        ("pati_stretch", { gChar = .pati; $0.stretching = true }),
+        ("pati_typing", { gChar = .pati; $0.typing = 1 }),
+        ("pati_finger", { s in gChar = .pati; s.anger = 0.75; s.gesture = .finger; s.gestureP = 0.5; s.gestureSide = -1; s.mouth = 1.15 }),
+        ("pati_rage", { s in gChar = .pati; s.anger = 1; s.rage = 1; s.mouth = 1.3; s.brainDY = -40 }),
+        ("pati_dizzy", { gChar = .pati; $0.dizzy = 1 }),
+        ("pati_drag", { gChar = .pati; $0.dragging = true; $0.airborne = true; $0.tilt = 12; $0.mouth = 1.12; $0.brainDY = -18 }),
+        ("pati_pose", { gChar = .pati; $0.posing = true; $0.mouth = 1.15 }),
+        ("pati_sleep", { gChar = .pati; $0.sleep = 1; $0.mouth = 0.4 }),
+        ("pati_hover", { gChar = .pati; $0.brainHover = true; $0.clipCount = 7; $0.hint = "Pano geçmişi · 7" }),
+        ("pati_angry", { s in gChar = .pati; s.anger = 0.8; s.stomping = true; s.mouth = 0.5; s.look = CGPoint(x: 0.3, y: 0.3) }),
+        ("pati_nah", { s in gChar = .pati; s.anger = 0.75; s.gesture = .nah; s.gestureP = 0.5; s.gestureSide = 1; s.mouth = 1.15 }),
+        ("pati_hang_head", hanging(.pati, 455, 260, 22, 40)),
+        ("pati_hang_foot", hanging(.pati, 517, 770, -172, -160)),
+        ("pati_hang_hand", hanging(.pati, 571, 722, -139, -120))
+]
+
+private let patiVisitPreviews: [VisitPreview] = [
+        VisitPreview(name: "visit_highfive_pati_fox", guest: .pati, host: .fox, setup: { h, g in raiseHand(g, .open); g.gestureSide = 1; raiseHand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
+        VisitPreview(name: "visit_hug_pati_fox", guest: .pati, host: .fox, setup: hugBoth),
+        VisitPreview(name: "visit_yarn", guest: .pati, host: .aira, setup: { h, _ in h.markKind = .yarn; h.mark = 1; return (kWinW * 0.62, nil) }),
+        VisitPreview(name: "visit_rub", guest: .pati, host: .komiser, setup: { h, g in g.tilt = 10; g.squint = 0.8; h.markKind = .fur; h.mark = 1; return (kHugReach, nil) })
+]

@@ -16,7 +16,8 @@ extension CharacterDef {
         moves: [VisitMove(action: .bite, title: "Isır", icon: "mouth.fill", duration: 2.8, fallback: .fist, run: { c, gu, t in c.guestBite(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
             VisitMove(action: .flies, title: "Sinek bırak", icon: "ant.fill", duration: 3.2, fallback: .heart, run: { c, gu, t in c.guestFlies(gu, at: t.at, dt: t.dt, now: t.now) })],
         marks: [.bite: paintBiteMark],
-        drawLayer: drawFlies)
+        drawLayer: drawFlies,
+        previews: zombiePreviews, visitPreviews: zombieVisitPreviews)
 }
 
 // MARK: Tuhaflıklar
@@ -136,3 +137,21 @@ func paintBiteMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAn
                with: .color(hex(0xB0203A, 0.75)))
     }
 }
+
+// MARK: Önizlemeler (DockPet --render; art bible 11)
+
+private let zombiePreviews: [PosePreview] = [
+        ("act_ear_fall", { $0.act = .earDrop; $0.actP = 0.35; $0.look = CGPoint(x: -0.9, y: 0.9); $0.mouth = 1.15 }),
+        ("act_ear_carry", { $0.act = .earDrop; $0.actP = 0.66; $0.look = CGPoint(x: -0.8, y: -0.6) }),
+        ("act_sneeze_build", { $0.act = .sneeze; $0.actP = 0.42; $0.squint = 0.9; $0.mouth = 1.2 }),
+        ("act_sneeze", { $0.act = .sneeze; $0.actP = 0.7; $0.mouth = 0.6 }),
+        ("act_fly", { $0.act = .flyCatch; $0.actP = 0.43; $0.look = CGPoint(x: 1, y: 0) })
+]
+
+private let zombieVisitPreviews: [VisitPreview] = [
+        VisitPreview(name: "visit_highfive_zombie_aira", guest: .zombie, host: .aira, setup: { h, g in raiseHand(g, .open); g.gestureSide = 1; raiseHand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
+        VisitPreview(name: "visit_poke_zombie", guest: .zombie, host: .blob, setup: { h, g in raiseHand(g, .point); g.gestureSide = 1; h.tilt = 10; return (CharKind.zombie.def.punchReach, nil) }),
+        VisitPreview(name: "visit_hug_zombie_aira", guest: .zombie, host: .aira, setup: hugBoth),
+        VisitPreview(name: "visit_bite", guest: .zombie, host: .aira, setup: { h, g in g.stretching = true; g.mouth = 1.3; h.tint = 0.9; h.tintColor = 0x7FD13B; h.markKind = .bite; h.mark = 1; return (84, nil) }),
+        VisitPreview(name: "visit_flies", guest: .zombie, host: .komiser, setup: { h, _ in h.swarm = 1; return (kWinW * 0.62, nil) })
+]
