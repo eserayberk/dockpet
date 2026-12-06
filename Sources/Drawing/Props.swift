@@ -119,5 +119,5 @@ func paintPieProp(_ g: GraphicsContext, _ pr: VisitProp) {
 
 /// bomba oyunu (fitili tam)
 func paintBombProp(_ g: GraphicsContext, _ pr: VisitProp) {
-    drawBomb(g, fuse: 1, t: CACurrentMediaTime())
+    drawBomb(g, fuse: 1, t: gRenderingPreviews ? 1 : CACurrentMediaTime())     // --render: saat sabit, önizleme her çalıştırmada aynı
 }

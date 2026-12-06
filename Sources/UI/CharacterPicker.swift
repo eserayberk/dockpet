@@ -106,7 +106,7 @@ struct CharChip: View {
                         gSize = 1
                         still.charOverride = kind
                         still.squash = hover ? CGFloat(sin(tl.date.timeIntervalSinceReferenceDate * 9)) * 0.03 : 0
-                        renderScene(&g, size: CGSize(width: kWinW, height: kWinH), t: tl.date.timeIntervalSinceReferenceDate, s: still)
+                        renderScene(&g, size: CGSize(width: kWinW, height: kWinH), t: gRenderingPreviews ? 1 : tl.date.timeIntervalSinceReferenceDate, s: still)   // --render: saat sabit
                         gSize = saved
                     }
                     .frame(width: kWinW, height: kWinH)

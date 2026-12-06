@@ -233,6 +233,7 @@ func renderPreviews(to dir: String) {
         let s = PetState()
         gSize = 1
         gChar = .zombie
+        gRandom = PetRandom(name)                                        // parçacık tohumları her çalıştırmada aynı
         setup(s)
         var wall = walls.first { name.hasSuffix($0.key) }?.value
         if name.hasSuffix("win_lean") { wall?.minX = half + gChar.def.bodyHalf * 0.85 }
@@ -254,10 +255,11 @@ func renderPreviews(to dir: String) {
         s.anger = 1; s.rage = 1; s.mouth = 1.3
         s.origin = pt(w / 2 - kWinW / 2, 0)
         s.fx = [ScreenFx(kind: .vignette, p: .zero, age: 0.6, life: 2.4, size: 1, color: 0xFF2A1F)]
+        gRandom = PetRandom("screen_rage")
         for i in 0..<40 {
             let a = CGFloat(i) / 40 * .pi
-            var q = Particle(kind: .spark, p: pt(w / 2 + cos(a) * .random(in: 120...420), 30 + sin(a) * .random(in: 60...300)),
-                             v: .zero, life: 1, size: .random(in: 4...7), color: [0xFF3B2F, 0xFF8A3D, 0xFFE36B].randomElement()!)
+            var q = Particle(kind: .spark, p: pt(w / 2 + cos(a) * .random(in: 120...420, using: &gRandom), 30 + sin(a) * .random(in: 60...300, using: &gRandom)),
+                             v: .zero, life: 1, size: .random(in: 4...7, using: &gRandom), color: [0xFF3B2F, 0xFF8A3D, 0xFFE36B].randomElement(using: &gRandom)!)
             q.age = 0.5; q.wide = true
             s.particles.append(q)
         }
@@ -278,6 +280,7 @@ func renderPreviews(to dir: String) {
                               ("visit_guest_aira_nah", .nah, .aira), ("visit_guest_blob_heart", .heart, .blob)]
         + CharKind.allCases.map({ ("visit_punch_\($0.rawValue)", VisitAction.fist, $0) }) {
         gSize = 1
+        gRandom = PetRandom(name)
         let w: CGFloat = 900, h: CGFloat = 380
         let host = PetState()
         host.origin = pt(w * 0.55, 0)
@@ -337,6 +340,7 @@ func renderPreviews(to dir: String) {
     }
     for (write, (name, gk, hk, setup)) in [false, true].flatMap({ w in moves.map { (w, $0) } }) {      // ilk geçiş: pozlardaki gibi
         gSize = 1
+        gRandom = PetRandom(name)
         let w: CGFloat = 900, h: CGFloat = 380
         let host = PetState()
         host.charOverride = hk
