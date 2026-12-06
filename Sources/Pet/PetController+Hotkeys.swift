@@ -30,9 +30,9 @@ extension PetController {
             if rageStart != nil { finishRage(now) }
             endGesture()
             endAct()
-            endWinGame()
-            pollWindows(now, force: true)
-            if !startWinGame(a == .lean ? .lean : a == .hide ? .hide : .push) {
+            windows.end()
+            windows.poll(now, force: true)
+            if !windows.start(a == .lean ? .lean : a == .hide ? .hide : .push) {
                 infoFlash("Yakında uygun pencere yok 🤷", 0xB49CFF, now + 2.2)
             }
         case .quirk(let q):

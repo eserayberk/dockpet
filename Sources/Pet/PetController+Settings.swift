@@ -37,8 +37,8 @@ extension PetController {
         if settings.rude != rudeOn { settings.rude = rudeOn }
         if settings.voice != voiceOn { settings.voice = voiceOn }
         if settings.visitors != visitorsOn { settings.visitors = visitorsOn }
-        if settings.windows != winOn { settings.windows = winOn }
-        if settings.windowPush != winPushReal { settings.windowPush = winPushReal }
+        if settings.windows != windows.on { settings.windows = windows.on }
+        if settings.windowPush != windows.pushReal { settings.windowPush = windows.pushReal }
         let trusted = AXIsProcessTrusted()
         if settings.axTrusted != trusted { settings.axTrusted = trusted }
         let hc = HotkeyCenter.shared

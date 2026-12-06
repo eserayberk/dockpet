@@ -248,21 +248,10 @@ final class PetController: NSObject {
         didSet { UserDefaults.standard.set(!rudeOn, forKey: "rudeOff") }
     }
     // pencereler: başka uygulamaların pencereleriyle oyunlar
-    var winOn: Bool {
-        didSet { UserDefaults.standard.set(winOn, forKey: "windowsOn"); if !winOn { endWinGame() } }   // varsayılan kapalı
-    }
+    let windows = WindowGames()
     var voiceOn: Bool {                        // ziyaretteki sözler sesli (varsayılan kapalı: kapalıyken yalnız yazı)
         didSet { UserDefaults.standard.set(voiceOn, forKey: "voiceOn") }
     }
-    var winPushReal: Bool {                    // Erişilebilirlik izni varsa pencere gerçekten kayar; yoksa itiyormuş gibi yapar
-        didSet { UserDefaults.standard.set(winPushReal, forKey: "windowPush") }
-    }
-    var wins: [Win] = []                       // önden arkaya, Cocoa koordinatında
-    var lastWinPoll: CFTimeInterval = 0
-    var winGame: WinGame?
-    var nextWinGame: CFTimeInterval = CACurrentMediaTime() + .random(in: 40...80)
-    var leanTilt: CGFloat = 0                  // pencereye yaslanırken gövdenin eğildiği açı
-    var lastWinBump: CFTimeInterval = 0
 
     override init() {
         walkMode = UserDefaults.standard.bool(forKey: "walkMode")
@@ -270,9 +259,7 @@ final class PetController: NSObject {
         moodOn = !UserDefaults.standard.bool(forKey: "moodOff")
         reactOn = !UserDefaults.standard.bool(forKey: "reactOff")
         rudeOn = !UserDefaults.standard.bool(forKey: "rudeOff")
-        winOn = UserDefaults.standard.bool(forKey: "windowsOn")
         voiceOn = UserDefaults.standard.bool(forKey: "voiceOn")
-        winPushReal = UserDefaults.standard.bool(forKey: "windowPush")
         visitorsOn = !UserDefaults.standard.bool(forKey: "visitorsOff")
         blockedVisitors = Set(UserDefaults.standard.stringArray(forKey: "visitBlocked") ?? [])
         gChar = CharKind(rawValue: UserDefaults.standard.string(forKey: "character") ?? "") ?? .fallback
@@ -333,15 +320,16 @@ final class PetController: NSObject {
         }
         HotkeyCenter.shared.onFire = { [weak self] in self?.runHotkey($0) }
         settings.onVisitors = { [weak self] in self?.visitorsOn.toggle(); self?.syncSettings() }
-        settings.onWindows = { [weak self] in self?.winOn.toggle(); self?.syncSettings() }
+        windows.host = self
+        settings.onWindows = { [weak self] in self?.windows.on.toggle(); self?.syncSettings() }
         settings.onWindowPush = { [weak self] in
             guard let self else { return }
             // izin yalnız burada, kullanıcı anahtara basınca istenir; izin yoksa karakter itiyormuş gibi yapar
             if !AXIsProcessTrusted() {
-                self.winPushReal = true
+                self.windows.pushReal = true
                 AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
             } else {
-                self.winPushReal.toggle()
+                self.windows.pushReal.toggle()
             }
             self.syncSettings()
         }
