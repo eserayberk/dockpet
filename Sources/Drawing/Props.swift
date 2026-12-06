@@ -19,7 +19,9 @@ func drawBomb(_ g: GraphicsContext, fuse: CGFloat, t: Double) {
     let body = ellipse(0, 0, 11, 11)
     g.fill(body, with: .radialGradient(Gradient(colors: [hex(0x5A5868), hex(0x15141C)]), center: pt(-4, -4), startRadius: 1, endRadius: 15))
     if fuse < 0.35 {                                                         // son saniyeler: kızarır
-        let a = (0.5 + 0.5 * sin(t * (14 + Double(1 - fuse) * 20))) * Double(1 - fuse / 0.35) * 0.75
+        // gittikçe hızlanır (14 → 34 rad/sn): faz, frekansın geçen süre e üstündeki integrali. sin(t * (14 + …)) her karede sıçrardı
+        let e = Double(1 - fuse) * kBombTime
+        let a = (0.5 + 0.5 * sin(14 * e + 10 * e * e / kBombTime)) * Double(1 - fuse / 0.35) * 0.75
         g.fill(body, with: .color(hex(0xFF3A1E, a)))
     }
     g.fill(Path(roundedRect: CGRect(x: -4, y: -14.5, width: 8, height: 5), cornerRadius: 1.5), with: .color(hex(0x8A8898)))

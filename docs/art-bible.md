@@ -145,7 +145,7 @@ Karakter aşağıdaki her alana tepki vermek zorundadır. Kabul ölçütü, ilgi
 | `s.dragging`, `s.airborne` (panic) | Tutulup taşınınca, fırlatılınca | Kollar savrulur, gözler büyür, ağız açılır |
 | `s.grab`, `s.hangLimb` | Bir noktasından tutulunca | Gövdeyi ortak kod döndürür; kollar `hangLimb × side` açısıyla yere doğru sarkar |
 | `s.squash`, `s.headDY`, `s.brainDY` | İniş, zıplama, tepki | Gövde ezilir, kafa ve obje yaylanır |
-| `s.sleep` | Mac boştayken | Kafa düşer, kollar sarkar, gözler kapanır, nefes yavaşlar |
+| `s.sleep` | Mac boştayken | Kafa düşer, kollar sarkar, gözler kapanır, nefes yavaşlar (iki sabit frekans karışarak: 12. bölüm, yasaklar) |
 | `s.bored`, `s.yawn` | İlgisiz kalınca | Kapaklar iner, esnerken kollar havaya kalkar (~66°) |
 | `s.stretching` | "Ayağa kalk" hatırlatması | İki kol yavaşça kalkar |
 | `s.typing` | Kullanıcı hızlı yazınca | Kollar klavyeye vurur gibi iner kalkar |
@@ -278,6 +278,7 @@ Neyin değiştiğini görmek için tabanla karşılaştır: `scripts/check.sh` b
 - Kolu ya da eli saçın arkasında bırakıp el hareketini görünmez yapmak.
 - `drawX` içinde `s` ve `t` dışında global duruma bakmak (`gChar` hariç).
 - Çizerken `s`'ye ya da bir global'e yazmak (geçici olarak değiştirip geri koymak da).
+- Frekansı durumla değiştirmek: `sin(t * (2.4 - s.sleep))`. `t` mutlak zamandır (~10⁹ sn): durum azıcık değişince faz her karede sıçrar ve parça titrer. Yavaşlayan ya da hızlanan salınımı iki sabit frekansı durumla karıştırarak yaz: `sin(t * 2.4) * (1 - s.sleep) + sin(t * 1.4) * s.sleep`. `RulesTests` bu kalıbı arar; frekanstaki değişken durum değilse (Mochi'nin baloncuk sırası) satıra `// sabit frekans` yaz.
 - Karakter eklerken bu belgeye karaktere özel tablo ya da değer yazmak: değerler kodda durur.
 
 **Son kontrol** (hepsi işaretlenmeden karakter eklenmez):
