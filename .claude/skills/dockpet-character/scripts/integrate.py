@@ -5,8 +5,9 @@
   integrate.py --selftest
 
 The art file is the artist's: drawing code, `HandPal` and `CharFX` anchors. It is rewritten whole every round,
-so re-running this per round replaces the previous round. Everything else (the `CharacterDef` in <Case>.swift and
-the two lines in Registry.swift) is written once by hand (SKILL.md step 5).
+so re-running this per round replaces the previous round, the scaffold's placeholder art included. Everything else
+(the `CharacterDef` in <Case>.swift and the two lines in Registry.swift) is written once by scripts/new-character.sh
+and filled in by hand (SKILL.md step 5).
 """
 import argparse
 import pathlib
