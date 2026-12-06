@@ -131,7 +131,7 @@ enum CocoArt {
 func drawCoco(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
     typealias A = CocoArt
     let sleep = s.sleep, panic = s.airborne || s.dragging
-    let breath = CGFloat(sin(t * (2.4 - Double(sleep)))) * (0.011 + sleep * 0.008)
+    let breath = CGFloat(sin(t * 2.4) * (1 - Double(sleep)) + sin(t * 1.4) * Double(sleep)) * (0.011 + sleep * 0.008)   // art bible §12: frekansı durumla değiştirme
     let step: CGFloat = s.walking ? sin(s.walkPhase) : 0
     let p = s.actP
     let bonkOn = s.act == .cocoCoconutBonk

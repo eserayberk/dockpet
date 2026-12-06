@@ -414,7 +414,7 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         let y = 775 - ph * (bb.height - 40)
         let rise = (792 - y) / max(1, bb.height)
         let half = bb.width * 0.5 * max(0.15, 1 - pow(rise, 2.2))            // tepeye doğru gövde daralır
-        let x = 455 + lean * 0.3 + b.x * half + sin(ft * (1.6 + fi * 0.1) + fi * 2.1) * (6 + b.r * 0.4)
+        let x = 455 + lean * 0.3 + b.x * half + sin(ft * (1.6 + fi * 0.1) + fi * 2.1) * (6 + b.r * 0.4)   // sabit frekans: fi baloncuğun sırası
         let r = b.r * 1.1 * (0.8 + 0.3 * rise)                              // yükseldikçe biraz büyür
         let a = Double(min(1, sin(ph * .pi) * 1.6))
         ig.fill(ellipse(x, y, r, r), with: .radialGradient(
