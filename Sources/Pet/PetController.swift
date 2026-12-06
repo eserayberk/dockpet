@@ -67,25 +67,12 @@ final class PetController: NSObject {
     var menuIsOpen = false
     var outsideMonitor: Any?
 
-    // ayarlar paneli
+    // kartlı paneller (ayarlar, pano, dosya, sohbet, ziyaret): hangisi açık, penceresi, yeri
+    let popups = Popups()
     let settings = SettingsModel()
-    var settingsPanel: KeyPanel?
-    var settingsMonitor: Any?
-    var settingsIsOpen = false
-
-    // pano geçmişi
     let clipStore = ClipboardStore()
     let clipModel = ClipModel()
-    var clipPanel: KeyPanel?
-    var clipMonitor: Any?
-    var clipIsOpen = false
-    var clipTimer: Timer?
-
-    // dosya yeme
     let dropModel = DropModel()
-    var dropPanel: KeyPanel?
-    var dropMonitor: Any?
-    var dropIsOpen = false
 
     // Claude Code
     struct ClaudeWait { let project: String; let idle: Bool; let since: CFTimeInterval }
@@ -105,16 +92,12 @@ final class PetController: NSObject {
     // Claude sohbeti
     let claude = ClaudeCLI.shared
     let chatModel = ChatModel()
-    var chatPanel: KeyPanel?
-    var chatMonitor: Any?
-    var chatIsOpen = false
     var chatProcess: Process?
     var lastStatusPoll: CFTimeInterval = 0
 
     // YouTube
     var agyProcess: Process?
     var pendingYouTube: (url: URL, until: CFTimeInterval)?
-    var dropUnseen = false                                   // panel kapalıyken biten sonuç
     var fetchingTitles: Set<UUID> = []
     var dragArmed = false
     var nextSwitch: CFTimeInterval = 0
@@ -207,13 +190,9 @@ final class PetController: NSObject {
     }
     let visitNet = VisitNet()
     let visitModel = VisitModel()
-    var visitPanel: KeyPanel?
-    var visitMonitor: Any?
-    var visitKeyMonitor: Any?
     var giftPanel: NSPanel?
     var giftPlayer: AVAudioPlayer?
     var giftDrag: (mouse: NSPoint, origin: NSPoint)?
-    var visitIsOpen = false
     var outgoing: Outgoing?
     var guest: Guest?
     var lastVisitFrom: [String: CFTimeInterval] = [:]
@@ -293,6 +272,8 @@ final class PetController: NSObject {
         state.autoOn = AutoStart.isOn
         setupStatusItem()
 
+        popups.host = self
+        popups.rememberTab(of: settings)
         settings.onWalk = { [weak self] in self?.toggleWalk(); self?.syncSettings() }
         settings.onMood = { [weak self] in self?.moodOn.toggle(); self?.syncSettings() }
         settings.onCharacter = { [weak self] k in self?.setCharacter(k) }
@@ -460,9 +441,7 @@ final class PetController: NSObject {
         }
         clipModel.onClear = { [weak self] in self?.clipStore.clear() }
         clipModel.onClose = { [weak self] in self?.closeClipboard() }
-        let ct = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.clipStore.poll() }
-        RunLoop.main.add(ct, forMode: .common)
-        clipTimer = ct
+        popups.pollClipboard { [weak self] in self?.clipStore.poll() }
 
         dropModel.onAction = { [weak self] in self?.runDrop($0) }
         dropModel.onSend = { [weak self] in self?.sendDropped(to: $0) }

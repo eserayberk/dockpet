@@ -251,11 +251,7 @@ extension PetController {
         placePanel(f.origin)
         exactOrigin = f.origin
         state.origin = panel.frame.origin
-        if settingsIsOpen { positionSettings() }
-        if clipIsOpen { positionClipboard() }
-        if dropIsOpen { positionDrop() }
-        if chatIsOpen { positionChat() }
-        if visitIsOpen { positionVisit() }
+        popups.follow()
         // giriş bekleniyorsa durumu 3 sn'de bir yokla
         if (chatIsOpen || settingsIsOpen) && claude.status == .loggedOut && now - lastStatusPoll > 3 {
             lastStatusPoll = now
@@ -297,7 +293,7 @@ extension PetController {
         } else if let b = dropModel.busy, !dropIsOpen {
             state.hint = b + " · tıkla, göster"
             state.hintColor = 0x9BE04A
-        } else if dropUnseen && !dropIsOpen {
+        } else if popups.dropUnseen && !dropIsOpen {
             state.hint = (dropModel.kind == .youtube ? "Video özeti hazır" : "Sonuç hazır") + " · tıkla 📄"
             state.hintColor = 0x9BE04A
         } else if chatModel.busy && !chatIsOpen {

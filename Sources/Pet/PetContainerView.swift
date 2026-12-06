@@ -40,11 +40,7 @@ final class PetContainerView: NSView {
 
     override func mouseDown(with e: NSEvent) {
         guard let c = controller else { return }
-        if c.settingsIsOpen { c.closeSettings(); return }
-        if c.clipIsOpen { c.closeClipboard(); return }
-        if c.dropIsOpen { c.closeDrop(); return }
-        if c.chatIsOpen { c.closeChat(); return }
-        if c.visitIsOpen { c.closeVisit(); return }
+        if c.popups.dismiss() { return }                  // açık panel kapanır
         if c.menuIsOpen { c.menuClick(at: canvasPoint(e)); return }
         if e.modifierFlags.contains(.control) { c.toggleMenu(); return }
         if c.sleeping { c.wake(startle: true); return }
@@ -54,11 +50,7 @@ final class PetContainerView: NSView {
     override func mouseUp(with e: NSEvent) { controller?.endDrag() }
     override func rightMouseDown(with e: NSEvent) {
         guard let c = controller else { return }
-        if c.settingsIsOpen { c.closeSettings(); return }
-        if c.clipIsOpen { c.closeClipboard(); return }
-        if c.dropIsOpen { c.closeDrop(); return }
-        if c.chatIsOpen { c.closeChat(); return }
-        if c.visitIsOpen { c.closeVisit(); return }
+        if c.popups.dismiss() { return }                  // açık panel kapanır
         c.toggleMenu()
     }
 }

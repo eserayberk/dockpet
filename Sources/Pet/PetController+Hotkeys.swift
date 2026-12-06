@@ -53,7 +53,7 @@ extension PetController {
         settings.recording = a
         settings.hotkeyNote = ("“\(a.title)” için tuşlara bas · Esc vazgeç · ⌫ sil", false)
         HotkeyCenter.shared.suspend(true)
-        settingsPanel?.makeKey()
+        popups.window(.settings)?.makeKey()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             guard let self, let a = self.settings.recording else { return e }
             let code = UInt32(e.keyCode)

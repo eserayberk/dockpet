@@ -75,7 +75,7 @@ extension PetController {
                 reminders.end(done: true)
                 return
             }
-            if !dropIsOpen && (dropUnseen || dropModel.busy != nil) {
+            if !dropIsOpen && (popups.dropUnseen || dropModel.busy != nil) {
                 openDrop()                                    // sonucu (ya da süren işi) göster
                 return
             }
