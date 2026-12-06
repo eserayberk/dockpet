@@ -11,6 +11,7 @@
 # - Kendi kendine ziyaret gerçek ağdan gider: Ayarlar'da "ziyaretçiler" açık olmalı.
 # Rapor: .build/smoke/<zaman>/ (özet.txt ve adım görüntüleri). Bir adım bile FAIL ise çıkış kodu 1.
 set -u
+zmodload zsh/datetime                                # $EPOCHREALTIME
 cd "$(git rev-parse --show-toplevel)" || exit 2
 ROOT=$PWD; APP=$ROOT/DockPet.app; B=$APP/Contents/MacOS/DockPet; H=$ROOT/.build/smoke/helper
 OUT=$ROOT/.build/smoke/$(date +%Y%m%d-%H%M%S); mkdir -p $OUT
@@ -59,8 +60,11 @@ launch() {                                           # launch [open argümanlar�
 check_alive() { alive || { bad "$1: uygulama kapandı (çöktü?)"; launch; return 1 } }
 
 # 1-2 sn aralıkla durum satırına bakarak ziyaretin başlayıp bitmesini bekler
-visit() {                                            # visit <hareket> <süre>
+LASTVISIT=0
+visit() {                                            # visit <hareket>
     local m=$1 started=0 i st
+    while (( EPOCHREALTIME - LASTVISIT < 8.5 )); do sleep 0.25; done   # aynı göndericiden 8 sn'de bir ziyaret (VisitSession)
+    LASTVISIT=$EPOCHREALTIME
     $B --visit $m ""
     for i in {1..90}; do
         sleep 0.5
@@ -169,9 +173,9 @@ done
 kill $helper 2>/dev/null; wait $helper 2>/dev/null
 pause 3
 
-# hatırlatıcı: açılır pencere çıkmalı
-before=$(panels); $B --remind water; sleep 2
-if [[ $(panels) != $before ]]; then ok "hatırlatıcı (su)"; else bad "hatırlatıcı (su): pencere çıkmadı"; fi
+# hatırlatıcı: pet penceresinde ipucu balonu olarak çıkar
+$B --remind water; sleep 1.5
+dbg; if [[ $(fld hatırlatma) == water ]]; then ok "hatırlatıcı (su)"; else bad "hatırlatıcı (su): başlamadı"; fi
 check_alive "hatırlatıcı"
 
 # dosya bırakma: resim (belge Claude'la özetlenir; resimde kendiliğinden iş yok) → bırakma paneli 352×640
