@@ -2,6 +2,8 @@
 
 Bu depoda çalışan her ajan (Claude, Codex, Cursor…) bu kurallara uyar. Kurallar **PR açmanın şartıdır**: biri bile sağlanmadıysa PR açılmaz; sorunu düzelt ya da kullanıcıya bildirip dur.
 
+Kodda değişiklik yapmadan önce [`docs/architecture.md`](docs/architecture.md)'yi oku: hangi dosyada ne durduğunu, bir karenin nasıl aktığını, alt sistem düzenini, yeni bir şeyin nereye gireceğini ve derleme ile test araçlarını anlatır.
+
 ## 1. Sürüm yükseltme yasak
 
 Her `v*` etiketi `.github/workflows/release.yml`'yi tetikler ve kurulu bütün DockPet'ler 30 dakika içinde kimseye sormadan o sürüme güncellenir. Bu yüzden:
