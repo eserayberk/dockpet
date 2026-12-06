@@ -223,6 +223,10 @@ enum DockPetApp {
             }
             exit(runAudit(kinds.isEmpty ? CharKind.allCases : kinds) ? 0 : 1)
         }
+        // DockPet --icon <klasör>: uygulama ikonu (DockPet-icon.png, DockPet.iconset, DockPet.icns)
+        if let i = args.firstIndex(of: "--icon"), i + 1 < args.count {
+            exit(renderIcon(to: args[i + 1]) ? 0 : 1)
+        }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate

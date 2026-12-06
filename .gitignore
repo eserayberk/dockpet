@@ -24,3 +24,5 @@ xcuserdata/
 # Derleme çıktıları: ./build.sh ve ./package.sh üretir; release'ler CI'da kaynaktan derlenir (release.yml)
 DockPet.app/
 dist/
+# DockPet --icon art'ın ara çıktısı (DockPet.icns'e girer)
+art/DockPet.iconset/
