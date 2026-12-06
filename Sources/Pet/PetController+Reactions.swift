@@ -6,7 +6,7 @@ extension PetController {
     /// Bir olaya tepki: süren tuhaflığı keser, uyuyorsa uyandırır
     func beginReaction(look: CGPoint?, mouth: CGFloat?, for dur: Double) {
         endAct()
-        poke()
+        mood.poke()
         let now = CACurrentMediaTime()
         reactLook = look
         reactMouth = mouth
@@ -104,7 +104,7 @@ extension PetController {
     func updateReactions(now: CFTimeInterval, dt: CGFloat) {
         state.camFlash = max(0, state.camFlash - dt * 2.2)
         guard reactOn else { return }
-        let calm = !state.dragging && !sleeping && state.act == nil && !menuIsOpen && !settingsIsOpen && !dropIsOpen && !chatIsOpen
+        let calm = !state.dragging && !mood.sleeping && state.act == nil && !menuIsOpen && !settingsIsOpen && !dropIsOpen && !chatIsOpen
 
         // saniyede bir: yazma hızı, ses
         if now - lastSysTick >= 1 {
@@ -133,7 +133,7 @@ extension PetController {
         state.typing += ((typingNow ? 1 : 0) - state.typing) * min(1, dt * 6)
 
         // müzik: ritimle kafa sallar, notalar uçar
-        let musicNow = (musicOn || now < danceUntil) && !sleeping && !state.dragging
+        let musicNow = (musicOn || now < danceUntil) && !mood.sleeping && !state.dragging
         state.music += ((musicNow ? 1 : 0) - state.music) * min(1, dt * 3)
         if musicNow && now >= nextBeat {
             nextBeat = now + 0.5
@@ -153,7 +153,7 @@ extension PetController {
                     if !prev.ac && b.ac { reactCharged() }
                     for th in [20, 10] where prev.level > th && b.level <= th && !b.ac {
                         infoFlash("Şarjım bitiyor… 🪫 %\(b.level)", 0xFFB547, now + 3.5)
-                        yawnStart = now
+                        mood.yawnStart = now
                     }
                 }
                 lastBattery = b
@@ -161,7 +161,7 @@ extension PetController {
         }
         if let b = lastBattery, !b.ac, b.level <= 20, calm, now > nextTiredYawn {
             nextTiredYawn = now + .random(in: 25...40)                              // bitkin: sık sık esner
-            yawnStart = now
+            mood.yawnStart = now
         }
 
         // bildirim baloncuğu: yarım saniyede bir bakılır

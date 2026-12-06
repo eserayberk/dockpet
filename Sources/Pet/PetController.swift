@@ -54,6 +54,7 @@ final class PetController: NSObject {
     var twirlStart: CFTimeInterval?            // tokat yedi: yerinde fırıldak gibi bir tur
     var twirlDir: CGFloat = 1
     var danceUntil: CFTimeInterval = 0         // misafirle düet dans
+    var greetUntil: CFTimeInterval = 0         // el sallar: hoş geldin, veda, misafir, pencereden ce-ee
     var dizzyUntil: CFTimeInterval = 0
     var lastBonk: CFTimeInterval = 0
 
@@ -103,24 +104,7 @@ final class PetController: NSObject {
     var nextSwitch: CFTimeInterval = 0
 
     // can sıkıntısı / uyku
-    var moodOn: Bool {
-        didSet { UserDefaults.standard.set(!moodOn, forKey: "moodOff"); if !moodOn { wake(startle: false) } }
-    }
-    var lastPoke = CACurrentMediaTime()        // biri en son ne zaman ilgilendi
-    var boredSince: CFTimeInterval?
-    var sleepAt: CFTimeInterval = 0
-    var moodNext: CFTimeInterval = 0
-    var sleeping = false
-    var sleptAway = false                       // kullanıcı bilgisayardan uzaklaştığı için mi uyudu
-    var sleepUntil: CFTimeInterval = 0
-    var yawnStart: CFTimeInterval?
-    var tapUntil: CFTimeInterval = 0
-    var nextZ: CFTimeInterval = 0
-    var lastSighText: CFTimeInterval = 0
-    var greetUntil: CFTimeInterval = 0
-    var boredLook = CGPoint(x: 0.4, y: 0.6)
-    var sysIdle: Double = 0
-    var lastIdleCheck: CFTimeInterval = 0
+    let mood = MoodEngine()
 
     // bilgisayara tepkiler
     var reactOn: Bool {
@@ -159,23 +143,8 @@ final class PetController: NSObject {
     var actMouth: CGFloat?
     var nextActSweat: CFTimeInterval = 0
 
-    // öfke
-    var anger: CGFloat = 0                     // ham öfke 0 … 1 (state.anger buna yumuşakça yaklaşır)
-    var lastAngerAt: CFTimeInterval = 0
-    var angerLevel = 0                         // 0 sakin, 1 gıcık, 2 sinirli
-    var pokeTimes: [CFTimeInterval] = []
-    var shakeSign: CGFloat = 0
-    var rageStart: CFTimeInterval?
-    var rageCooldown: CFTimeInterval = 0
-    var nextSteam: CFTimeInterval = 0
-    var nextStomp: CFTimeInterval = 0
-    var nextBoil: CFTimeInterval = 0
-    var lastMouse = NSEvent.mouseLocation
-    var petTime: CGFloat = 0                   // fare zombinin üstünde yavaşça gezdikçe dolar
-    var nextHeart: CFTimeInterval = 0
-    var calmedByPet = false
-    var ignoredGrump = false
-    var gestureStart: CFTimeInterval?
+    // öfke, el hareketleri
+    let temper: AngerEngine
     // ziyaret
     struct Outgoing {
         var phase: Int                 // 0 ekrandan çıkıyor, 1 yolda (gizli), 2 dönüyor
@@ -216,11 +185,6 @@ final class PetController: NSObject {
     var petHidden = false                     // menü çubuğundan / ayarlardan gizlendi
     var fxShown = false
     var fxIdleSince: CFTimeInterval?
-    var nextGesture: CFTimeInterval = 0
-    var lastGesture: PetGesture?
-    var rudeOn: Bool {
-        didSet { UserDefaults.standard.set(!rudeOn, forKey: "rudeOff") }
-    }
     // pencereler: başka uygulamaların pencereleriyle oyunlar
     let windows = WindowGames()
     var voiceOn: Bool {                        // ziyaretteki sözler sesli (varsayılan kapalı: kapalıyken yalnız yazı)
@@ -228,11 +192,10 @@ final class PetController: NSObject {
     }
 
     override init() {
+        temper = AngerEngine(mood: mood)
         walkMode = UserDefaults.standard.bool(forKey: "walkMode")
         effects = !UserDefaults.standard.bool(forKey: "effectsOff")
-        moodOn = !UserDefaults.standard.bool(forKey: "moodOff")
         reactOn = !UserDefaults.standard.bool(forKey: "reactOff")
-        rudeOn = !UserDefaults.standard.bool(forKey: "rudeOff")
         voiceOn = UserDefaults.standard.bool(forKey: "voiceOn")
         visitorsOn = !UserDefaults.standard.bool(forKey: "visitorsOff")
         blockedVisitors = Set(UserDefaults.standard.stringArray(forKey: "visitBlocked") ?? [])
@@ -275,10 +238,12 @@ final class PetController: NSObject {
         popups.host = self
         popups.rememberTab(of: settings)
         settings.onWalk = { [weak self] in self?.toggleWalk(); self?.syncSettings() }
-        settings.onMood = { [weak self] in self?.moodOn.toggle(); self?.syncSettings() }
+        mood.host = self
+        settings.onMood = { [weak self] in self?.mood.on.toggle(); self?.syncSettings() }
         settings.onCharacter = { [weak self] k in self?.setCharacter(k) }
         settings.onReact = { [weak self] in self?.reactOn.toggle(); self?.syncSettings() }
-        settings.onRude = { [weak self] in self?.rudeOn.toggle(); self?.syncSettings() }
+        temper.host = self
+        settings.onRude = { [weak self] in self?.temper.rudeOn.toggle(); self?.syncSettings() }
         settings.onVoice = { [weak self] in self?.voiceOn.toggle(); self?.syncSettings() }
         settings.onHotkeyRecord = { [weak self] in self?.startRecording($0) }
         settings.onHotkeyRun = { [weak self] in self?.runHotkey($0) }

@@ -28,7 +28,7 @@ extension PetController {
             thrown = false
             punchSpin = 0
             dragSamples = []
-            shakeSign = 0
+            temper.shake(nil)
             state.spin = 0
             pendingJumpAt = nil
             chompStart = nil
@@ -51,8 +51,7 @@ extension PetController {
         // sertçe sağa sola sallanırsa her yön değişiminde biraz sinirlenir
         if abs(dragVX) > 700 {
             let sgn: CGFloat = dragVX > 0 ? 1 : -1
-            if shakeSign != 0 && sgn != shakeSign { addAnger(0.07, reason: .shake) }
-            shakeSign = sgn
+            temper.shake(sgn)
         }
         lastDragT = now
         dragSamples.append((now, m))
@@ -86,7 +85,7 @@ extension PetController {
             }
             if !claudeWaiting.isEmpty { claudeWaiting.removeAll() }   // "gördüm" — el sallamayı bırak
             jump()
-            pokeAnger()
+            temper.pokeAnger()
             return
         }
         state.dragging = false

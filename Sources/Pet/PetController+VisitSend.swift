@@ -317,8 +317,8 @@ extension PetController {
         guard let pid = visitModel.selected, let peer = visitModel.peers.first(where: { $0.id == pid }) else {
             visitModel.status = ("Önce kime gideceğini seç", true); return
         }
-        if rageStart != nil { finishRage(now) }
-        endGesture()
+        if temper.rageStart != nil { temper.finishRage(now) }
+        temper.endGesture()
         endAct()
         let f = petFrame
         let scr = currentScreen(for: f).frame
@@ -356,7 +356,7 @@ extension PetController {
             }
             let passed = act == .bomb && self.bombGame.holding         // bomba karşıya geçti: elden çıktı
             if passed {
-                self.bombGame.pass(); self.state.bomb = nil; self.endGesture()
+                self.bombGame.pass(); self.state.bomb = nil; self.temper.endGesture()
                 self.infoFlash("Kurtuldum! 😅 Bomba \(who) tarafında", 0x9BE04A, now + 2.4)
             }
             guard self.outgoing == nil, !self.state.dragging else { return }
@@ -364,7 +364,7 @@ extension PetController {
             if let slug = image?.slug { Klipy.share(slug, q: image?.query ?? "") }
             self.visitModel.clearAttachment(); self.visitModel.text = ""   // gönderilen mesaj alanda kalmasın
             self.closeVisit()
-            self.endGesture()
+            self.temper.endGesture()
             if peer.isSelf {                                    // test: evdeki kalır, kopyası misafir gelir; ikili hareketler görünsün
                 self.infoFlash("Kopyam geliyor 👀", 0xB49CFF, now + 2)
             } else {

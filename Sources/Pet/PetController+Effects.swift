@@ -176,7 +176,7 @@ extension PetController {
     }
 
     func updateWalk(now: CFTimeInterval, dt: CGFloat, f: inout NSRect, screen: NSScreen) {
-        guard walkMode, windows.game == nil, !sleeping, outgoing == nil, guest == nil, !bombGame.holding, state.act == nil, anger < 0.55, rageStart == nil, !menuIsOpen, !settingsIsOpen, !dropIsOpen, !chatIsOpen, dropModel.busy == nil else { state.walking = false; walkingNow = false; return }
+        guard walkMode, windows.game == nil, !mood.sleeping, outgoing == nil, guest == nil, !bombGame.holding, state.act == nil, temper.anger < 0.55, temper.rageStart == nil, !menuIsOpen, !settingsIsOpen, !dropIsOpen, !chatIsOpen, dropModel.busy == nil else { state.walking = false; walkingNow = false; return }
         if now >= nextSwitch {
             walkingNow.toggle()
             nextSwitch = now + (walkingNow ? .random(in: 2...5) : .random(in: 2...6))

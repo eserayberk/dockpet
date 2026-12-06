@@ -11,8 +11,8 @@ extension PetController: WindowGamesHost {
     var visiting: Bool { outgoing != nil }
     var hasGuest: Bool { guest != nil }
     var hasBomb: Bool { bombGame.holding }
-    var winInterrupted: Bool { state.dragging || sleeping || state.act != nil || rageStart != nil || menuIsOpen || state.airborne }
-    var openGestureP: CGFloat? { gestureStart != nil && state.gesture == .open ? state.gestureP : nil }
+    var winInterrupted: Bool { state.dragging || mood.sleeping || state.act != nil || temper.rageStart != nil || menuIsOpen || state.airborne }
+    var openGestureP: CGFloat? { temper.gestureStart != nil && state.gesture == .open ? state.gestureP : nil }
 
     func winScreen(for f: NSRect) -> (frame: CGRect, lo: CGFloat, hi: CGFloat) {
         let s = currentScreen(for: f), l = xLimits(s, f)
@@ -34,7 +34,7 @@ extension PetController: WindowGamesHost {
             for (e, e0, d) in [(w.r.maxX, w.prev.maxX, CGFloat(1)), (w.r.minX, w.prev.minX, -1)] {
                 let c = f.midX, v = (e - e0) / w.dt
                 guard v * d > 40, (e - c) * d > -h, (e0 - c) * d < h * 0.5 else { continue }
-                if sleeping { wake(startle: true) }
+                if mood.sleeping { mood.wake(startle: true) }
                 endAct()
                 windows.end()
                 let wanted = f.origin.x + e + d * h - c
@@ -86,7 +86,7 @@ extension PetController: WindowGamesHost {
             panel.level = .statusBar
             if panel.isVisible && !petHidden { panel.orderFrontRegardless() }
         }
-        if g.kind == .push && state.gesture == .open { endGesture() }
+        if g.kind == .push && state.gesture == .open { temper.endGesture() }
         state.pushing = false
         if g.peeking { greetUntil = 0 }
         actLook = nil
@@ -137,7 +137,7 @@ extension PetController: WindowGamesHost {
             state.facing = -s
             actLook = CGPoint(x: -s, y: 0.1)
             state.pushing = true
-            startGesture(.open, side: -s)
+            temper.startGesture(.open, side: -s)
         case .strain:
             actSweat(now)
         }

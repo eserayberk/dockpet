@@ -32,7 +32,7 @@ extension PetController: BombHost {
     // MARK: BombHost (fitil, sekiş ve sayım BombGame'de; burada görsel etkileri)
 
     func bombCaught(now: CFTimeInterval) {
-        if sleeping { wake(startle: true) }
+        if mood.sleeping { mood.wake(startle: true) }
         endAct()
         sqV += 1.2; headV -= 140; brainV -= 200
         infoFlash("Bomba sende! 😱 \(Int(kBombTime)) sn içinde birine at!", 0xFF8A3D, now + 3)
@@ -41,7 +41,7 @@ extension PetController: BombHost {
     /// Elde bomba: korkuyla avucunda sektirir, gözü bombada, terler
     func bombTick(_ held: (lift: CGFloat, fuse: CGFloat, side: CGFloat), u: CGFloat, hop: Bool, count: Int?, now: CFTimeInterval) {
         let bombSide = held.side
-        if sleeping { wake(startle: false) }
+        if mood.sleeping { mood.wake(startle: false) }
         if state.act != nil { endAct() }
         if hop {
             sqV += 0.35; headV += 50
@@ -55,7 +55,7 @@ extension PetController: BombHost {
         }
         state.bomb = held
         if state.dragging { state.gesture = nil } else { state.gesture = .open; state.gestureSide = bombSide; state.gestureP = 0.16 }
-        gestureStart = nil
+        temper.gestureStart = nil
         reactLook = CGPoint(x: bombSide * 0.7, y: -0.3 - 1.2 * u * (1 - u))      // gözü bombada
         reactMouth = 1.25 + 0.08 * CGFloat(sin(now * 18))
         reactUntil = now + 0.2
@@ -66,7 +66,7 @@ extension PetController: BombHost {
     func bombExploded(side bombSide: CGFloat, now: CFTimeInterval) {
         let c = world(455 + bombSide * 230, 300), k = max(0.6, gSize)
         state.bomb = nil
-        endGesture()
+        temper.endGesture()
         addFx(ScreenFx(kind: .boom, p: c, life: 1.4, size: 120 * k, color: 0))
         burst(.spark, at: c, count: 46, speed: 160...560, life: 0.5...1.2, size: 3...7,
               colors: [0xFFE36B, 0xFF8A3D, 0xFF4A2A, 0xFFFFFF], gravity: 380, wide: true)

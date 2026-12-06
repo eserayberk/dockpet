@@ -43,7 +43,7 @@ final class PetContainerView: NSView {
         if c.popups.dismiss() { return }                  // açık panel kapanır
         if c.menuIsOpen { c.menuClick(at: canvasPoint(e)); return }
         if e.modifierFlags.contains(.control) { c.toggleMenu(); return }
-        if c.sleeping { c.wake(startle: true); return }
+        if c.mood.sleeping { c.mood.wake(startle: true); return }
         c.beginDrag()
     }
     override func mouseDragged(with e: NSEvent) { controller?.drag() }
