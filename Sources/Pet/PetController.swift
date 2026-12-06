@@ -5,18 +5,14 @@ import SwiftUI
 final class PetController: NSObject {
     let state = PetState()
     let drawnHands = HandRecorder()     // pet penceresinin son çizim geçişindeki parmaklı eller (renderScene doldurur)
+    let pacer = FramePacer()            // kare hızı kademesi ve pet penceresinin saati
     let panel: NSPanel
     var timer: Timer?
     var displayLink: CADisplayLink?
     var last = CACurrentMediaTime()
 
-    // fizik
-    var vy: CGFloat = 0
-    var sqV: CGFloat = 0
-    var headV: CGFloat = 0
-    var brainV: CGFloat = 0
-    var brainTiltV: CGFloat = 0
-    var pendingJumpAt: CFTimeInterval?
+    // gövde: fizik, sürükleme, yürüme, ekranlara yerleşme
+    let body: PetBody
 
     // ağız
     var chompStart: CFTimeInterval?
@@ -32,36 +28,9 @@ final class PetController: NSObject {
         didSet { UserDefaults.standard.set(!effects, forKey: "effectsOff"); if !effects { state.particles.removeAll() } }
     }
 
-    // sürükleme
-    var grab = CGPoint.zero
-    var dragStart = CGPoint.zero
-    var dragMoved = false
-    var lastDragX: CGFloat = 0
-    var lastDragT: CFTimeInterval = 0
-    var dragVX: CGFloat = 0
-    var dragSamples: [(t: CFTimeInterval, p: CGPoint)] = []
-    var hangW: CGFloat = 0                     // ragdoll: açısal hız (rad/sn)
-    var limbV: CGFloat = 0
-    var hangM = CGPoint.zero                   // farenin son konumu, hızı, (yumuşatılmış) ivmesi
-    var hangMV = CGVector.zero
-    var hangA = CGVector.zero
-    var exactOrigin: NSPoint?                  // AppKit pencere konumunu tam sayıya aşağı yuvarlar: yavaş adımlar (yürüme) kaybolmasın
-    var vx: CGFloat = 0                        // fırlatma: yatay hız
-    var thrown = false                         // fırlatıldı, henüz durmadı
-    var wallHits = 0
-    var punchSpin: CGFloat = 0                 // misafirin yumruğuyla uçuyor: sabit yönde tek takla (°/sn), inince başı döner
-    var twirlStart: CFTimeInterval?            // tokat yedi: yerinde fırıldak gibi bir tur
-    var twirlDir: CGFloat = 1
     var danceUntil: CFTimeInterval = 0         // misafirle düet dans
     var greetUntil: CFTimeInterval = 0         // el sallar: hoş geldin, veda, misafir, pencereden ce-ee
     var dizzyUntil: CFTimeInterval = 0
-    var lastBonk: CFTimeInterval = 0
-
-    // gezinme
-    var walkMode: Bool {
-        didSet { UserDefaults.standard.set(walkMode, forKey: "walkMode") }
-    }
-    var walkingNow = false
 
     // radyal menü
     var menuIsOpen = false
@@ -99,39 +68,17 @@ final class PetController: NSObject {
     var agyProcess: Process?
     var pendingYouTube: (url: URL, until: CFTimeInterval)?
     var fetchingTitles: Set<UUID> = []
-    var dragArmed = false
-    var nextSwitch: CFTimeInterval = 0
 
     // can sıkıntısı / uyku
     let mood = MoodEngine()
 
-    // bilgisayara tepkiler
-    var reactOn: Bool {
-        didSet { UserDefaults.standard.set(!reactOn, forKey: "reactOff"); if !reactOn { state.typing = 0; state.music = 0 } }
-    }
-    var lastSysTick: CFTimeInterval = 0
-    var lastKeys: UInt32 = SysWatch.keyCount
-    var keyRate: Double = 0
-    var typingSince: CFTimeInterval?
-    var lastTypingAt: CFTimeInterval = 0
-    var lastWorkNag: CFTimeInterval = 0
-    var musicOn = false
-    var nextBeat: CFTimeInterval = 0
-    var beatN = 0
-    var lastBattery: (level: Int, ac: Bool)?
-    var lastBatteryCheck: CFTimeInterval = 0
-    var nextTiredYawn: CFTimeInterval = 0
-    var notifShowing = false
-    var lastNotifCheck: CFTimeInterval = 0
+    // bilgisayara tepkiler (yazma, müzik, pil, bildirim, çöp, ekran görüntüsü)
+    let reactions: Reactions
+    // tepki bakışı ve ağzı (misafir, bomba ve karakterler de yazar), poz
     var reactLook: CGPoint?
     var reactMouth: CGFloat?
     var reactUntil: CFTimeInterval = 0
     var poseUntil: CFTimeInterval = 0
-    var screenshotQuery: NSMetadataQuery?
-    var screenshotReady = false
-    var trashSource: DispatchSourceFileSystemObject?
-    var trashCount = -1
-    var lastTrashReact: CFTimeInterval = 0
 
     // tuhaflıklar
     let quirks: QuirkPlayer
@@ -160,9 +107,9 @@ final class PetController: NSObject {
     override init() {
         temper = AngerEngine(mood: mood)
         quirks = QuirkPlayer(mood: mood)
-        walkMode = UserDefaults.standard.bool(forKey: "walkMode")
+        body = PetBody(state: state)
+        reactions = Reactions(mood: mood)
         effects = !UserDefaults.standard.bool(forKey: "effectsOff")
-        reactOn = !UserDefaults.standard.bool(forKey: "reactOff")
         gChar = CharKind(rawValue: UserDefaults.standard.string(forKey: "character") ?? "") ?? .fallback
 
         let saved = UserDefaults.standard.object(forKey: "petSize") as? Double
@@ -183,16 +130,14 @@ final class PetController: NSObject {
 
         let container = PetContainerView(frame: NSRect(origin: .zero, size: winSize()))
         container.controller = self
-        let host = NSHostingView(rootView: PetView(state: state, hands: drawnHands))
+        let host = NSHostingView(rootView: PetView(state: state, hands: drawnHands, clock: pacer))
         host.frame = container.bounds
         host.autoresizingMask = [.width, .height]
         container.addSubview(host)
         panel.contentView = container
 
-        let screen = PetController.dockScreen()
-        let savedX = UserDefaults.standard.object(forKey: "petX") as? Double
-        let x = savedX.map { CGFloat($0) } ?? (screen.frame.midX + 180)
-        placePanel(NSPoint(x: x, y: PetController.ground(of: screen)))
+        body.host = self
+        body.placeAtStart()
         panel.orderFrontRegardless()
         lastOrigin = petFrame.origin
         AutoStart.enableOnFirstRun()
@@ -205,7 +150,8 @@ final class PetController: NSObject {
         mood.host = self
         settings.onMood = { [weak self] in self?.mood.on.toggle(); self?.syncSettings() }
         settings.onCharacter = { [weak self] k in self?.setCharacter(k) }
-        settings.onReact = { [weak self] in self?.reactOn.toggle(); self?.syncSettings() }
+        reactions.host = self
+        settings.onReact = { [weak self] in self?.reactions.on.toggle(); self?.syncSettings() }
         temper.host = self
         quirks.host = self
         settings.onRude = { [weak self] in self?.temper.rudeOn.toggle(); self?.syncSettings() }
@@ -255,8 +201,7 @@ final class PetController: NSObject {
         visits.net.onVisit = { [weak self] m, host in self?.visits.receive(m, host: host) ?? VisitMsg(t: "no", reason: "Kapalı") }
         visits.net.start(name: VisitNames.computer)
         HotkeyCenter.shared.start()
-        startScreenshotWatch()
-        startTrashWatch()
+        reactions.start()
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(moodEvent(_:)),
                                                             name: Notification.Name("local.dockpet.mood"), object: nil,
                                                             suspensionBehavior: .deliverImmediately)

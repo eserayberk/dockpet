@@ -2,6 +2,8 @@
 
 Bu depoda çalışan her ajan (Claude, Codex, Cursor…) bu kurallara uyar. Kurallar **PR açmanın şartıdır**: biri bile sağlanmadıysa PR açılmaz; sorunu düzelt ya da kullanıcıya bildirip dur.
 
+Kodda değişiklik yapmadan önce [`docs/architecture.md`](docs/architecture.md)'yi oku: hangi dosyada ne durduğunu, bir karenin nasıl aktığını, alt sistem düzenini, yeni bir şeyin nereye gireceğini ve derleme ile test araçlarını anlatır.
+
 ## 1. Sürüm yükseltme yasak
 
 Her `v*` etiketi `.github/workflows/release.yml`'yi tetikler ve kurulu bütün DockPet'ler 30 dakika içinde kimseye sormadan o sürüme güncellenir. Bu yüzden:
@@ -14,6 +16,8 @@ Her `v*` etiketi `.github/workflows/release.yml`'yi tetikler ve kurulu bütün D
 ## 2. Karakter PR'ları: art bible denetimi zorunlu
 
 Kapsam: `CharKind`'a karakter ekleyen ya da bir karakterin çizimini, hareketlerini veya `charFX` / `HandPal` / `brainHit` / `punchReach` değerlerini değiştiren her PR. Denetim etkilenen her karakter için baştan sona yapılır.
+
+Yeni karakter `scripts/new-character.sh <case> <Ad>` ile başlar: klasörü, iki dosyayı ve `Registry.swift` satırlarını yazar; bıraktığı `// DOLDUR:` yer tutucuları bitmeden `swift test` geçmez (art bible 10. bölüm).
 
 1. `docs/art-bible.md`'yi baştan sona oku. Hafızadan işaretleme yapılmaz; karakteri bitirdikten sonra belgeyi yeniden açıp her maddeyi koda ve önizlemeye karşı tek tek kontrol et.
 2. `./build.sh` hatasız derlenmeli.

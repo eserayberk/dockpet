@@ -35,7 +35,7 @@ so your proposals already fit the rules (size, clickable object, quirks).
 Write `concept.md` like this (the `case:` line is required; `build_brief.py` reads it):
 
 ```markdown
-case: dikenli                 # CharKind case: lowerCamelCase Swift name, used everywhere in code
+case: dikenli                 # CharKind case: lowercase ASCII (a-z, 0-9), used everywhere in code; scripts/new-character.sh checks it
 name: Dikenli                 # display name (Turkish UI)
 rework: no                    # yes = redraw an existing character; then add a "Current code" section (below)
 identity: one line: what it is and what makes it recognisable at 32 pt
@@ -119,13 +119,28 @@ art bible §7 states the code never reads; keep them for the audit, they are oft
 ## 5. Integrate
 
 You do this, not the artist: it is plumbing that needs the repo. Art bible §10 lists every field. Shared code never
-names a character, so a new character touches only its own folder and two lines in `Registry.swift`. Use Eduardo's
-folder as the pattern:
+names a character, so a new character touches only its own folder and two lines in `Registry.swift`.
+
+For a new character, start with the scaffold instead of writing these files by hand (art bible §10, "Kurulum"):
+
+```bash
+scripts/new-character.sh <case> <Name>        # e.g. scripts/new-character.sh dikenli Dikenli
+```
+
+It checks the name (lowercase ASCII, not an existing `CharKind`, not already declared, no clash with the quirk, move and
+preview names it adds), then writes the art file (the brief's Part E skeleton, so it already builds and renders), the
+`<Case>.swift` file in Eduardo's layout and the two `Registry.swift` lines. Every value you still have to supply is
+marked `// DOLDUR: <what>`. The app builds and `--render` works with them, but `swift test` (so `scripts/check.sh`) fails
+with one `Karakter iskeleti bitmedi, doldurup işareti sil: <file>:<line> <what>` line per marker until none is left.
+The scaffold names the quirks `<case>Quirk1…3`, as the skeleton and the brief do; if the artist renames them, rename them in
+`<Case>.swift` too. A rework doesn't use the scaffold: the character's files already exist.
+
+Fill the markers from these sources, using Eduardo's folder as the pattern:
 
 | Where | From |
 | --- | --- |
 | `Sources/Characters/<Case>/<Case>Art.swift` | `integrate.py` (below) writes it from `art.swift`, `charfx.swift`, `handpal.swift` |
-| `Registry.swift`: a `case` in `CharKind` (its place sets the order in Settings) and a `case .<case>: return .<case>` line in `def` | the concept's `case:` |
+| `Registry.swift`: a `case` in `CharKind` (its place sets the order in Settings) and a `case .<case>: return .<case>` line in `def` | `scripts/new-character.sh` writes them from the concept's `case:` |
 | `<Case>.swift`: `extension CharacterDef { static let <case> = CharacterDef(...) }` with `title`, `askLabel`, `genitive`, `dative`, `jokeWord`, `persona`, `burst` | `meta.json`; check the Turkish suffixes yourself |
 | same: `fx: .<case>, draw: draw<Name>` | the art file |
 | same: `brainHit: .rect(CGRect(…))` (or `.custom(...)` when the object moves on its own, like Mochi's), `punchReach` (only if not 100), `highFivePalm`, `bodyHalf` (only if not 54) | `meta.json` `brainHit`/`punchReach`; measure the palm on `x_nah`/a high-five preview |
@@ -140,7 +155,9 @@ The art file is the artist's: it is rewritten whole every round, the first time 
 python3 .claude/skills/dockpet-character/scripts/integrate.py --case <case> --title <Name> --blocks <dir>/blocks-N
 ```
 
-Everything in `<Case>.swift` and `Registry.swift` is done once, by hand. If you change anything inside the art file (a
+The scaffold writes `<Case>.swift` and the `Registry.swift` lines once; you fill its `// DOLDUR:` markers by hand and delete
+each marker once its value is real (`swift test --filter RegistryTests` lists the ones left). When the quirk and move names
+are final, add them and the case to the lists in `CompatibilityTests` (`AGENTS.md` §4). If you change anything inside the art file (a
 typo, a missing cast), tell the artist in the next feedback so its next full reply keeps the fix.
 
 `--render` checks the registry first and stops with `KAYIT HATASI:` lines on duplicate quirk, move, mark, prop or preview

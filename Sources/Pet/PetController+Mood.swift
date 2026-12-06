@@ -28,7 +28,7 @@ extension PetController: MoodHost {
     var mouseOnPet: Bool { petFrame.contains(NSEvent.mouseLocation) }
     var sleepBlocked: Bool { guest != nil || bombGame.holding }
     var walking: Bool { state.walking }
-    var lowBattery: Bool { reactOn && (lastBattery.map { !$0.ac && $0.level <= 20 } ?? false) }
+    var lowBattery: Bool { reactions.lowBattery }
     var sleepShown: CGFloat { get { state.sleep } set { state.sleep = newValue } }
     var boredShown: CGFloat { get { state.bored } set { state.bored = newValue } }
     var tappingShown: Bool { get { state.tapping } set { state.tapping = newValue } }
@@ -37,8 +37,8 @@ extension PetController: MoodHost {
     func moodCue(_ c: MoodCue, now: CFTimeInterval) {
         switch c {
         case .sleep:
-            if walkingNow { saveX() }
-            walkingNow = false
+            if body.walkingNow { saveX() }
+            body.walkingNow = false
             state.walking = false
         case .wake(let startle):
             nextChomp = now + 6

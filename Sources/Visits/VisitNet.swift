@@ -50,8 +50,21 @@ struct VisitFile: Equatable {
     var src: NWEndpoint? = nil        // alan: dosyanın isteneceği adres
     var token: String? = nil          // alan: istekte gönderilecek anahtar
     static func clean(_ name: String) -> String {
-        let n = String(name.map { "/:\\\0\n\r".contains($0) ? "-" : $0 }).trimmingCharacters(in: CharacterSet(charactersIn: ". ").union(.whitespaces))
-        return n.isEmpty ? "dosya" : String(n.suffix(120))
+        let junk = CharacterSet(charactersIn: ". ").union(.whitespaces)
+        let n = String(name.map { "/:\\\0\n\r".contains($0) ? "-" : $0 }).trimmingCharacters(in: junk)
+        var bytes = 0
+        let tail = n.suffix(120).reversed().prefix { bytes += $0.utf8.count; return bytes <= 255 }   // APFS: ad en fazla 255 bayt; sondan, uzantı kalsın
+        let cut = String(tail.reversed()).trimmingCharacters(in: junk)                              // kesilen yer noktayla başlamasın (gizli dosya)
+        return cut.isEmpty ? "dosya" : cut
+    }
+    /// `dir`de boş bir ad (ağdan gelir: temizlenir, aynı ad varsa " 2" eklenir)
+    static func freeURL(_ name: String, in dir: URL) -> URL {
+        let fm = FileManager.default
+        let clean = clean(name), ext = (clean as NSString).pathExtension, base = (clean as NSString).deletingPathExtension
+        var u = dir.appendingPathComponent(clean)
+        var i = 2
+        while fm.fileExists(atPath: u.path) { u = dir.appendingPathComponent(base + " \(i)" + (ext.isEmpty ? "" : "." + ext)); i += 1 }
+        return u
     }
 }
 
@@ -166,8 +179,28 @@ enum VisitNames {
         return String(first.prefix(24))
     }
     static func clean(_ s: String, max n: Int) -> String {
-        String(s.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
-            .trimmingCharacters(in: .whitespaces).prefix(n))
+        cap(s.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ").trimmingCharacters(in: .whitespaces), n)
+    }
+    /// En fazla `n` harf ve 8n kod noktası: tek harfe binlerce birleşen işaret binebilir (ağdan gelen "24 harflik" ad megabaytlarca olurdu)
+    static func cap(_ s: String, _ n: Int) -> String {
+        String(String.UnicodeScalarView(String(s.prefix(n)).unicodeScalars.prefix(8 * n)))
+    }
+}
+
+/// Bağlantıdan gelen tek satır (bağlantı başına bir mesaj: satır sonundan sonrası atılır).
+/// Tampon sınıfta tutulur: her parçada tüm veri kopyalanmasın (50 MB'ta kare zamanlı olurdu)
+final class VisitLineReader {
+    enum Step: Equatable { case line(Data), more, fail }
+    private var buf = Data()
+    var buffered: Int { buf.count }
+    /// Gelen parça; `end`: bağlantı bitti ya da hata. Satır sonu gelmeden `kVisitLineMax`'ı aşarsa ya da bağlantı biterse vazgeçilir
+    func feed(_ d: Data?, end: Bool) -> Step {
+        if let d {
+            let start = buf.count
+            buf.append(d)
+            if let i = buf[(buf.startIndex + start)...].firstIndex(of: 10) { return .line(Data(buf[buf.startIndex..<i])) }   // yalnız yeni parçada ara
+        }
+        return end || buf.count > kVisitLineMax ? .fail : .more
     }
 }
 
@@ -351,17 +384,13 @@ final class VisitNet {
         watchdog()
     }
 
-    /// Tampon sınıfta tutulur: her parçada tüm veri kopyalanmasın (50 MB'ta kare zamanlı olurdu)
-    private final class Buf { var d = Data() }
-    private func readLine(_ c: NWConnection, buf: Buf = Buf(), done: @escaping (Data?) -> Void) {
+    private func readLine(_ c: NWConnection, buf: VisitLineReader = VisitLineReader(), done: @escaping (Data?) -> Void) {
         c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] d, _, complete, err in
-            if let d {
-                let start = buf.d.count
-                buf.d.append(d)
-                if let i = buf.d[(buf.d.startIndex + start)...].firstIndex(of: 10) { done(Data(buf.d[buf.d.startIndex..<i])); return }   // yalnız yeni parçada ara
+            switch buf.feed(d, end: err != nil || complete) {
+            case .line(let line): done(line)
+            case .fail: done(nil)
+            case .more: self?.readLine(c, buf: buf, done: done)
             }
-            if err != nil || complete || buf.d.count > kVisitLineMax { done(nil); return }
-            self?.readLine(c, buf: buf, done: done)
         }
     }
 
