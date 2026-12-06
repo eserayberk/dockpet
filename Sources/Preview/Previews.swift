@@ -9,8 +9,9 @@ struct PetStill: View {
     var backdrop = false
     var dark = false
     var wall: (minX: CGFloat, maxX: CGFloat, front: Bool)?    // önizleme: başka uygulamanın penceresi (front: karakteri örter)
+    var hands = HandRecorder()
     var body: some View {
-        Canvas { g, size in renderScene(&g, size: size, t: t, s: state) }
+        Canvas { g, size in renderScene(&g, size: size, t: t, s: state, hands: hands) }
             .frame(width: winSize().width, height: winSize().height)
             .overlay(alignment: .bottomLeading) { if let w = wall, w.front { fakeWindow(w) } }
             .background(alignment: .bottomLeading) { if let w = wall, !w.front { fakeWindow(w) } }
@@ -214,9 +215,9 @@ func renderPreviews(to dir: String) {
         if name.hasSuffix("win_lean") { wall?.minX = half + gChar.def.bodyHalf * 0.85 }
         if name.hasSuffix("win_peek") { wall?.maxX = half - gChar.def.bodyHalf * 0.35 }
         if name.hasSuffix("win_push") {                                  // avuç kenara değsin: önce bir kez çizip avucun yerini bul
-            gOpenHands = []
-            _ = ImageRenderer(content: PetStill(state: s, t: 1.0)).cgImage
-            if let r = openPalmReach(dir: 1, center: half) { wall?.minX = half + r - 2 }
+            let hands = HandRecorder()
+            _ = ImageRenderer(content: PetStill(state: s, t: 1.0, hands: hands)).cgImage
+            if let r = openPalmReach(hands.openPalms, dir: 1, center: half) { wall?.minX = half + r - 2 }
         }
         let r = ImageRenderer(content: PetStill(state: s, t: 1.0, backdrop: CharKind.allCases.contains { $0 != .zombie && name.hasPrefix($0.rawValue + "_") }, wall: wall))
         r.scale = 3

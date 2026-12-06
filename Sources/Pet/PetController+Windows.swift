@@ -290,7 +290,7 @@ extension PetController {
                                     : (["Iıh… kıpırdamıyor 😣", "Çok ağır bu! 😩"].randomElement()!, 0xFFB547, now + 2)
             } else {
                 // avuç kenara değsin: kolu kısa olan yaklaşır, uzun olan geri durur
-                if state.gestureP > 0.2, let r = openPalmReach(dir: -g.s, center: panel.frame.width / 2 + state.slide) { g.reach = max(g.reach, r) }
+                if state.gestureP > 0.2, let r = openPalmReach(drawnHands.openPalms, dir: -g.s, center: panel.frame.width / 2 + state.slide) { g.reach = max(g.reach, r) }
                 if g.reach > 0 { f.origin.x += (g.edge + g.s * (g.reach - 2) - f.midX) * min(1, dt * 6) }
                 if let ax = g.ax, NSEvent.pressedMouseButtons & 1 == 0 {
                     let off = g.axMax * smooth01((state.gestureP - 0.18) / 0.62), delta = off - g.pushed

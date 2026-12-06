@@ -29,11 +29,12 @@ func skeleton<T: Transformable>(_ g: inout T, size: CGSize, t: Double, s: PetSta
 
 struct PetView: View {
     let state: PetState
+    var hands = HandRecorder()
     var body: some View {
         TimelineView(.animation) { tl in
             Canvas { g, size in
                 let t = tl.date.timeIntervalSinceReferenceDate
-                renderScene(&g, size: size, t: t, s: state)
+                renderScene(&g, size: size, t: t, s: state, hands: hands)
             }
         }
     }
@@ -119,31 +120,32 @@ func bodySpace(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState,
     g.translateBy(x: -kSvgFootX, y: -kSvgFootY + headDY)
 }
 
-func renderScene(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
+/// `hands`: bu geçişte çizilen parmaklı eller (geçişin başında boşalır)
+func renderScene(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState, hands: HandRecorder = HandRecorder()) {
     var g = g                                                 // parçacıklar dışında her şey (pencere sıkışınca) kayar
     let world = g
     g.translateBy(x: s.slide, y: 0)
     var back = world
     drawParticles(&back, size: size, s: s, front: false)      // parçacıklar dünyada kalır
-    gOpenHands = []
-    if !s.bodyInFx { drawPetBody(g, size: size, t: t, s: s, front: false) }
-    var fr = world
-    drawParticles(&fr, size: size, s: s, front: true)
-    if !s.bodyInFx { drawPetBody(g, size: size, t: t, s: s, front: true); drawHeldBomb(world, t: t, s: s) }
-    // misafirin ev sahibine değen parçası onun önünde (Madam Foster'ın bastonu), gövdesi arkada kalır
-    if let guest = s.guest?.s, !s.bodyInFx, let over = (guest.charOverride ?? .fallback).def.drawOverHost {
-        var contact = world
-        over(&contact, size, t, guest, s)
-    }
-    // misafir alttaki efekt katmanında: sarılan, dokunan ya da vuran eli ev sahibinin arkasında kalmasın diye burada yalnız elleri yeniden çizilir
-    if let gd = s.guest, !s.bodyInFx, gd.s.hug > 0.3 || gd.s.embrace > 0.3 || gd.s.gesture != nil {
-        var hg = world
-        hg.translateBy(x: gd.s.origin.x - s.origin.x, y: s.origin.y - gd.s.origin.y)
-        hg.clip(to: Path())                                    // gövde (ışıltı dahil) hiç görünmez
-        gHandsOnly = true; gHandMarks = []
-        drawCharacter(&hg, size: size, t: t, s: gd.s)
-        gHandsOnly = false
-        for (m, kind, pal) in gHandMarks { var c = world; c.transform = m; drawHand(c, kind: kind, pal: pal) }
+    hands.record {
+        if !s.bodyInFx { drawPetBody(g, size: size, t: t, s: s, front: false) }
+        var fr = world
+        drawParticles(&fr, size: size, s: s, front: true)
+        if !s.bodyInFx { drawPetBody(g, size: size, t: t, s: s, front: true); drawHeldBomb(world, t: t, s: s, palms: hands.openPalms) }
+        // misafirin ev sahibine değen parçası onun önünde (Madam Foster'ın bastonu), gövdesi arkada kalır
+        if let guest = s.guest?.s, !s.bodyInFx, let over = (guest.charOverride ?? .fallback).def.drawOverHost {
+            var contact = world
+            over(&contact, size, t, guest, s)
+        }
+        // misafir alttaki efekt katmanında: sarılan, dokunan ya da vuran eli ev sahibinin arkasında kalmasın diye burada yalnız elleri yeniden çizilir
+        if let gd = s.guest, !s.bodyInFx, gd.s.hug > 0.3 || gd.s.embrace > 0.3 || gd.s.gesture != nil {
+            var hg = world
+            hg.translateBy(x: gd.s.origin.x - s.origin.x, y: s.origin.y - gd.s.origin.y)
+            hg.clip(to: Path())                                    // gövde (ışıltı dahil) hiç görünmez
+            let guestHands = HandRecorder(draws: false)
+            guestHands.record { drawCharacter(&hg, size: size, t: t, s: gd.s) }
+            for h in guestHands.hands { var c = world; c.transform = h.transform; drawHand(c, kind: h.kind, pal: h.pal) }
+        }
     }
     if s.dizzy > 0.01 {
         // başının üstünde dönen yıldızlar

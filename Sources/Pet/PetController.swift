@@ -5,6 +5,7 @@ import SwiftUI
 
 final class PetController: NSObject {
     let state = PetState()
+    let drawnHands = HandRecorder()     // pet penceresinin son çizim geçişindeki parmaklı eller (renderScene doldurur)
     let panel: NSPanel
     var timer: Timer?
     var displayLink: CADisplayLink?
@@ -297,7 +298,7 @@ final class PetController: NSObject {
 
         let container = PetContainerView(frame: NSRect(origin: .zero, size: winSize()))
         container.controller = self
-        let host = NSHostingView(rootView: PetView(state: state))
+        let host = NSHostingView(rootView: PetView(state: state, hands: drawnHands))
         host.frame = container.bounds
         host.autoresizingMask = [.width, .height]
         container.addSubview(host)
