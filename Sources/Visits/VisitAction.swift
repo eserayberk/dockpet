@@ -99,3 +99,14 @@ let kSharedMoves: [VisitMove] = [
 /// Bütün hareketler paneldeki sırayla; ilk kullanımda karakter tablolarından kurulur
 let kVisitMoves: [(move: VisitMove, owner: CharKind?)] =
     kSharedMoves.map { ($0, nil) } + CharKind.allCases.flatMap { k in k.def.moves.map { ($0, k) } }
+
+/// Gelen ziyaretin oynanacak hareketi ve gelen karakter. Önce yeni sürümlerin `move`'u, bilinmiyorsa `act` (eski sürümlerin
+/// kaldırılan hareketleri yumruk olur). Özel hareketi yalnız sahibi yapar: başka karakterle gelirse yedeği oynanır.
+/// Karakter söylenmemiş ya da bilinmiyorsa `CharKind.fallback`. Hiçbir hareket anlaşılmazsa nil.
+func resolveVisit(_ m: VisitMsg) -> (act: VisitAction, visitor: CharKind)? {
+    guard var act = m.move.flatMap(VisitAction.init(rawValue:))
+            ?? m.act.flatMap({ VisitAction(rawValue: $0) ?? (VisitAction.legacy.contains($0) ? .fist : nil) }) else { return nil }
+    let visitor = CharKind(rawValue: m.char ?? "") ?? .fallback
+    if let owner = act.owner, owner != visitor { act = act.fallback }
+    return (act, visitor)
+}

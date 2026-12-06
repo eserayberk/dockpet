@@ -7,14 +7,10 @@ extension PetController {
     /// Gelen ziyaret mesajı: kabul edilirse misafir zombi yola çıkar
     func receiveVisit(_ m: VisitMsg, host: NWEndpoint.Host? = nil) -> VisitMsg {
         let now = CACurrentMediaTime()
-        guard m.v == 1, m.t == "visit",
-              var act = m.move.flatMap(VisitAction.init(rawValue:))
-                ?? m.act.flatMap({ VisitAction(rawValue: $0) ?? (VisitAction.legacy.contains($0) ? .fist : nil) }) else {
+        guard m.v == 1, m.t == "visit", let (resolved, visitor) = resolveVisit(m) else {
             return VisitMsg(t: "no", reason: "Anlaşılmayan istek")
         }
-        let visitor = CharKind(rawValue: m.char ?? "") ?? .fallback
-        // özel hareketi yalnız sahibi yapar: başka karakterle gelirse eski sürümlere giden yedeği oynanır
-        if let owner = act.owner, owner != visitor { act = act.fallback }
+        var act = resolved
         let from = VisitNames.clean(m.from ?? "", max: 24)
         guard !from.isEmpty else { return VisitMsg(t: "no", reason: "Adsız ziyaret") }
         guard visitorsOn else { return VisitMsg(t: "no", reason: "Ziyaretçi kabul etmiyor 🚪") }
@@ -253,9 +249,8 @@ extension PetController {
         let gs = gu.s, hit = 0.8
         let visitor = gs.charOverride ?? .fallback
         // Uyarlanan kol karşı avucun yüksekliğine uzanır; iki uyarlanan karşılaşınca küçük sıralı olanın avucu hedeftir.
-        let vr = visitor.def.highFiveRank, hr = gChar.def.highFiveRank
-        let visitorAdapts = vr > 0, hostAdapts = hr > 0
-        let palmY = (hr < vr ? gChar : visitor).def.highFivePalm.y
+        let visitorAdapts = visitor.def.highFiveRank > 0, hostAdapts = gChar.def.highFiveRank > 0
+        let palmY = highFivePalmSource(visitor: visitor, host: gChar).def.highFivePalm.y
         if visitorAdapts { gs.highFivePalmY = palmY }
         if hostAdapts { state.highFivePalmY = at < 1.9 ? palmY : nil }
         gs.gestureSide = gu.face
