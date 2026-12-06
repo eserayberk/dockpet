@@ -35,7 +35,7 @@ Kural dili:
 5. **Hâller.** 7. bölümdeki her `PetState` alanına tepki ver.
 6. **Ortak ziyaret hareketleri.** 8. bölümdeki gereksinimleri karşıla.
 7. **Kayıt.** 10. bölümdeki iki dosyayı ve `Registry.swift`'teki iki satırı yaz. `CharacterDef`'in zorunlu alanlarını derleyici, adların tekliğini `--render` denetler.
-8. **Doğrulama.** 11. bölümdeki önizlemeleri çıkarıp tek tek bak. 12. bölümdeki listeyi işaretle.
+8. **Doğrulama.** 11. bölümdeki önizlemeleri çıkarıp tek tek bak. 12. bölümdeki listeyi işaretle; sayıları `DockPet --audit <case>` ölçer.
 
 ## 3. Zorunlu teknik kurallar
 
@@ -55,7 +55,7 @@ Koordinatlar SVG birimindedir: **ayakların ortası x = 455, zemin y = 792**, y 
 | Simetri | Kollar, gözler, kulaklar x = 455'e göre aynalı | Tüm hareketler iki tarafı aynı açıyla oynatır |
 | Adlar | Palet ve şekiller tek `enum <Ad>Art`'ta; diğer üst düzey adlar karakterin adını taşır (2. bölüm) | Bütün karakterler tek ad alanında: kısa ya da genel adlar çakışır |
 
-Pencereyi ölçmek için pozu ışıltısıyla şeffaf zeminde çiz, saydam olmayan piksellerin kutusunu SVG birimine çevir.
+Pencereyi, boyu ve tabanı `DockPet --audit <case>` ölçer (12. bölüm): pozu ışıltısıyla şeffaf zeminde çizer, görünen piksellerin (alfa > %5) kutusunu SVG birimine çevirir.
 
 Tuval şablonu (zombinin ölçüleriyle). Kesikli çizgiler kodun eskiden sabit kabul ettiği yükseklikler, renkli noktalar parçaların döndüğü noktalardır:
 
@@ -285,3 +285,13 @@ Ayarlardaki karakter paneli, ziyaret paneli, kısayollar, baş dönmesi yıldız
 - [ ] İki özel ziyaret hareketi var; ev sahibi izi yalnız ev sahibinin çapalarıyla yerleşiyor, eski sürümler için yedeği tanımlı.
 - [ ] 10. bölümdeki bütün kayıt noktaları dolduruldu.
 - [ ] 11. bölümdeki bütün önizlemelere bakıldı.
+
+**Ölçüm:** `DockPet.app/Contents/MacOS/DockPet --audit <case>` (önce `./build.sh`; karakter verilmezse hepsi) listedeki sayıları ölçer ve her biri için PASS/FAIL ile ölçülen değeri yazar; biri geçmezse çıkış kodu 1'dir. Pozlar `--render`'ınkilerdir. Ölçtükleri:
+- "Ayak ortası …": ayak ortası (±12; alttaki 8 birimin ortası), boy (792 − çizimin tepesi), taban (zeminin 20 birim üstüne kadar en geniş satır; yuvarlak ya da sivri taban bu bantta dar kalır), karakterin bütün pozları ışıltısıyla pencerede (asılı pozlar hariç).
+- "Önden çizim …": yalnız göz çapalarının x = 455'e göre aynalı olması; çizimin simetrisi elle.
+- "Tıklanan obje …": obje (`brainHover`'da büyüyüp çerçeve alan bölge) ve `brainHit` en az 300 × 120; `brainHit` objenin üstünde.
+- "13 ortak ziyaret hareketi …": göz ve ağız çapaları çizimin üstünde, `CharFX.top` çizimin tepesinde (±15).
+- "Sarılma …": Pati, Komiser ve Mochi'ye iki kolla sarılırken açık avuç yandakinin `hugRest`'ine iniyor (≤ 30), yani `hugPivot` ve `hugHand` kol döngüsüyle aynı. `hugRest`'in omuzda olması önizlemeden.
+- "10. bölümdeki bütün kayıt noktaları …": `highFivePalm` çizilen açık avuçla aynı (±12).
+
+Ölçülen maddelerin kanıtı `--audit` çıktısıdır. Geri kalanı (ve yukarıdaki "elle" kısımlar) koddan ve önizlemelerden işaretlenir.

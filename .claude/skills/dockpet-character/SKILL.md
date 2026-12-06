@@ -166,6 +166,15 @@ Render into a new, empty folder each round. This renders all ~380 PNGs in a few 
 the pet. Open every preview art bible §11 lists for the character with
 the Read tool and look at it. Then go through the §12 checklist item by item and write down each failure with a number.
 
+```bash
+DockPet.app/Contents/MacOS/DockPet --audit <case>
+```
+
+`--audit` measures the numeric §12 items (art bible §12 "Ölçüm" lists them: feet centre, height, base, every pose with
+its glow inside the window, clickable object and `brainHit`, face anchors and `CharFX.top`, hug landing on the
+partner's `hugRest`, `highFivePalm`) and prints PASS/FAIL with the measured value; exit code 1 on any FAIL. Each FAIL is
+a feedback item with its number. It doesn't replace looking: the rest of §12 is checked on the previews.
+
 Measure instead of guessing. Positions are easiest to compute from the code: an arm tip is
 `(shoulder.x + side * L * sin a, shoulder.y + L * cos a)` with `L = armLength * reach` in SVG units
 (angle `a` from hanging down, y grows downwards, `side` -1 on the left).
@@ -203,11 +212,12 @@ Follow `AGENTS.md` §2 exactly; the PR isn't opened until every item holds:
 1. Re-read `docs/art-bible.md` from start to end (not from memory) and check each item against the code and previews.
 2. `./build.sh` builds without errors.
 3. Render the previews and open every §11 preview for the character.
-4. Copy the §12 **Son kontrol** list into the PR description verbatim, tick every item and give its evidence next to
-   it: `<file>:LINE` (for example `Sources/Characters/Dikenli/DikenliArt.swift:120`) or the preview file name. A tick
-   without evidence doesn't count.
-5. Check the §12 **Yasak** list one by one and write "Yasaklar: kontrol edildi, hiçbiri yok".
-6. Say who drew it (the subagent or the local model's name) and how many feedback rounds it took.
+4. Paste the `--audit <case>` output into the PR description: it is the evidence for the measured items.
+5. Copy the §12 **Son kontrol** list into the PR description verbatim, tick every item and give its evidence next to
+   it: the `--audit` line, `<file>:LINE` (for example `Sources/Characters/Dikenli/DikenliArt.swift:120`) or the
+   preview file name. A tick without evidence doesn't count.
+6. Check the §12 **Yasak** list one by one and write "Yasaklar: kontrol edildi, hiçbiri yok".
+7. Say who drew it (the subagent or the local model's name) and how many feedback rounds it took.
 
 No `v*` tags, no `gh release`, no version changes, before or after the PR. If an item can't be satisfied, don't open
 the PR: tell the user what fails and why.

@@ -61,7 +61,7 @@ GitHub Actions DMG'yi derleyip release'i açar, kurulu kopyalar kendini güncell
 | `Sources/Visits/` | Ziyaret: Bonjour ağı ve mesaj biçimi, ortak hareketler, misafir, ziyaret paneli, KLIPY |
 | `Sources/Features/` | Pano geçmişi, dosya besleme, Claude sohbeti, YouTube özeti, hatırlatıcılar, kısayollar, Claude hook'ları |
 | `Sources/UI/`, `Sources/Core/`, `Sources/App/` | Ayarlar paneli ve ortak kontroller; `PetState`, sabitler, parçacık modeli; giriş noktası, otomatik başlatma, güncelleyici |
-| `Sources/Preview/` | `DockPet --render <klasör>`: önizleme çalıştırıcısı ve ortak pozlar |
+| `Sources/Preview/` | `DockPet --render <klasör>`: önizleme çalıştırıcısı ve ortak pozlar; `DockPet --audit`: art bible ölçümleri |
 | `build.sh`, `package.sh` | Derleme ve DMG paketleme scriptleri |
 | `art/` | Uygulama ikonu (`DockPet.icns`, `DockPet-icon.png`). Zombinin gerçek çizimiyle yeniden üretmek için (önce `./build.sh`): `DockPet.app/Contents/MacOS/DockPet --icon art` |
 | `docs/art-bible.md` | Yeni karakter üretim talimatı (art bible): kurallar, zorunlu hâller, ortak ziyaret hareketleri, kayıt noktaları ve kontrol listesi |
@@ -70,6 +70,8 @@ GitHub Actions DMG'yi derleyip release'i açar, kurulu kopyalar kendini güncell
 | `RELEASING.md` | Yeni sürüm yayınlama rehberi |
 
 Önizleme render'ı (önce `./build.sh`): `DockPet.app/Contents/MacOS/DockPet --render <klasör>`
+
+Art bible ölçümleri: `DockPet.app/Contents/MacOS/DockPet --audit [karakter …]` (karakter verilmezse hepsi). Ayak, boy, taban, her pozun pencereye sığması, tıklanan obje ve çapalar için PASS/FAIL ve ölçülen değeri yazar; biri geçmezse çıkış kodu 1'dir.
 
 ## Lisans
 
