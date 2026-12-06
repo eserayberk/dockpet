@@ -32,8 +32,7 @@ final class FramePacerTests: XCTestCase {
             ("ekran efekti", { $0.fx = [ScreenFx(kind: .hearts, p: .zero, life: 1, size: 1, color: 0)] }),
             ("bomba", { $0.bomb = (lift: 4, fuse: 0.5, side: 1) }), ("sinekler", { $0.swarm = 0.4 }), ("kuyruk", { $0.tickle = 0.2 }),
             ("pencere itiyor", { $0.pushing = true }), ("menü", { $0.menuT = 0.01 }), ("dosya üstünde", { $0.dropHover = true }),
-            ("ezilme yayı", { $0.squash = 0.05 }), ("kafa yayı", { $0.headDY = 4 }), ("beyin yayı", { $0.brainDY = -20 }),
-            ("beyin eğimi", { $0.brainTilt = 3 }), ("eğim", { $0.tilt = 2 }), ("gövde efekt katmanında", { $0.bodyInFx = true }),
+            ("gövde efekt katmanında", { $0.bodyInFx = true }),
             ("uyurken sürüklendi", { $0.sleep = 1; $0.dragging = true }),
         ]
         for (name, setup) in moving { XCTAssertEqual(pace(setup), .full, name) }
@@ -46,6 +45,8 @@ final class FramePacerTests: XCTestCase {
             ("el sallama", { $0.waving = true }), ("gerinme", { $0.stretching = true }), ("poz", { $0.posing = true }),
             ("esneme", { $0.yawn = 0.4 }), ("gıcık", { $0.anger = 0.3 }), ("uyurken yazı", { $0.sleep = 1; $0.typing = 1 }),
             ("toz", { $0.particles = [self.particle(.dust, speed: 120)] }),
+            ("ezilme yayı", { $0.squash = 0.05 }), ("kafa yayı", { $0.headDY = 4 }), ("beyin yayı", { $0.brainDY = -20 }),
+            ("beyin eğimi", { $0.brainTilt = 3 }), ("eğim", { $0.tilt = 2 }), ("müzikte vuruş", { $0.music = 1; $0.headDY = 3 }),
         ]
         for (name, setup) in lively { XCTAssertEqual(pace(setup), .lively, name) }
         XCTAssertEqual(pace({ _ in }, chewing: true), .lively, "çiğneme")
