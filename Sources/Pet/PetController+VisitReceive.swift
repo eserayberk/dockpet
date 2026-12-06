@@ -28,6 +28,9 @@ extension PetController {
                 ?? m.act.flatMap({ VisitAction(rawValue: $0) ?? (VisitAction.legacy.contains($0) ? .fist : nil) }) else {
             return VisitMsg(t: "no", reason: "Anlaşılmayan istek")
         }
+        let visitor = CharKind(rawValue: m.char ?? "") ?? .fallback
+        // özel hareketi yalnız sahibi yapar: başka karakterle gelirse eski sürümlere giden yedeği oynanır
+        if let owner = act.owner, owner != visitor { act = act.fallback }
         let from = VisitNames.clean(m.from ?? "", max: 24)
         guard !from.isEmpty else { return VisitMsg(t: "no", reason: "Adsız ziyaret") }
         guard visitorsOn else { return VisitMsg(t: "no", reason: "Ziyaretçi kabul etmiyor 🚪") }
@@ -74,7 +77,7 @@ extension PetController {
         let scr = outgoing?.screen ?? currentScreen(for: petFrame).frame
         let ground = PetController.ground(of: NSScreen.screens.first { $0.frame == scr } ?? PetController.dockScreen())
         let g = Guest(act: act, from: from, text: VisitNames.clean(m.text ?? "", max: 60), hostX: homeMidX,
-                      ground: ground, screen: scr, delay: m.delay ?? 0, char: CharKind(rawValue: m.char ?? "") ?? .fallback, shakeOnly: shakeOnly, gift: gift)
+                      ground: ground, screen: scr, delay: m.delay ?? 0, char: visitor, shakeOnly: shakeOnly, gift: gift)
         guest = g
         if let u = gifURL {
             // KLIPY GIF'i doğrudan KLIPY'den yüklenir; misafir hareketine başlamadan gelirse o bırakır, sonra gelirse hemen gösterilir

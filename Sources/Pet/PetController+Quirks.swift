@@ -104,6 +104,7 @@ extension PetController {
             return
         }
         if k.hasPrefix("visit:") {                               // test: DockPet --visit nah "Merhaba" → bu Mac'e (gerçek ağ yoluyla)
+            // karaktere özel hareket yalnız sahibi seçiliyken oynar; başka karakterde yedeği (receiveVisit)
             let parts = k.dropFirst(6).split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
             guard let a = parts.first.flatMap({ VisitAction(rawValue: String($0)) }) else { return }
             visitModel.text = parts.count > 1 ? String(parts[1]) : ""
