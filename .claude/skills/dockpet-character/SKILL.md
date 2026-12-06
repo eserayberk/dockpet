@@ -173,7 +173,8 @@ DockPet.app/Contents/MacOS/DockPet --audit <case>
 `--audit` measures the numeric §12 items (art bible §12 "Ölçüm" lists them: feet centre, height, base, every pose with
 its glow inside the window, clickable object and `brainHit`, face anchors and `CharFX.top`, hug landing on the
 partner's `hugRest`, `highFivePalm`) and prints PASS/FAIL with the measured value; exit code 1 on any FAIL. Each FAIL is
-a feedback item with its number. It doesn't replace looking: the rest of §12 is checked on the previews.
+a feedback item with its number. It doesn't replace looking: the rest of §12 is checked on the previews. A deliberate design deviation goes into the character's `ruleExceptions` with a reason, only after the
+user agrees; `--audit` then prints it as İSTİSNA instead of FAIL.
 
 Renders are deterministic (particle seeds come from the preview's name, clocks are fixed), so two rounds can be compared
 exactly: `swift scripts/pngdiff.swift <previews-1> <previews-2>` lists what changed and by how much (±1 is rounding).

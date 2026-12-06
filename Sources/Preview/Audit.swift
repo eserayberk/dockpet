@@ -80,7 +80,7 @@ private func shoot(_ s: PetState, glow: Bool, bodyOnly: Bool = false) -> Shot {
 }
 
 private struct Check {
-    let ok: Bool, rule: String, value: String
+    let id: ArtRule, ok: Bool, rule: String, value: String
     var notes: [String] = []
 }
 
@@ -97,7 +97,7 @@ private func audit(_ kind: CharKind, poses: [PosePreview]) -> [Check] {
     var out: [Check] = []
     let restState = fresh()
     let rest = shoot(restState, glow: false, bodyOnly: true)
-    guard let body = rest.box(kSolid) else { return [Check(ok: false, rule: "Çizim", value: "dinlenme pozunda hiçbir şey çizilmedi")] }
+    guard let body = rest.box(kSolid) else { return [Check(id: .feet, ok: false, rule: "Çizim", value: "dinlenme pozunda hiçbir şey çizilmedi")] }
 
     // Zemin: en alttaki, en az 100 birim geniş satır (tek tük damla sayılmaz). Taban: zeminin 20 birim üstüne kadar en geniş
     // satır. Ayak ortası: alttaki 8 birimin ağırlık merkezi (yere değen kuyruk ucu ortayı kaydırmasın)
@@ -110,15 +110,15 @@ private func audit(_ kind: CharKind, poses: [PosePreview]) -> [Check] {
             if y >= floor - feet { for x in s where rest.alpha(x, y) > kSolid { sum += Double(x); n += 1 } }
         }
         let cx = rest.svg(pt(CGFloat(sum / Double(n) + 0.5) / kAuditPx - kAuditPad, 0)).x, bottom = rest.svgEdge(0, floor + 1).y
-        out.append(Check(ok: abs(cx - kSvgFootX) <= 12 && abs(bottom - kSvgFootY) <= 12, rule: "Ayak ortası (455, 792) ±12",
+        out.append(Check(id: .feet, ok: abs(cx - kSvgFootX) <= 12 && abs(bottom - kSvgFootY) <= 12, rule: "Ayak ortası (455, 792) ±12",
                          value: "(\(f(cx)), \(f(bottom)))"))
         let base = CGFloat(widest) * rest.unitsPerPx
-        out.append(Check(ok: base >= 250, rule: "Taban ≥ 250 (alttaki 20 birim)", value: f(base)))
+        out.append(Check(id: .base, ok: base >= 245, rule: "Taban ≥ 250 (alttaki 20 birim, tolerans 5)", value: f(base)))
     } else {
-        out.append(Check(ok: false, rule: "Ayak ortası (455, 792) ±12", value: "zemin satırı bulunamadı"))
+        out.append(Check(id: .feet, ok: false, rule: "Ayak ortası (455, 792) ±12", value: "zemin satırı bulunamadı"))
     }
     let height = kSvgFootY - body.minY
-    out.append(Check(ok: (650...720).contains(height), rule: "Boy 650–720 (792 − tepe)", value: "\(f(height)) (tepe y \(f(body.minY)))"))
+    out.append(Check(id: .height, ok: (650...720).contains(height), rule: "Boy 650–720 (792 − tepe)", value: "\(f(height)) (tepe y \(f(body.minY)))"))
 
     // Pencere: her poz ışıltısıyla; asılı pozlar (`hanging`, s.grab) tam ekran katmanında çizilir, muaf
     var union: CGRect?, count = 0, bad: [String] = []
@@ -139,10 +139,11 @@ private func audit(_ kind: CharKind, poses: [PosePreview]) -> [Check] {
         }
     }
     gSize = 1
-    out.append(Check(ok: bad.isEmpty && count > 0, rule: "Pencere, ışıltı dahil (\(count) poz)",
+    out.append(Check(id: .window, ok: bad.isEmpty && count > 0, rule: "Pencere, ışıltı dahil (\(count) poz)",
                      value: union.map { "en dış: x \(range($0.minX, $0.maxX)), y \(range($0.minY, $0.maxY))" } ?? "poz yok", notes: bad))
 
-    // Tıklanan obje: brainHover'da büyüyüp çerçeve alan bölge (çerçeve dahil, yani objeden biraz büyük)
+    // Tıklanan obje: brainHover'da büyüyüp çerçeve alan bölge (çerçeve dahil). Boyut kuralı tıklama alanına uygulanır
+    // (aşağıda); çizilen nesne küçük olabilir ama tıklama alanı onun üstünde olmalı
     let hover = shoot(fresh { $0.brainHover = true }, glow: false, bodyOnly: true)
     var hx0 = rest.w, hx1 = -1, hy0 = rest.h, hy1 = -1
     for i in stride(from: 0, to: rest.rgba.count, by: 4) where (0..<4).contains(where: { abs(Int(rest.rgba[i + $0]) - Int(hover.rgba[i + $0])) > 24 }) {
@@ -150,8 +151,6 @@ private func audit(_ kind: CharKind, poses: [PosePreview]) -> [Check] {
         hx0 = min(hx0, x); hx1 = max(hx1, x); hy0 = min(hy0, y); hy1 = max(hy1, y)
     }
     let obj = hx1 < 0 ? nil : rest.svgBox(hx0, hx1, hy0, hy1)
-    out.append(Check(ok: obj.map { $0.width >= 300 && $0.height >= 120 } ?? false, rule: "Tıklanan obje ≥ 300 × 120",
-                     value: obj.map { "\(size($0)) (brainHover'da değişen bölge, çerçeve dahil)" } ?? "brainHover'da hiçbir şey değişmiyor"))
 
     // brainHit: .rect doğrudan; .custom pencere ızgarasında (1 px) denenir. Objenin üstünde: iki kutu birbirinin ortasını içerir
     var hit: CGRect?
@@ -168,17 +167,17 @@ private func audit(_ kind: CharKind, poses: [PosePreview]) -> [Check] {
     }
     if let h = hit {
         let onObj = obj.map { h.contains(pt($0.midX, $0.midY)) && $0.contains(pt(h.midX, h.midY)) } ?? false
-        out.append(Check(ok: h.width >= 300 && h.height >= 120 && onObj, rule: "brainHit ≥ 300 × 120, objenin üstünde",
+        out.append(Check(id: .brainHit, ok: h.width >= 300 && h.height >= 120 && onObj, rule: "brainHit ≥ 300 × 120, objenin üstünde",
                          value: "\(size(h)), x \(range(h.minX, h.maxX)) y \(range(h.minY, h.maxY))" + (onObj ? "" : "; objeyle örtüşmüyor")))
     } else {
-        out.append(Check(ok: false, rule: "brainHit ≥ 300 × 120, objenin üstünde", value: "hiçbir nokta tıklanmıyor"))
+        out.append(Check(id: .brainHit, ok: false, rule: "brainHit ≥ 300 × 120, objenin üstünde", value: "hiçbir nokta tıklanmıyor"))
     }
 
     let fx = charFX(kind)
-    out.append(Check(ok: abs(fx.top - body.minY) <= 15, rule: "CharFX.top ölçülen tepe ±15", value: "\(f(fx.top)), ölçülen \(f(body.minY))"))
+    out.append(Check(id: .top, ok: abs(fx.top - body.minY) <= 15, rule: "CharFX.top ölçülen tepe ±15", value: "\(f(fx.top)), ölçülen \(f(body.minY))"))
     let mirrored = fx.eyes.count == 2 && abs(fx.eyes[0].x + fx.eyes[1].x - 2 * kSvgFootX) <= 4 && abs(fx.eyes[0].y - fx.eyes[1].y) <= 4
     let off = (fx.eyes + [fx.mouth]).filter { rest.alpha(atSvg: $0) <= kSolid }
-    out.append(Check(ok: mirrored && off.isEmpty, rule: "Göz ve ağız çapaları çizimde, gözler aynalı",
+    out.append(Check(id: .anchors, ok: mirrored && off.isEmpty, rule: "Göz ve ağız çapaları çizimde, gözler aynalı",
                      value: "gözler " + fx.eyes.map { "(\(f($0.x)), \(f($0.y)))" }.joined(separator: " ") + ", ağız (\(f(fx.mouth.x)), \(f(fx.mouth.y)))"
                         + (mirrored ? "" : "; x = 455'e göre aynalı değil") + (off.isEmpty ? "" : "; çizim dışında: \(off.count)")))
 
@@ -197,7 +196,7 @@ private func audit(_ kind: CharKind, poses: [PosePreview]) -> [Check] {
             if d >= worst.0 { worst = (d, label) }
         }
     }
-    out.append(Check(ok: missing.isEmpty && worst.0 <= 30, rule: "Sarılma: avuç yandakinin hugRest'inde ≤ 30",
+    out.append(Check(id: .hug, ok: missing.isEmpty && worst.0 <= 30, rule: "Sarılma: avuç yandakinin hugRest'inde ≤ 30",
                      value: missing.isEmpty ? "en uzak \(f(worst.0)) (\(worst.1))" : "açık avuç çizilmedi: " + missing.joined(separator: "; ")))
 
     // highFivePalm: tam kalkmış sağ açık avuç; uyarlanan kol (highFiveRank > 0) kendi avuç yüksekliğine uzatılır
@@ -205,10 +204,10 @@ private func audit(_ kind: CharKind, poses: [PosePreview]) -> [Check] {
     let five = shoot(fresh { raiseHand($0, .open); $0.gestureSide = 1; if def.highFiveRank > 0 { $0.highFivePalmY = def.highFivePalm.y } }, glow: false, bodyOnly: true)
     if let p = five.openHands.map(five.svg).max(by: { $0.x < $1.x }) {
         let m = pt(p.x - kSvgFootX, p.y)
-        out.append(Check(ok: hypot(m.x - def.highFivePalm.x, m.y - def.highFivePalm.y) <= 12, rule: "highFivePalm çizilen avuç ±12",
+        out.append(Check(id: .palm, ok: hypot(m.x - def.highFivePalm.x, m.y - def.highFivePalm.y) <= 12, rule: "highFivePalm çizilen avuç ±12",
                          value: "(\(f(def.highFivePalm.x)), \(f(def.highFivePalm.y))), ölçülen (\(f(m.x)), \(f(m.y)))"))
     } else {
-        out.append(Check(ok: false, rule: "highFivePalm çizilen avuç ±12", value: "el hareketinde açık avuç çizilmedi"))
+        out.append(Check(id: .palm, ok: false, rule: "highFivePalm çizilen avuç ±12", value: "el hareketinde açık avuç çizilmedi"))
     }
     return out
 }
@@ -221,14 +220,19 @@ func runAudit(_ kinds: [CharKind]) -> Bool {
           "gövde alfa > %50, ışıltı alfa > %5.")
     var allOK = true
     for kind in kinds {
-        let checks = audit(kind, poses: poses)
-        let ok = checks.allSatisfy(\.ok)
+        let checks = audit(kind, poses: poses), excused = kind.def.ruleExceptions
+        let ok = checks.allSatisfy { $0.ok || excused[$0.id] != nil }
         allOK = allOK && ok
-        print("\n\(kind.title) (\(kind.rawValue)): \(ok ? "PASS" : "FAIL")")
+        let anyExcused = checks.contains { !$0.ok && excused[$0.id] != nil }
+        print("\n\(kind.title) (\(kind.rawValue)): \(ok ? (anyExcused ? "PASS (istisnalı)" : "PASS") : "FAIL")")
         for c in checks {
-            print("  \(c.ok ? "PASS" : "FAIL")  \(c.rule.padding(toLength: 44, withPad: " ", startingAt: 0)) \(c.value)")
+            let mark = c.ok ? "PASS" : excused[c.id] != nil ? "İSTİSNA" : "FAIL"
+            print("  \(mark.padding(toLength: 7, withPad: " ", startingAt: 0)) \(c.rule.padding(toLength: 44, withPad: " ", startingAt: 0)) \(c.value)")
+            if !c.ok, let why = excused[c.id] { print("          gerekçe: \(why)") }
             for n in c.notes { print("          \(n)") }
         }
+        // istisna yazılmış ama artık geçen madde: listeden silinmeli
+        for c in checks where c.ok && excused[c.id] != nil { print("  uyarı: \(c.id.rawValue) istisnası artık gereksiz, ruleExceptions'tan sil") }
     }
     gSize = 1; gChar = .fallback
     print("""

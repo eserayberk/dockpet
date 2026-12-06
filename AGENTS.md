@@ -18,7 +18,7 @@ Kapsam: `CharKind`'a karakter ekleyen ya da bir karakterin çizimini, hareketler
 1. `docs/art-bible.md`'yi baştan sona oku. Hafızadan işaretleme yapılmaz; karakteri bitirdikten sonra belgeyi yeniden açıp her maddeyi koda ve önizlemeye karşı tek tek kontrol et.
 2. `./build.sh` hatasız derlenmeli.
 3. `DockPet.app/Contents/MacOS/DockPet --render <klasör>` ile önizlemeleri çıkar. Art bible 11. bölümdeki tablodaki o karaktere ait **her** önizlemeyi aç ve gözle bak. Eksik önizleme varsa karakterin `previews` listesine ekle.
-4. `DockPet.app/Contents/MacOS/DockPet --audit <case>` ile etkilenen her karakteri ölçtür ve çıktısını PR açıklamasına aynen yapıştır. Art bible 12. bölümün ölçülebilen maddelerinin (hangileri olduğu orada yazar) kanıtı bu çıktıdır.
+4. `DockPet.app/Contents/MacOS/DockPet --audit <case>` ile etkilenen her karakteri ölçtür ve çıktısını PR açıklamasına aynen yapıştır. Art bible 12. bölümün ölçülebilen maddelerinin (hangileri olduğu orada yazar) kanıtı bu çıktıdır. FAIL varsa PR açılmaz; tasarım gereği bilinçli bir sapma yalnız kullanıcı onayıyla, gerekçesi yazılarak `ruleExceptions`'a girer (art bible 12. bölüm, "Tasarım istisnası").
 5. Art bible 12. bölümdeki **Son kontrol** listesini PR açıklamasına aynen kopyala. Her maddeyi işaretle ve yanına kanıtını yaz: `--audit` satırı, `<dosya>:satır` (ör. `Sources/Characters/Panter/PanterArt.swift:120`) ya da bakılan önizleme dosyasının adı. Kanıtı olmayan işaret geçersizdir.
 6. Aynı bölümdeki **Yasak** listesini tek tek kontrol et ve PR açıklamasına "Yasaklar: kontrol edildi, hiçbiri yok" yaz.
 7. Bir madde bile sağlanmıyorsa PR açılmaz. "Sonra düzeltilir", "denenmedi ama çalışmalı" gibi notlarla PR açmak yasaktır.
