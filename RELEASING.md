@@ -8,6 +8,16 @@ git tag v1.1
 git push origin v1.1
 ```
 
+## Yayından önce
+
+Etiket 30 dakika içinde herkese gider ve geri almanın tek yolu daha yeni bir sürümdür (aşağıda "Bir şeyler ters
+giderse"). Bu yüzden etiketten önce, güncel `main`'de:
+
+1. `scripts/check.sh`: testler, derleme ve önizleme karşılaştırması temiz olmalı.
+2. `scripts/smoke.sh all`: her karakterle canlı deneme (~15 dk). Çalışan DockPet kapanır, bu derleme açılır.
+   Hepsi `PASS` olmalı.
+3. İki ekranda da birkaç dakika elle bak: sürükle-fırlat, bir ziyaret, Ayarlar.
+
 ## Ne oluyor?
 
 1. Etiket push'lanınca `.github/workflows/release.yml` bir macOS makinesinde (`macos-26`, Xcode 26) çalışır.
