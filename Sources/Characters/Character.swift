@@ -28,7 +28,48 @@ struct CharacterDef {
     var bodyHalf: CGFloat = 54         // pencereyle temas mesafesi (1× pt)
     let highFivePalm: CGPoint          // tam açılmış sağ avuç (merkezden dışarı x, SVG y)
     var highFiveRank = 0               // 0: kolu sabit. >0: karşı avucun yüksekliğine uzanır; iki uyarlanan karşılaşınca büyük olan küçüğe uyar
+    // Davranış
+    let quirks: [Quirk]                // boşta tuhaflıklar, kısayol sırasıyla (⌃⌥1, ⌃⌥2 …)
+    var visitQuirks: [Quirk] = []      // yalnız ziyarette oynayan hareketler
 }
+
+/// Boşta kendi kendine oynayan hareketin (tuhaflığın) kimliği. Değerleri sahibinin dosyasında `static let`,
+/// adı ve süresi karakterin `quirks` tablosunda. Ham değer kısayol ayarlarında saklanır: değiştirme.
+struct PetAct: Hashable {
+    let rawValue: String
+    init(_ rawValue: String) { self.rawValue = rawValue }
+    /// Kayıtlı hareket (kısayol ve test kancası adları)
+    init?(rawValue: String) {
+        guard let q = kQuirks.keys.first(where: { $0.rawValue == rawValue }) else { return nil }
+        self = q
+    }
+    static func forChar(_ c: CharKind) -> [PetAct] { c.def.quirks.map(\.act) }
+    var quirk: Quirk? { kQuirks[self]?.quirk }
+    /// Tuhaflığın sahibi; yalnız ziyarette oynayanlarda nil
+    var owner: CharKind? { kQuirks[self]?.owner }
+    /// Ayarlar › Kısayollar'daki adı (her tuhaflık oradan elle de tetiklenir)
+    var title: String { quirk?.title ?? rawValue }
+    var duration: Double { quirk?.duration ?? 3 }
+}
+
+typealias QuirkTick = (PetController) -> (CGFloat, CFTimeInterval, CGFloat) -> Void
+
+struct Quirk {
+    let act: PetAct
+    let title: String                  // Türkçe adı (Ayarlar › Kısayollar)
+    let duration: Double               // sn
+    var tick: QuirkTick? = nil         // her karede (p 0…1, now, dt): bakış, ağız, sıçrama, parçacık, yazı
+}
+
+/// Bütün hareketler kimliğine göre; ilk kullanımda karakter tablolarından kurulur
+let kQuirks: [PetAct: (quirk: Quirk, owner: CharKind?)] = {
+    var all: [PetAct: (quirk: Quirk, owner: CharKind?)] = [:]
+    for k in CharKind.allCases {
+        for q in k.def.quirks { all[q.act] = (q, k) }
+        for q in k.def.visitQuirks { all[q.act] = (q, nil) }
+    }
+    return all
+}()
 
 /// Tıklanan nesnenin alanı
 enum BrainHit {

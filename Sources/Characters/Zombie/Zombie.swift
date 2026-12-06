@@ -9,5 +9,63 @@ extension CharacterDef {
         burst: [0xB8F04A, 0xF76AA3, 0xFFFFFF],
         fx: .zombie, draw: drawZombie,
         brainHit: .rect(Z.brain.boundingRect.insetBy(dx: -6, dy: -8)),
-        highFivePalm: pt(336, 603))
+        highFivePalm: pt(336, 603),
+        quirks: [Quirk(act: .earDrop, title: "Kulak düşürme", duration: 4.2, tick: PetController.tickEarDrop),
+            Quirk(act: .sneeze, title: "Hapşırık", duration: 2.6, tick: PetController.tickSneeze),
+            Quirk(act: .flyCatch, title: "Sinek yakalama", duration: 5.0, tick: PetController.tickFlyCatch)])
+}
+
+// MARK: Tuhaflıklar
+
+extension PetAct {
+    static let earDrop = PetAct("earDrop")
+    static let sneeze = PetAct("sneeze")
+    static let flyCatch = PetAct("flyCatch")
+}
+
+/// Anahtar anlar: bakış, ağız, sıçrama, parçacık, yazı (p: 0…1)
+extension PetController {
+    func tickEarDrop(_ p: CGFloat, _ now: CFTimeInterval, _ dt: CGFloat) {
+        if p < 0.5 { actLook = CGPoint(x: -0.9, y: 0.9) } else if p < 0.78 { actLook = CGPoint(x: -0.8, y: -0.5) }
+        if p > 0.2 && p < 0.5 { actMouth = 1.15 }
+        if p > 0.2 && p < 0.78 { actSweat(now) }
+        if once(0, p > 0.2) {
+            burst(.dust, at: world(70, 770), count: 6, speed: 30...90, life: 0.4...0.7, size: 4...7, colors: [charFX().dust], up: true)
+            brainV -= 220; headV += 90
+            flash = ("Kulağım! 😱", 0xFFB547, now + 2.2)
+        }
+        if once(1, p > 0.78) {
+            sqV += 2; headV += 140
+            burst(.spark, at: world(150, 400), count: 7, speed: 40...110, life: 0.4...0.7, size: 3...5, colors: [0xFFF3A0, 0xB8F04A])
+            flash = ("Oh be… 😅", 0x9BE04A, now + 2)
+        }
+    }
+
+    func tickSneeze(_ p: CGFloat, _ now: CFTimeInterval, _ dt: CGFloat) {
+        if p < 0.5 { state.squint = smooth01(p / 0.42) * 0.95; actMouth = 1 + 0.25 * smooth01(p / 0.48) }
+        else if p < 0.62 { actMouth = 0.45 }
+        if once(0, p > 0.5) {
+            sqV += 3.2; headV += 220
+            burst(.drool, at: world(455, charFX().mouthY), count: 12, speed: 80...200, life: 0.7...1.1, size: 2...3.4,
+                  colors: charFX().drool, up: true, gravity: 420, spread: 30)
+            burst(.dust, at: world(455, charFX().mouthY), count: 5, speed: 30...80, life: 0.4...0.7, size: 4...7, colors: [charFX().sigh])
+            flash = ("Hapşuu! 🤧", 0x9BE04A, now + 2.2)
+        }
+        if p > 0.5 && p < 0.92 { actLook = CGPoint(x: 0, y: -1) }                     // beynine bakar
+        if once(1, p > 0.92) {
+            brainV += 380; headV += 120; sqV += 1.2
+            burst(.spark, at: world(450, 170), count: 8, speed: 40...120, life: 0.4...0.7, size: 3...5, colors: [0xF76AA3, 0xFFFFFF], up: true)
+        }
+    }
+
+    func tickFlyCatch(_ p: CGFloat, _ now: CFTimeInterval, _ dt: CGFloat) {
+        actLook = toSvg(chaseFlyPos(p, CACurrentMediaTime()))
+        if p > 0.36 && p < 0.75 { actMouth = 1.08 }
+        for (i, ts) in [0.42, 0.70].enumerated() where once(i, p > CGFloat(ts)) {
+            sqV += 1.4; headV += 70
+            let f = chaseFlyPos(CGFloat(ts), CACurrentMediaTime())
+            burst(.spark, at: world(f.x, f.y), count: 5, speed: 40...100, life: 0.3...0.5, size: 2.5...4, colors: [0xFFFFFF, 0xFFF3A0])
+        }
+        if once(2, p > 0.78) { flash = ("Kaçtı! 😤", 0xFFB547, now + 2.2); brainV -= 120 }
+    }
 }
