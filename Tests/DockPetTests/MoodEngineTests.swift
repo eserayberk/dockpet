@@ -166,4 +166,19 @@ final class MoodEngineTests: XCTestCase {
         XCTAssertFalse(defaults.bool(forKey: "moodOff"))
         XCTAssertTrue(MoodEngine(defaults: defaults).on)
     }
+
+    /// Hata (2026-12-06): pet meşgulken (ör. Claude onay bekliyor) kullanıcı uzaktaysa her karede uyanıp yeniden uyuyor,
+    /// sürekli "Hoş geldin!" diyordu. Meşgulken uzakta uykusuna geçmez; bir kez uyanır ve uyanık kalır.
+    func testBusyPetDoesNotLoopBetweenSleepAndWelcome() {
+        sleepAway()
+        host.busy = true
+        run(10, idleGrows: true)
+        XCTAssertFalse(mood.sleeping, "meşgulken uyanır ve uyanık kalır")
+        XCTAssertEqual(host.cues.filter { if case .wake = $0 { return true }; return false }.count, 1, "tek uyanış, döngü yok")
+        XCTAssertEqual(host.cues.filter { $0 == .sleep }.count, 1, "yeniden uyumaz")
+        host.busy = false
+        run(2, idleGrows: true)
+        XCTAssertTrue(mood.sleeping, "meşguliyet bitince kullanıcı hâlâ uzaktaysa yine uyur")
+    }
+
 }

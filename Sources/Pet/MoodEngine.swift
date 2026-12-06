@@ -133,7 +133,8 @@ final class MoodEngine {
             lastIdleCheck = now
             sysIdle = idleSeconds()
         }
-        if !on || h.moodBusy(now: now) {
+        let busy = !on || h.moodBusy(now: now)
+        if busy {
             poke()
         } else if !sleeping && h.mouseOnPet {
             lastPoke = now                                   // fare üstündeyse ilgi var demektir
@@ -141,7 +142,7 @@ final class MoodEngine {
 
         if sleeping {
             if sleptAway ? sysIdle < 2 : now > sleepUntil { wake(startle: false) }
-        } else if on {
+        } else if !busy {                                    // meşgulken uyumaz: yoksa her kare uyanıp "Hoş geldin!" der
             if sysIdle > 150 {
                 fallAsleep(away: true)                       // kullanıcı uzaklaştı: kestirme vakti
             } else if now - lastPoke > 75 {
