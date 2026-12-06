@@ -266,7 +266,7 @@ func renderPreviews(to dir: String) {
     // ziyaret: misafir zombi (isim etiketi + mesaj balonu) ev sahibinin yanında
     for (name, act, kind) in [("visit_guest_nah", VisitAction.nah, CharKind.zombie), ("visit_guest_heart", .heart, .zombie),
                               ("visit_guest_aira_nah", .nah, .aira), ("visit_guest_blob_heart", .heart, .blob)]
-        + CharKind.allCases.map { ("visit_punch_\($0.rawValue)", VisitAction.fist, $0) } {
+        + CharKind.allCases.map({ ("visit_punch_\($0.rawValue)", VisitAction.fist, $0) }) {
         gSize = 1
         let w: CGFloat = 900, h: CGFloat = 380
         let host = PetState()
