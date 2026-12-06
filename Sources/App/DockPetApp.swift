@@ -119,11 +119,12 @@ enum DockPetApp {
         if let i = args.firstIndex(of: "--test-claude") {
             let c = ClaudeCLI.shared
             print("claude:", c.path ?? "bulunamadı", "· model:", c.model)
-            var done = false
+            var done = false, asked = false
             c.onStatus = {
-                guard c.status != .checking, !done else { return }
+                guard c.status != .checking, !done, !asked else { return }   // durum iki kez bildirilebilir: soru bir kez gider
                 print("durum:", c.status)
                 guard c.ready, i + 1 < args.count else { done = true; return }
+                asked = true
                 var shown = 0
                 c.ask(args[i + 1], system: ClaudeCLI.chatSystem, onDelta: { full in
                     print(String(full.dropFirst(shown)), terminator: ""); fflush(stdout); shown = full.count
