@@ -1,12 +1,14 @@
 ---
 name: dockpet-character
-description: Create a new DockPet character, or redraw/rework an existing character's look, by handing only the drawing to a tool-less artist (the dockpet-character-artist subagent or a local LLM through an OpenAI-compatible server) while you do the concept, integration into main.swift, build, --render previews, art bible audit, feedback rounds and the PR. Use it whenever the user wants a new DockPet character, pet or karakter ("yeni karakter ekle", "yeni bir pet yapalım", "kaktüs karakteri istiyorum", "add a robot character"), wants to redraw, restyle or change how a character looks ("Eduardo'yu yeniden çiz", "Fındık'ın görünüşünü değiştir", "karakterin çizimini düzelt", "redraw the fox"), or wants Ollama, LM Studio, llama.cpp or vLLM to draw one, even if they don't mention a skill or an artist.
+description: Create a new DockPet character, or redraw/rework an existing character's look, by handing only the drawing to a tool-less artist (the dockpet-character-artist subagent or a local LLM through an OpenAI-compatible server) while you do the concept, integration into the character's folder, build, --render previews, art bible audit, feedback rounds and the PR. Use it whenever the user wants a new DockPet character, pet or karakter ("yeni karakter ekle", "yeni bir pet yapalım", "kaktüs karakteri istiyorum", "add a robot character"), wants to redraw, restyle or change how a character looks ("Eduardo'yu yeniden çiz", "Fındık'ın görünüşünü değiştir", "karakterin çizimini düzelt", "redraw the fox"), or wants Ollama, LM Studio, llama.cpp or vLLM to draw one, even if they don't mention a skill or an artist.
 ---
 
 # DockPet character workflow
 
-A DockPet character is Swift drawing code inside the 16,000-line `main.swift`. Weaker models (and local LLMs) draw well
-from a focused brief, but get lost if they have to navigate the repo. So the work is split:
+A DockPet character is one folder, `Sources/Characters/<Case>/`, with two files: `<Case>Art.swift` (the drawing, its
+`HandPal` and `CharFX` anchors) and `<Case>.swift` (its `CharacterDef`: names, measured numbers, quirks, visit moves,
+previews). Weaker models (and local LLMs) draw well from a focused brief, but get lost if they have to navigate the
+repo. So the work is split:
 
 - **The artist** writes only drawing code. It never sees the repo, never builds, never touches files. Everything it
   knows comes from one self-contained brief plus your feedback.
@@ -45,8 +47,9 @@ quirks: three idle quirks, each 2.5-8 s, with key moments in %, the parts that m
 visits: two special visit actions: what the guest does, the host's mark and reaction, a fallback (wave/heart/dance/fist)
 ```
 
-For a rework, paste the character's current drawing code (its `// MARK: -` section from `main.swift`: shape enums,
-helpers and `drawX`) under a `Current code` heading, and list what must change and what must stay.
+For a rework, paste the character's current drawing code (its whole `Sources/Characters/<Case>/<Case>Art.swift`:
+shape enums, helpers and `drawX`) under a `Current code` heading, and list what must change and what must stay. Helpers
+the `<Case>.swift` file calls (quirk paths like `chaseFlyPos`, `BidikEggs`) must stay, or the build tells you.
 
 ## 2. Brief
 
@@ -55,14 +58,14 @@ python3 .claude/skills/dockpet-character/scripts/build_brief.py \
   --concept .claude/character-work/<case>/concept.md --out .claude/character-work/<case>/brief.md
 ```
 
-The brief is the art bible verbatim, an API reference extracted from the current `main.swift`, Eduardo as the reference
+The brief is the art bible verbatim, an API reference extracted from the current `Sources/`, Eduardo as the reference
 character, a fill-in skeleton that already compiles, the output contract and your concept. It prints its size and a
 token estimate (about 17k tokens; real tokenizers count Turkish and code higher, so plan for ~25k).
 
 - `--compact` drops the art bible's registration and preview sections (§10-§11) for small-context models.
-- If it stops with "could not find …", `main.swift` changed shape. Fix the extraction in `build_brief.py` (and run
+- If it stops with "could not find …", the sources changed shape. Fix the extraction in `build_brief.py` (and run
   `--selftest`) instead of editing the brief by hand, so the next brief stays current.
-- Regenerate the brief only when the concept or `main.swift`'s shared code changes; feedback rounds reuse it.
+- Regenerate the brief only when the concept or the shared code (`Character.swift`, `Drawing/`) changes; feedback rounds reuse it.
 
 ## 3. Artist
 
@@ -115,36 +118,33 @@ art bible §7 states the code never reads; keep them for the audit, they are oft
 
 ## 5. Integrate
 
-You do this, not the artist: it is plumbing that needs the repo. Every registration point is in art bible §10. The
-fastest way to find them all is to see where an existing character is wired in and add the new one beside it:
-
-```bash
-grep -n '\.eduardo\b\|eduardo_\|Eduardo' main.swift
-```
+You do this, not the artist: it is plumbing that needs the repo. Art bible §10 lists every field. Shared code never
+names a character, so a new character touches only its own folder and two lines in `Registry.swift`. Use Eduardo's
+folder as the pattern:
 
 | Where | From |
 | --- | --- |
-| `enum CharKind`: case, `title`, `askLabel`, `genitive`, `dative`, `jokeWord`, `burst` | `meta.json`; check the Turkish suffixes yourself |
-| New `// MARK: - <Name>` section after the last character's section, before `// MARK: - Parçacık çizimi` | `art.swift`, with its one-line quirk summary |
-| `drawCharacter` | `case .<case>: draw<Name>(&g, size: size, t: t, s: s)` |
-| `charFX()` / `HandPal` | `charfx.swift` / `handpal.swift` |
-| `brainHit` | an `if gChar == .<case>` block like Eduardo's, with `meta.json` `brainHit` |
-| `punchReach` | only if `meta.json` says something other than 100 |
-| `PetAct`: cases, `duration`, `title` (Turkish name shown in Settings › Kısayollar, where each quirk gets ⌃⌥1, ⌃⌥2…), `forChar`, `updateAct` key moments | `meta.json` `quirks` (write `updateAct` like Eduardo's: `actLook`, `squint`, `headV`/`brainV` kicks, `flash`) |
-| `ClaudeCLI.chatSystem` persona | `meta.json` `persona` |
-| Two special `VisitAction`s (owner, title, icon, actDuration, fallback, `guestX` + its `runGuestAct` line, host mark) | `meta.json` `visits`, art bible §9 |
-| Dizzy stars in `renderScene` | only if the stars sit wrong for this head (§10) |
-| `renderPreviews` | add `x_idle`, `x_look`, `x_drag`, `x_wave`, `x_hover`, `x_bored`, `x_sleep`, `x_angry`, `x_nah`, `x_rage`, one per quirk at its key moment, `visit_punch_x` (punch list), `visit_highfive_x_…`, `visit_poke_x`, `visit_hug_x_…` (guest and host), and each special visit on two hosts (Mochi, Komiser). Copy the `bidik_*`/`eduardo_*` lines. The rest is generated for every `CharKind`: `x_walk`, `x_land`, `x_yawn`, `x_stretch`, `x_typing`, `x_pose`, `x_dizzy`, `x_finger`, `x_hang_*`, `x_designs`, `visit_pie_x`, `visit_slap_x` |
+| `Sources/Characters/<Case>/<Case>Art.swift` | `integrate.py` (below) writes it from `art.swift`, `charfx.swift`, `handpal.swift` |
+| `Registry.swift`: a `case` in `CharKind` (its place sets the order in Settings) and a `case .<case>: return .<case>` line in `def` | the concept's `case:` |
+| `<Case>.swift`: `extension CharacterDef { static let <case> = CharacterDef(...) }` with `title`, `askLabel`, `genitive`, `dative`, `jokeWord`, `persona`, `burst` | `meta.json`; check the Turkish suffixes yourself |
+| same: `fx: .<case>, draw: draw<Name>` | the art file |
+| same: `brainHit: .rect(CGRect(…))` (or `.custom(...)` when the object moves on its own, like Mochi's), `punchReach` (only if not 100), `highFivePalm`, `bodyHalf` (only if not 54) | `meta.json` `brainHit`/`punchReach`; measure the palm on `x_nah`/a high-five preview |
+| same: `quirks: [Quirk(act:, title:, duration:, tick:)]` + `extension PetAct { static let … }` + the `tick…` methods in `extension PetController` | `meta.json` `quirks`. `title` is the Turkish name in Settings › Kısayollar, where each quirk gets ⌃⌥1, ⌃⌥2… Write the ticks like Eduardo's: `actLook`, `squint`, `headV`/`brainV` kicks, `flash` |
+| same: `moves: [VisitMove(action:, title:, icon:, duration:, fallback:, run:)]` + `extension VisitAction { static let … }` + the `guest…` functions; `marks`/`props` for a host mark or a carried object | `meta.json` `visits`, art bible §9 |
+| same: hooks (`speech`, `laugh`, `chewOpens`, `beatSquash`, `drawLayer`, `drawOverHost`) | only if the character needs them; the defaults fit most |
+| same: `previews` (`x_idle`, `x_look`, `x_drag`, `x_wave`, `x_hover`, `x_bored`, `x_sleep`, `x_angry`, `x_nah`, `x_rage`, one per quirk at its key moment, `x_hang_*` if the defaults hang wrong) and `visitPreviews` (`visit_highfive_x_…`, `visit_poke_x`, each special visit on Mochi and Komiser) | copy Eduardo's. The runner generates the rest for every `CharKind`: `x_walk`, `x_land`, `x_yawn`, `x_stretch`, `x_typing`, `x_pose`, `x_dizzy`, `x_finger`, `x_hang_*`, `x_win_*`, `x_designs`, `visit_punch_x`, `visit_hug_x_…`, `visit_pie_x`, `visit_slap_x`, `visit_bomb_*_x` |
 
-The three parts the artist rewrites every round (drawing section, `charFX` case, `HandPal` line) go in with one command;
-it inserts them the first time and replaces them in place on later rounds:
+The art file is the artist's: it is rewritten whole every round, the first time and every round after:
 
 ```bash
 python3 .claude/skills/dockpet-character/scripts/integrate.py --case <case> --title <Name> --blocks <dir>/blocks-N
 ```
 
-Everything else in the table is done once, by hand. If you change anything inside the art block (a typo, a missing
-cast), tell the artist in the next feedback so its next full reply keeps the fix.
+Everything in `<Case>.swift` and `Registry.swift` is done once, by hand. If you change anything inside the art file (a
+typo, a missing cast), tell the artist in the next feedback so its next full reply keeps the fix.
+
+`--render` checks the registry first and stops with `KAYIT HATASI:` lines on duplicate quirk, move, mark, prop or preview
+names, or a quirk named like a fixed shortcut (`rage`, `nah`, …).
 
 ## 6. Build
 
@@ -153,7 +153,7 @@ cast), tell the artist in the next feedback so its next full reply keeps the fix
 ```
 
 Errors in your integration code: fix them yourself. Errors in the art block: send the artist only the compiler messages
-and the offending source lines quoted as text (the artist can't see `main.swift` line numbers), and ask for the complete
+and the offending source lines quoted as text (the artist can't see file names or line numbers), and ask for the complete
 output contract again. Don't rewrite its drawing to make it compile.
 
 ## 7. Render and audit
@@ -204,7 +204,8 @@ Follow `AGENTS.md` §2 exactly; the PR isn't opened until every item holds:
 2. `./build.sh` builds without errors.
 3. Render the previews and open every §11 preview for the character.
 4. Copy the §12 **Son kontrol** list into the PR description verbatim, tick every item and give its evidence next to
-   it: `main.swift:LINE` or the preview file name. A tick without evidence doesn't count.
+   it: `<file>:LINE` (for example `Sources/Characters/Dikenli/DikenliArt.swift:120`) or the preview file name. A tick
+   without evidence doesn't count.
 5. Check the §12 **Yasak** list one by one and write "Yasaklar: kontrol edildi, hiçbiri yok".
 6. Say who drew it (the subagent or the local model's name) and how many feedback rounds it took.
 

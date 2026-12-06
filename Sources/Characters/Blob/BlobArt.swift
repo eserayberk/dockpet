@@ -39,7 +39,7 @@ func drawButterfly(_ g: GraphicsContext, at c: CGPoint, t: Double, sitting: Bool
     g.stroke(ant, with: .color(hex(0x3B1773)), lineWidth: 3)
 }
 
-var gBlobVariant = 1          // 0 sakız damlası · 1 mochi · 2 glazürlü
+let kBlobVariant = 1          // 0 sakız damlası · 1 mochi · 2 glazürlü (önizleme `s.variant` ile diğerlerini çizer)
 
 struct BlobSpec {
     let H: CGFloat, W: CGFloat
@@ -102,7 +102,7 @@ let kBrainTints: [BrainTint] = [
     BrainTint(name: "Altın sarısı", a: 0xFFF08A, b: 0xFFD23F, c: 0xF5A623, la: 0xE08E1B, lb: 0xB86A10, crease: 0x8F4F0A, shade: 0xE0961C, folds: 0xC97D14, hover: 0xFFF8D6),
     BrainTint(name: "Elektrik mavisi", a: 0x9FD8FF, b: 0x4FA8FF, c: 0x2D72F0, la: 0x2A5FD6, lb: 0x1B3FA8, crease: 0x132D80, shade: 0x2A63D9, folds: 0x1F52C2, hover: 0xDDF0FF),
 ]
-var gBrainTint = 1          // turkuaz
+let kBrainTint = 1          // turkuaz (önizleme `s.brainTint` ile diğerlerini çizer)
 
 /// Pembe jöle paleti
 enum PK {
@@ -140,7 +140,7 @@ func drawBlob(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
 func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState, brain showBrain: Bool) {
     let ft = CGFloat(t)
     let sl = s.sleep
-    let v = s.variant >= 0 ? s.variant : gBlobVariant
+    let v = s.variant >= 0 ? s.variant : kBlobVariant
     let spec = blobSpec(v)
     let breathe = CGFloat(sin(t * 2.4)) * 0.02 * (1 - sl) + CGFloat(sin(t * 1.15)) * 0.04 * sl
     let sx = 1 + s.squash * 1.1 - breathe * 0.5
@@ -515,7 +515,7 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
 
 /// Mochi'nin jöle beyni (beyin koordinatı: Z.brain); gövdede ve öfkede uçarken çizilir
 func paintBlobBrain(_ bg: GraphicsContext, t: Double, s: PetState) {
-    let bt = kBrainTints[s.brainTint >= 0 ? s.brainTint : gBrainTint]
+    let bt = kBrainTints[s.brainTint >= 0 ? s.brainTint : kBrainTint]
     if s.brainHover {
         let pulse = 0.55 + 0.25 * sin(t * 6)
         bg.stroke(Z.brain, with: .color(hex(bt.hover, pulse)), style: StrokeStyle(lineWidth: 24, lineJoin: .round))

@@ -17,8 +17,8 @@ Kapsam: `CharKind`'a karakter ekleyen ya da bir karakterin çizimini, hareketler
 
 1. `docs/art-bible.md`'yi baştan sona oku. Hafızadan işaretleme yapılmaz; karakteri bitirdikten sonra belgeyi yeniden açıp her maddeyi koda ve önizlemeye karşı tek tek kontrol et.
 2. `./build.sh` hatasız derlenmeli.
-3. `DockPet.app/Contents/MacOS/DockPet --render <klasör>` ile önizlemeleri çıkar. Art bible 11. bölümdeki tablodaki o karaktere ait **her** önizlemeyi aç ve gözle bak. Eksik önizleme varsa `renderPreviews`'e ekle.
-4. Art bible 12. bölümdeki **Son kontrol** listesini PR açıklamasına aynen kopyala. Her maddeyi işaretle ve yanına kanıtını yaz: `main.swift:satır` ya da bakılan önizleme dosyasının adı. Kanıtı olmayan işaret geçersizdir.
+3. `DockPet.app/Contents/MacOS/DockPet --render <klasör>` ile önizlemeleri çıkar. Art bible 11. bölümdeki tablodaki o karaktere ait **her** önizlemeyi aç ve gözle bak. Eksik önizleme varsa karakterin `previews` listesine ekle.
+4. Art bible 12. bölümdeki **Son kontrol** listesini PR açıklamasına aynen kopyala. Her maddeyi işaretle ve yanına kanıtını yaz: `<dosya>:satır` (ör. `Sources/Characters/Panter/PanterArt.swift:120`) ya da bakılan önizleme dosyasının adı. Kanıtı olmayan işaret geçersizdir.
 5. Aynı bölümdeki **Yasak** listesini tek tek kontrol et ve PR açıklamasına "Yasaklar: kontrol edildi, hiçbiri yok" yaz.
 6. Bir madde bile sağlanmıyorsa PR açılmaz. "Sonra düzeltilir", "denenmedi ama çalışmalı" gibi notlarla PR açmak yasaktır.
 
@@ -26,5 +26,5 @@ Kapsam: `CharKind`'a karakter ekleyen ya da bir karakterin çizimini, hareketler
 
 Karakterin kendi kendine yaptığı her hareket Ayarlar › Kısayollar'dan elle de tetiklenebilmeli.
 
-- Boşta tuhaflıklar (`PetAct.forChar`) listeye kendiliğinden girer. O karakter seçiliyken sırasıyla ⌃⌥1, ⌃⌥2… tuşlarına bağlanır. Senin işin `PetAct.title`'a Türkçe adını yazmak; yazmazsan derleme durur.
+- Boşta tuhaflıklar (`CharacterDef.quirks`) listeye kendiliğinden girer. O karakter seçiliyken sırasıyla ⌃⌥1, ⌃⌥2… tuşlarına bağlanır. Senin işin `Quirk`'ün `title`'ına Türkçe adını yazmak; yazmazsan derleme durur.
 - Başka bir yoldan kendi kendine oynayan yeni bir hareket eklersen onu da `HotkeyAction`'a bağla. Bağlanmamışsa PR açılmaz.

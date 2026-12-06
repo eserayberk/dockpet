@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build the self-contained brief a tool-less artist model draws a DockPet character from.
 
-Reads main.swift and docs/art-bible.md from the repo and a concept file; writes one markdown brief.
-Every code excerpt is extracted from main.swift at build time, so the brief follows the code.
+Reads Sources/**/*.swift and docs/art-bible.md from the repo and a concept file; writes one markdown brief.
+Every code excerpt is extracted from the sources at build time, so the brief follows the code.
 If an excerpt can't be found the script stops with a message instead of writing a broken brief.
 
   build_brief.py --concept concept.md --out brief.md [--compact] [--repo DIR]
@@ -40,6 +40,7 @@ FX_GLOSSARY = {
     "hugPivot": "your right arm's pivot (shoulder) for side +1; hugPose aims the arm from here",
     "hugHand": "centre of your right palm with the arm hanging at angle 0 and reach 1 (skeleton: shoulder + armLength down)",
     "faceW": "optional: face-mark width when the eyes are close together; leave it out otherwise",
+    "faceH": "optional: height anchor for the pie cream below the eyes when the mouth is far below them; leave it out otherwise",
 }
 
 
@@ -87,7 +88,7 @@ def match_brace(src, i):
             if depth == 0:
                 return i + 1
         i += 1
-    die("unbalanced braces in main.swift")
+    die("unbalanced braces in the sources")
 
 
 def doc_start(src, start):
@@ -103,7 +104,7 @@ def doc_start(src, start):
 def find(src, pattern, what):
     m = re.search(pattern, src, re.M)
     if not m:
-        die(f"could not find {what} (pattern {pattern!r}). main.swift changed: update build_brief.py, don't hand-edit the brief.")
+        die(f"could not find {what} (pattern {pattern!r}). the sources changed: update build_brief.py, don't hand-edit the brief.")
     return m
 
 
@@ -123,7 +124,7 @@ def decl(src, pattern, what, one_line=False, max_lines=None):
 def grab(src, pattern, what, flags=re.S):
     m = re.search(pattern, src, flags)
     if not m:
-        die(f"could not find {what} (pattern {pattern!r}). main.swift changed: update build_brief.py.")
+        die(f"could not find {what} (pattern {pattern!r}). the sources changed: update build_brief.py.")
     return m
 
 
@@ -463,8 +464,16 @@ If the concept says this is a rework of an existing character, the art block rep
 drawing code; you may keep its existing enum names and helper functions."""
 
 
+def sources(root):
+    """All app sources joined; top-level declarations stay at column 0, so the ^-anchored patterns still work."""
+    files = sorted((root / "Sources").rglob("*.swift"))
+    if not files:
+        die(f"no Swift files under {root / 'Sources'}")
+    return "\n".join(f.read_text(encoding="utf-8") for f in files)
+
+
 def build(root, concept, compact):
-    src = (root / "main.swift").read_text(encoding="utf-8")
+    src = sources(root)
     bible = (root / "docs" / "art-bible.md").read_text(encoding="utf-8")
     c = concept_case(concept)
     T = c[0].upper() + c[1:]
@@ -476,19 +485,30 @@ def build(root, concept, compact):
     petstate = decl(src, r"^final class PetState\b", "class PetState")
     helpers = "\n\n".join(decl(src, rf"^func {n}\(", f"func {n}", max_lines=10) for n in HELPERS)
     gcx = decl(src, r"^extension GraphicsContext \{", "extension GraphicsContext")
-    mark = find(src, rf"^// MARK: - {REF_T}\b", f"// MARK: - {REF_T}").start()
-    fn = find(src, rf"^func draw{REF_T}\(", f"func draw{REF_T}")
-    ref = src[mark:match_brace(src, src.find("{", fn.start()))]
+    art_dir = root / "Sources" / "Characters" / REF_T
+    art = (art_dir / f"{REF_T}Art.swift").read_text(encoding="utf-8")
+    mark = find(art, rf"^// MARK: - {REF_T}\b", f"// MARK: - {REF_T}").start()
+    fn = find(art, rf"^func draw{REF_T}\(", f"func draw{REF_T}")
+    ref = art[mark:match_brace(art, art.find("{", fn.start()))]
     local_fill = decl(ref, r"^[ \t]*func fill\(", f"local fill in draw{REF_T}")
     gesture = decl(src, r"^enum PetGesture\b", "enum PetGesture", one_line=True)
     handpal = decl(src, r"^struct HandPal\b", "struct HandPal")
+    hand_example = grab(art, rf"^    static let {REF} = HandPal\(.*\)$", f"HandPal.{REF}", re.M).group(0).strip()
     charfx = decl(src, r"^struct CharFX\b", "struct CharFX")
-    fx_case = grab(decl(src, r"^func charFX\(", "func charFX"), rf"^    case \.{REF}:\n.*?(?=^    case \.|^    \}})", f"charFX case .{REF}", re.S | re.M).group(0)
-    petact = decl(src, r"^enum PetAct\b", "enum PetAct")
-    act_cases = "\n".join(l for l in petact.split("\n") if re.match(r"\s*case [a-z]", l))
-    ref_acts = grab(petact, rf"case \.{REF}: return \[([^\]]*)\]", f"PetAct.forChar .{REF}").group(1)
+    # the artist answers in the old charFX() case form; integrate.py turns it into `extension CharFX { static let … }`
+    fx_static = grab(art, rf"^    static let {REF} = CharFX\(.*?\)\n(?=\}})", f"CharFX.{REF}", re.S | re.M).group(0)
+    fx_case = f"case .{REF}:\n" + fx_static.replace(f"    static let {REF} = CharFX(", "    return CharFX(", 1)
+    act_cases = "\n".join(
+        f"case {', '.join(acts)}   // {d.name}" for d in sorted((root / "Sources" / "Characters").iterdir()) if d.is_dir()
+        for acts in [re.findall(r'^    static let (\w+) = PetAct\("\w+"\)', "".join(f.read_text(encoding="utf-8") for f in d.glob("*.swift")), re.M)] if acts)
     if not act_cases:
-        die("no case lines found in enum PetAct")
+        die("no `static let … = PetAct(…)` declarations found")
+    ref_def = grab((art_dir / f"{REF_T}.swift").read_text(encoding="utf-8"),
+                   rf"static let {REF} = CharacterDef\((.*?)\n\}}\n", f"CharacterDef.{REF}").group(1)
+    ref_quirks = re.findall(r'Quirk\(act: \.(\w+), title: "[^"]*", duration: ([\d.]+)', ref_def)
+    ref_acts = ", ".join(f".{n}" for n, _ in ref_quirks)
+    if not ref_quirks:
+        die(f"no quirks found in CharacterDef.{REF}")
 
     fields = set(re.findall(r"\b(\w+):\s*[\[(A-Z]", re.sub(r"//.*", "", charfx)))
     missing = sorted(fields - set(FX_GLOSSARY) - {"skin", "light"})
@@ -496,17 +516,14 @@ def build(root, concept, compact):
         print(f"build_brief: warning: CharFX fields without a glossary line: {', '.join(missing)}", file=sys.stderr)
     glossary = "\n".join(f"- `{k}`: {v}" for k, v in FX_GLOSSARY.items() if k in fields)
 
-    durs = []
-    for name in re.findall(r"\.(\w+)", ref_acts):
-        pattern = r"case [^:\n]*\." + name + r"\b[^:\n]*: return ([\d.]+)"
-        durs.append(f"{name} {grab(petact, pattern, 'duration of .' + name).group(1)} s")
-    strings = {v: grab(charkind, rf'var {v}: String \{{.*?case \.{REF}: return ("[^"]*")', f"CharKind.{v} for .{REF}").group(1)
+    durs = [f"{n} {d} s" for n, d in ref_quirks]
+    strings = {v: grab(ref_def, rf'\b{v}: ("[^"]*")', f"{v} of .{REF}").group(1)
                for v in ("title", "askLabel", "genitive", "dative", "jokeWord")}
-    burst = grab(charkind, rf"case \.{REF}: return \[([^\]]*)\]", f"CharKind.burst for .{REF}").group(1)
-    persona = grab(src, rf'case \.{REF}: who = ("[^"]*")', f"chat persona for .{REF}").group(1)
-    hit = grab(decl(src, r"^func brainHit\(", "func brainHit"),
-               rf"gChar == \.{REF} \{{.*?CGRect\(x: ([\d.]+), y: ([\d.]+), width: ([\d.]+), height: ([\d.]+)\)", f"brainHit for .{REF}").groups()
-    reach = grab(decl(src, r"^func punchReach\(", "func punchReach"), r"default: return ([\d.]+)", "punchReach default").group(1)
+    burst = grab(ref_def, r"\bburst: \[([^\]]*)\]", f"burst of .{REF}").group(1)
+    persona = grab(ref_def, r'\bpersona: ("[^"]*")', f"persona of .{REF}").group(1)
+    hit = grab(ref_def, r"brainHit: \.rect\(CGRect\(x: ([\d.]+), y: ([\d.]+), width: ([\d.]+), height: ([\d.]+)\)\)",
+               f"brainHit of .{REF}").groups()
+    reach = grab(decl(src, r"^struct CharacterDef\b", "struct CharacterDef"), r"var punchReach: CGFloat = ([\d.]+)", "punchReach default").group(1)
     refvalues = (f"For comparison, {REF_T}'s real values: " + ", ".join(f"{k} {v}" for k, v in strings.items())
                  + f", burst [{burst}], brainHit x {hit[0]} y {hit[1]} w {hit[2]} h {hit[3]}, punchReach {reach} (default),"
                  + f" quirks {', '.join(durs)}, persona {persona}")
@@ -533,18 +550,20 @@ Inside draw functions, define the gradient fill helper exactly as {REF_T} does:
 `drawHand` draws a right hand with its palm centre at the origin, fingers up; mirror the context for the left hand.
 {swift(gesture)}
 {swift(handpal)}
+{REF_T}'s palette (Part F block 3 has the same form):
+{swift(hand_example)}
 
 ## C5. Face anchors and particle colours: CharFX
 {swift(charfx)}
 {glossary}
 
-Example, {REF_T}'s entry in `charFX()`:
+Example, {REF_T}'s anchors in the charFX block form of Part F:
 {swift(fx_case)}
 
 ## C6. Quirks: PetAct cases already in use (don't reuse these names)
 The orchestrator adds your three cases; your draw function reacts to `s.act == .yourCase` with progress `s.actP` (0 … 1).
 {swift(act_cases)}
-{REF_T}'s three: {ref_acts.strip()}.
+{REF_T}'s three: {ref_acts}.
 
 ## C7. Characters that already exist (CharKind cases)
 `{kinds}`{" (yours is one of them: this is a rework)" if rework else ""}

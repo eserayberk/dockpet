@@ -1,6 +1,6 @@
 # DockPet — Karakter Üretim Talimatı (Art Bible)
 
-Bu belge, DockPet'e yeni bir karakter ekleyen yapay zekâ için yazılmış bir **talimattır**. Karakteri nasıl kuracağını, neyi kesinlikle eklemesi gerektiğini ve nelere dikkat edeceğini anlatır. Mevcut karakterlerin bir kataloğu değildir. Karakterlere ait değerler kodda durur (`charFX()`, `HandPal`, her karakterin çizim fonksiyonu); burada yalnızca kurallar ve zorunlu liste vardır.
+Bu belge, DockPet'e yeni bir karakter ekleyen yapay zekâ için yazılmış bir **talimattır**. Karakteri nasıl kuracağını, neyi kesinlikle eklemesi gerektiğini ve nelere dikkat edeceğini anlatır. Mevcut karakterlerin bir kataloğu değildir. Karakterlere ait değerler kodda, her karakterin kendi klasöründe durur (`Sources/Characters/<Ad>/`); burada yalnızca kurallar ve zorunlu liste vardır.
 
 Kural dili:
 - **Zorunlu** yazan madde yapılmadan karakter eklenmez.
@@ -8,7 +8,7 @@ Kural dili:
 
 ## 1. Sistem: karakter nasıl yaşar
 
-- **Kodla çizilir.** Karakterler resim değil, `main.swift` içinde kodla çizilen vektör parçalardır. Her karede (60 fps) `PetState`'e bakılarak yeniden çizilir; parçalar ayrı ayrı oynar (kafa yaylanır, kollar omuzdan döner, ağız açılır, gözler kırpar).
+- **Kodla çizilir.** Karakterler resim değil, kendi klasörlerinde (`Sources/Characters/<Ad>/<Ad>Art.swift`) kodla çizilen vektör parçalardır. Her karede (60 fps) `PetState`'e bakılarak yeniden çizilir; parçalar ayrı ayrı oynar (kafa yaylanır, kollar omuzdan döner, ağız açılır, gözler kırpar).
 - **Önden görünür.** Karakter her zaman önden çizilir; yürürken aynalanmaz, yönü yalnız gözler gösterir. Profil ya da üç çeyrek açı bu sistemde çalışmaz.
 - **Tek giriş fonksiyonu.** Her karakterin `drawX(_ g: inout GraphicsContext, size:, t:, s:)` adlı tek bir çizim fonksiyonu olur. `drawCharacter` bu fonksiyonu `s.charOverride ?? gChar` ile seçer. Aynı fonksiyon üç yerde kullanılır:
   - ev sahibinin penceresi;
@@ -29,12 +29,12 @@ Kural dili:
 ## 2. Üretim sırası
 
 1. **Kavram.** Tek cümlelik kimlik, tıklanan objenin ne olduğu (3. bölüm, "beyin") ve palet rolleri.
-2. **Palet ve şekiller.** `enum XK` (renkler) ve `enum XS` (sabit `Path`'ler). Ad önekini karakterden al.
+2. **Palet ve şekiller.** `enum <Ad>Art`: renkler ve sabit `Path`'ler.
 3. **İskelet.** `drawX`'i 6. bölümdeki dönüşüm sırasıyla başlat. Ayak ortası (455, 792) SVG koordinatına oturmalı.
 4. **Parçalar.** 5. bölümdeki katman sırasıyla gövde, bacaklar, kollar, kafa, yüz ve tıklanan obje.
 5. **Hâller.** 7. bölümdeki her `PetState` alanına tepki ver.
 6. **Ortak ziyaret hareketleri.** 8. bölümdeki gereksinimleri karşıla.
-7. **Kayıt.** 10. bölümdeki her yere karakteri ekle; derleyici `switch` eksiklerini zaten gösterir.
+7. **Kayıt.** 10. bölümdeki iki dosyayı ve `Registry.swift`'teki iki satırı yaz. `CharacterDef`'in zorunlu alanlarını derleyici, adların tekliğini `--render` denetler.
 8. **Doğrulama.** 11. bölümdeki önizlemeleri çıkarıp tek tek bak. 12. bölümdeki listeyi işaretle.
 
 ## 3. Zorunlu teknik kurallar
@@ -200,21 +200,22 @@ Eski sürümler yeni hareketleri bilmez. Bu yüzden mesaja, eski sürümün bild
 
 Her karakter, ortak hareketlerin yanında kendine özel davranışlar taşır:
 
-- **Boşta tuhaflıklar** (`PetAct`, `PetAct.forChar`): karakter arada bir kendi kendine birini yapar. Üç tane olmalı; her biri 2,5–8 sn sürer ve ilerlemesi 0'dan 1'e giden bir hikâyedir (`updateAct` içinde anahtar anlar). Örnek: zombinin kulağı düşer ve geri takar. Her tuhaflık Ayarlar › Kısayollar'da kendiliğinden çıkar (⌃⌥1, ⌃⌥2…); oradaki Türkçe adını `PetAct.title`'a yaz.
+- **Boşta tuhaflıklar** (`CharacterDef.quirks`): karakter arada bir kendi kendine birini yapar. Üç tane olmalı; her biri 2,5–8 sn sürer ve ilerlemesi 0'dan 1'e giden bir hikâyedir (anahtar anlar `Quirk`'ün `tick` metodunda). Örnek: zombinin kulağı düşer ve geri takar. Her tuhaflık Ayarlar › Kısayollar'da kendiliğinden çıkar (⌃⌥1, ⌃⌥2…); oradaki Türkçe adını `Quirk`'ün `title`'ına yaz.
 - **Karaktere özel ziyaret hareketleri** (zorunlu, **iki tane**): ziyaret panelinin "Özel" grubunda yalnız bu karakter seçiliyken görünür. Misafir bu karakterdir, ev sahibi ise herhangi bir karakter olabilir.
 
 Özel ziyaret hareketi kuralları:
-1. **Tanım.** `VisitAction`'a yeni bir `case` ekle ve şunları doldur:
-   - `owner` (bu karakter), `title`, `icon`, `actDuration`;
+1. **Tanım.** Karakterin dosyasında `extension VisitAction { static let x = VisitAction("x") }` ve `moves` listesine bir `VisitMove`:
+   - `title`, `icon`, `duration` (karşı ekranda, yürüme hariç);
    - `fallback`: eski sürümlerin bildiği bir hareket (El salla, Kalp at, Dans et ya da Yumruk);
-   - koreografiyi yazan `guestX` fonksiyonu ve onu `runGuestAct`'te çağıran satır.
+   - `run`: koreografiyi yazan `guestX` fonksiyonunu çağırır (fonksiyon aynı dosyada, `extension PetController`).
+   Ad ağda gider: sonradan değiştirme. Özel hareketi yalnız sahibi yapar; başka karakterle gelirse `fallback` oynanır.
 2. **Misafir tarafı karakterin kendi parçalarını kullanır.** Mümkünse misafire kendi tuhaflığını oynat (`gs.act` ve `gs.actP`; örnek: Fındık'ın dalışı, Komiser'in çakar testi). Karakterin kendi hâllerini de kullanabilirsin (`gs.stretching`, `gs.waving`, el hareketleri). Atılma ve geri çekilme için `guestLunge` ile `lungeEnv` kullanılır.
 3. **Ev sahibi tarafı ortaktır.** Hareket, altı ev sahibi karakterin hepsinde çalışmalı. Bu yüzden ev sahibinde kalan iz ortak koddan çizilir:
    - `HostMark` izleri (`drawHostMark`; yüz çapaları ve kafa tepesinden yerleşir);
    - renk filtresi (`tint`/`tintColor`, `frozen`; parlaklığı koruyarak boyar);
    - sinek sürüsü (`swarm`).
 
-   Yeni bir iz gerekiyorsa `HostMark`'a ekle ve yalnız `charFX` çapalarıyla yerleştir.
+   Yeni bir iz gerekiyorsa karakterin dosyasında `static let` bir `HostMark` ve `marks` tablosuna çizimini ekle (getirilen nesne için `VisitProp.Kind` ve `props`); yalnız `MarkAnchors` (yüz çapaları) ile yerleştir.
 4. **Ev sahibi tepki verir.** Her hareket ev sahibine bir söz söyletir (`flash`) ve ona bir tepki verdirir: zıplama, sarsılma, hapşırma (`hostSneeze`), öfke ya da yatışma. İz en geç birkaç saniyede kendiliğinden söner.
 5. **Doğrulama.** `visit_<hareket>` önizlemesini ekle. İzi en az iki farklı ev sahibinde (en geniş Mochi, en uzun Komiser) gözle kontrol et.
 
@@ -222,22 +223,21 @@ Her tuhaflığı ve özel hareketi önce bir satırda tarif et: süre, anahtar a
 
 ## 10. Kodda karakterin kayıt noktaları
 
-Hepsi `main.swift` içinde. `switch`'ler eksik kalırsa derleme hata verir; diğerlerini bu listeyle kontrol et.
+Ortak kod hiçbir karakterin adını yazmaz. Bir karakter kendi klasöründeki iki dosyadır, kayıtta da iki satırı vardır. Örnek için `Sources/Characters/Eduardo/`'ya bak.
 
-| Yer | Ne eklenir |
+| Yer | Ne yazılır |
 | --- | --- |
-| `enum CharKind` | Yeni `case`; `title`, `askLabel` ("X'e sor"), `genitive` ("X'in"), `dative` ("X'e"), `jokeWord`, `burst` (seçilince 3 kıvılcım rengi) |
-| `drawCharacter` | `case .x: drawX(...)` |
-| `charFX()` | Zerre, vurgu, salya, toz, iç çekme renkleri; `mouthY`, `brain`, `brainX`, `brainYs`, `zY`, `eyes`, `mouth`, `steamX`, `steamY`, `top`, `hand`; sarılma için `hugRest`, `hugPivot`, `hugHand` (8. bölüm) |
-| `HandPal` | `static let x` |
-| `brainHit` | Tıklanan objenin SVG kutusu (pano geçmişini açar) |
-| `punchReach` | Kol boyu (varsayılan 100 uygunsa dokunma) |
-| `PetAct` | Üç tuhaflık: `case`'ler, `duration`, `title` (Kısayollar'daki adı), `forChar`, `updateAct`'teki anahtar anlar |
-| Sohbet kişiliği (`ClaudeCLI`) | "Sen X'sin: macOS Dock'unun üstünde yaşayan, \<görünüş>, \<huy> bir \<tür> masaüstü asistanı." |
-| Baş dönmesi yıldızları (`renderScene`) | Yükseklik kafa tepesinin ~10–20 birim altında değilse listeye ekle |
-| `renderPreviews` | Poz önizlemeleri (`x_idle`, `x_walk`…), asılı duruşlar (`hanging`), açık/koyu sayfa listesi |
+| `Characters/Registry.swift` | `enum CharKind`'a `case x` (yeri Ayarlar'daki sırayı belirler) ve `def`'e `case .x: return .x`. Ham değer ayarlarda ve ziyarette saklanır: sonradan değiştirme |
+| `Characters/<Ad>/<Ad>Art.swift` (görsel) | `enum <Ad>Art`, `drawX(_ g: inout GraphicsContext, size:, t:, s:)`, çizimin kullandığı yardımcılar; `extension HandPal { static let x }`; `extension CharFX { static let x }`: zerre, vurgu, salya, toz, iç çekme renkleri; `mouthY`, `brain`, `brainX`, `brainYs`, `zY`, `eyes`, `mouth`, `steamX`, `steamY`, `top`, `hand`; sarılma için `hugRest`, `hugPivot`, `hugHand` (8. bölüm) |
+| `Characters/<Ad>/<Ad>.swift` (kod): kimlik | `extension CharacterDef { static let x = CharacterDef(...) }`: `title`, `askLabel` ("X'e sor"), `genitive` ("X'in"), `dative` ("X'e"), `jokeWord`, `persona` ("Sen X'sin: macOS Dock'unun üstünde yaşayan, \<görünüş>, \<huy> bir \<tür> masaüstü asistanı."), `burst` (seçilince 3 kıvılcım rengi) |
+| aynı: görsel bağlantı | `fx: .x`, `draw: drawX` |
+| aynı: çizimden ölçülenler | `brainHit` (tıklanan objenin SVG kutusu, pano geçmişini açar: `.rect`, obje kendi kendine oynuyorsa `.custom`), `punchReach` (100 uygunsa yazma), `highFivePalm` (tam açılmış sağ avuç), `bodyHalf` (pencereyle temas; 54 uygunsa yazma). Çizim değişince bunları yeniden ölç |
+| aynı: tuhaflıklar | `quirks: [Quirk(act:, title:, duration:, tick:)]`; `extension PetAct { static let … }`; anahtar anlar `extension PetController`'daki `tick…` metotlarında |
+| aynı: ziyaret | `moves` (9. bölüm), gerekiyorsa `marks` (ev sahibinde kalan iz) ve `props` (getirilen nesne) |
+| aynı: kancalar | Yalnız gerekiyorsa: `speech` (konuşmayı karakterin diline çevirir), `laugh`, `chewOpens`, `beatSquash`, `drawLayer` (gövdenin arkasına/önüne ek katman), `drawOverHost` (misafirken ev sahibinin önüne çizilen parça) |
+| aynı: önizlemeler | `previews` (poz önizlemeleri, gerekiyorsa `hanging` ile asılı duruşlar) ve `visitPreviews` (11. bölüm) |
 
-Ayarlardaki karakter paneli, ziyaret paneli ve ziyaret önizlemeleri `CharKind.allCases`'ten kendiliğinden beslenir.
+Ayarlardaki karakter paneli, ziyaret paneli, kısayollar, baş dönmesi yıldızları (`CharFX.top`'tan yerleşir) ve ortak önizlemeler `CharKind.allCases`'ten kendiliğinden beslenir. `CharacterDef`'in zorunlu alanı eksikse derleme durur; tuhaflık, hareket, iz ve önizleme adlarının tekliğini `--render` denetler (`KAYIT HATASI:`).
 
 ## 11. Doğrulama: önizlemeler
 
@@ -255,7 +255,7 @@ Ayarlardaki karakter paneli, ziyaret paneli ve ziyaret önizlemeleri `CharKind.a
 | `x_win_lean`, `x_win_peek`, `x_win_push`, `x_win_knocked` (zombide önek yok) | Sırtını pencere kenarına vermiş; kenardan bakarken sallayan el pencerenin dışında görünüyor; açık avuç pencere kenarına değiyor; devrilirken takla atıyor |
 | `settings_characters` | Karakter kartı panelde düzgün |
 
-Önizleme otomatik geçmez; her birine gözle bakmak zorunludur. Bir karakterin önizlemesi eksikse `renderPreviews`'e ekle.
+Önizleme otomatik geçmez; her birine gözle bakmak zorunludur. Bir karakterin önizlemesi eksikse karakterin `previews` ya da `visitPreviews` listesine ekle.
 
 ## 12. Yasaklar ve son kontrol listesi
 

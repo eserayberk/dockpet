@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension PetController {
-    // MARK: Karaktere özel ziyaret hareketleri
+    // MARK: Misafirin hareketi (özel hareketler sahibinin dosyasında, `CharacterDef.moves`)
 
     /// Ev sahibi hapşırır (köpük, tüy, kuyruk)
     func hostSneeze(_ now: CFTimeInterval) {

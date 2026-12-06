@@ -55,7 +55,13 @@ GitHub Actions DMG'yi derleyip release'i açar, kurulu kopyalar kendini güncell
 
 | Yol | Açıklama |
 | --- | --- |
-| `main.swift` | Tüm uygulama (AppKit + SwiftUI): çizim, fizik, ayarlar, ziyaret, sohbet vb. |
+| `Sources/Characters/` | Her karakter bir klasör: `<Ad>Art.swift` (çizim, el paleti, yüz çapaları) ve `<Ad>.swift` (adlar, ölçüler, tuhaflıklar, ziyaret hareketleri, önizlemeler). `Registry.swift` karakter listesi, `Character.swift` ortak tipler |
+| `Sources/Drawing/` | Ortak çizim: geometri yardımcıları, eller, göz/ağız, parçacıklar, sahne, menü |
+| `Sources/Pet/` | `PetController`: fizik, sürükleme, ruh hâli, tuhaflıklar, paneller, ziyaret, pencere oyunları (sorumluluk başına bir dosya) |
+| `Sources/Visits/` | Ziyaret: Bonjour ağı ve mesaj biçimi, ortak hareketler, misafir, ziyaret paneli, KLIPY |
+| `Sources/Features/` | Pano geçmişi, dosya besleme, Claude sohbeti, YouTube özeti, hatırlatıcılar, kısayollar, Claude hook'ları |
+| `Sources/UI/`, `Sources/Core/`, `Sources/App/` | Ayarlar paneli ve ortak kontroller; `PetState`, sabitler, parçacık modeli; giriş noktası, otomatik başlatma, güncelleyici |
+| `Sources/Preview/` | `DockPet --render <klasör>`: önizleme çalıştırıcısı ve ortak pozlar |
 | `build.sh`, `package.sh` | Derleme ve DMG paketleme scriptleri |
 | `art/` | Blender modeli (`monster.blend`), üretim scripti (`build_monster.py`) ve render edilen kareler |
 | `previews/` | Karakter tasarım önizlemeleri |
