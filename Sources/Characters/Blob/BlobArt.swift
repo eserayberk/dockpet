@@ -146,6 +146,8 @@ func drawBlobOne(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     let sy = 1 - s.squash * 1.1 + breathe * 0.6
     var tilt = s.tilt * 0.5 + s.spin
     if s.dragging { tilt += CGFloat(sin(t * 5)) * 3 }
+    // Devrilirken (s.spin) yayvan gövdenin yanı yere iner: dönüş açısı kadar ekran yönünde kalkar, ışıltı pencereye sığar (art bible §3)
+    if s.spin != 0 { g.translateBy(x: 0, y: -abs(sin(s.spin * .pi / 180)) * 12 * gSize) }
     skeleton(&g, size: size, t: t, s: s, squash: (sx, sy), tilt: tilt, lift: s.walking ? abs(sin(s.walkPhase)) * 3 : 0) { g in
         if s.rage > 0.05 { g.translateBy(x: 0, y: -abs(sin(ft * 21)) * 6) }                  // patlama: tepinir (bacağı yok, zıplar)
         else if s.stomping { g.translateBy(x: 0, y: -max(0, sin(ft * .pi * 2 / 0.36)) * 9) }  // sinirli: yere vurur
