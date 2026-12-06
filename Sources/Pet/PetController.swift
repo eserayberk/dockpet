@@ -105,33 +105,13 @@ final class PetController: NSObject {
     // can sıkıntısı / uyku
     let mood = MoodEngine()
 
-    // bilgisayara tepkiler
-    var reactOn: Bool {
-        didSet { UserDefaults.standard.set(!reactOn, forKey: "reactOff"); if !reactOn { state.typing = 0; state.music = 0 } }
-    }
-    var lastSysTick: CFTimeInterval = 0
-    var lastKeys: UInt32 = SysWatch.keyCount
-    var keyRate: Double = 0
-    var typingSince: CFTimeInterval?
-    var lastTypingAt: CFTimeInterval = 0
-    var lastWorkNag: CFTimeInterval = 0
-    var musicOn = false
-    var nextBeat: CFTimeInterval = 0
-    var beatN = 0
-    var lastBattery: (level: Int, ac: Bool)?
-    var lastBatteryCheck: CFTimeInterval = 0
-    var nextTiredYawn: CFTimeInterval = 0
-    var notifShowing = false
-    var lastNotifCheck: CFTimeInterval = 0
+    // bilgisayara tepkiler (yazma, müzik, pil, bildirim, çöp, ekran görüntüsü)
+    let reactions: Reactions
+    // tepki bakışı ve ağzı (misafir, bomba ve karakterler de yazar), poz
     var reactLook: CGPoint?
     var reactMouth: CGFloat?
     var reactUntil: CFTimeInterval = 0
     var poseUntil: CFTimeInterval = 0
-    var screenshotQuery: NSMetadataQuery?
-    var screenshotReady = false
-    var trashSource: DispatchSourceFileSystemObject?
-    var trashCount = -1
-    var lastTrashReact: CFTimeInterval = 0
 
     // tuhaflıklar
     let quirks: QuirkPlayer
@@ -160,9 +140,9 @@ final class PetController: NSObject {
     override init() {
         temper = AngerEngine(mood: mood)
         quirks = QuirkPlayer(mood: mood)
+        reactions = Reactions(mood: mood)
         walkMode = UserDefaults.standard.bool(forKey: "walkMode")
         effects = !UserDefaults.standard.bool(forKey: "effectsOff")
-        reactOn = !UserDefaults.standard.bool(forKey: "reactOff")
         gChar = CharKind(rawValue: UserDefaults.standard.string(forKey: "character") ?? "") ?? .fallback
 
         let saved = UserDefaults.standard.object(forKey: "petSize") as? Double
@@ -205,7 +185,8 @@ final class PetController: NSObject {
         mood.host = self
         settings.onMood = { [weak self] in self?.mood.on.toggle(); self?.syncSettings() }
         settings.onCharacter = { [weak self] k in self?.setCharacter(k) }
-        settings.onReact = { [weak self] in self?.reactOn.toggle(); self?.syncSettings() }
+        reactions.host = self
+        settings.onReact = { [weak self] in self?.reactions.on.toggle(); self?.syncSettings() }
         temper.host = self
         quirks.host = self
         settings.onRude = { [weak self] in self?.temper.rudeOn.toggle(); self?.syncSettings() }
@@ -255,8 +236,7 @@ final class PetController: NSObject {
         visits.net.onVisit = { [weak self] m, host in self?.visits.receive(m, host: host) ?? VisitMsg(t: "no", reason: "Kapalı") }
         visits.net.start(name: VisitNames.computer)
         HotkeyCenter.shared.start()
-        startScreenshotWatch()
-        startTrashWatch()
+        reactions.start()
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(moodEvent(_:)),
                                                             name: Notification.Name("local.dockpet.mood"), object: nil,
                                                             suspensionBehavior: .deliverImmediately)
