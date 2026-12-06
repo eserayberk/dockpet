@@ -32,9 +32,9 @@ Karakterin kendi kendine yaptığı her hareket Ayarlar › Kısayollar'dan elle
 
 ## 4. Her PR önizleme karşılaştırmasıyla açılır
 
-GitHub Actions yok; denetim yereldir. Her PR'dan önce, değişiklikleri commit ettikten sonra `scripts/check.sh` çalıştır (taban varsayılan `origin/main`; başka bir dala açılan PR için `scripts/check.sh <taban>`). Bu dalı ve dalın tabandan ayrıldığı commit'i derler, ikisinin önizlemelerini çıkarıp piksel piksel karşılaştırır (~2 dk). Çalışan DockPet'e dokunmaz.
+GitHub Actions yok; denetim yereldir. Her PR'dan önce, değişiklikleri commit ettikten sonra `scripts/check.sh` çalıştır (taban varsayılan `origin/main`; başka bir dala açılan PR için `scripts/check.sh <taban>`). Testleri çalıştırır (`swift test`, `Tests/`), bu dalı ve dalın tabandan ayrıldığı commit'i derler, ikisinin önizlemelerini çıkarıp piksel piksel karşılaştırır (~2 dk). Çalışan DockPet'e dokunmaz.
 
 - Çıktıyı `Önizleme karşılaştırması:` satırından sonuna kadar PR açıklamasına aynen yapıştır.
-- Derleme hatası, `KAYIT HATASI` ya da `EKSİK` satırı varsa PR açılmaz.
+- Test, derleme hatası, `KAYIT HATASI` ya da `EKSİK` satırı varsa PR açılmaz. Yeni bir kural ya da hata düzeltmesi küçük bir testle gelir; uyumluluk testlerindeki (ham değerler, ayar anahtarları, mesaj alanları) listeyi değiştiren PR nedenini yazar.
 - Her `FARK` satırı PR'ın kasıtlı bir değişikliğinden gelmeli; PR açıklamasında hangisinden geldiğini yaz ve önizlemeyi aç (`.build/check/yeni/` ve `.build/check/taban/`). Açıklayamadığın fark varsa düzelt.
 - `yuvarlama (±1)` açıklama istemez. `gürültü` tabanın iki render'ı arasında değişen, bu yüzden karşılaştırılmayan dosyadır. Önizlemeler her çalıştırmada aynı çıkar; panellerde ara sıra ±1 kayma olur. Bir karakter ya da ziyaret önizlemesi gürültüdeyse bir yer rastgelelik ya da saat okuyordur: kullanıcıya bildir.

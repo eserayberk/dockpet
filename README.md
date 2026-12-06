@@ -63,6 +63,7 @@ GitHub Actions DMG'yi derleyip release'i açar, kurulu kopyalar kendini güncell
 | `Sources/UI/`, `Sources/Core/`, `Sources/App/` | Ayarlar paneli ve ortak kontroller; `PetState`, sabitler, parçacık modeli; giriş noktası, otomatik başlatma, güncelleyici |
 | `Sources/Preview/` | `DockPet --render <klasör>`: önizleme çalıştırıcısı ve ortak pozlar; `DockPet --audit`: art bible ölçümleri |
 | `build.sh`, `package.sh` | Derleme ve DMG paketleme scriptleri |
+| `Package.swift`, `Tests/` | Testler: `swift test` (kayıt tutarlılığı, eski sürümlerle uyumluluk, ziyaret ve beşlik kuralları). Uygulamanın kendisi `./build.sh` ile derlenir |
 | `scripts/check.sh`, `scripts/pngdiff.swift` | PR öncesi yerel denetim: bu dalı ve tabanı (`origin/main`) derler, önizlemelerini piksel piksel karşılaştırır ([`AGENTS.md`](AGENTS.md) §4) |
 | `art/` | Uygulama ikonu (`DockPet.icns`, `DockPet-icon.png`). Zombinin gerçek çizimiyle yeniden üretmek için (önce `./build.sh`): `DockPet.app/Contents/MacOS/DockPet --icon art` |
 | `docs/art-bible.md` | Yeni karakter üretim talimatı (art bible): kurallar, zorunlu hâller, ortak ziyaret hareketleri, kayıt noktaları ve kontrol listesi |
