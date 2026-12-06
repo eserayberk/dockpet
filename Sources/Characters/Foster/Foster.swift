@@ -24,10 +24,10 @@ extension CharacterDef {
         previews: fosterPreviews, visitPreviews: fosterVisitPreviews)
 }
 
-/// Topuz: çizerken kaydedilen dönüşümle (pencere → topuz) test edilir
+/// Topuz: çizimin kullandığı dönüşümle (`FosterArt.spaces`), pet penceresinin saatiyle test edilir
 func fosterBrainHit(_ p: CGPoint, size: CGSize, s: PetState) -> Bool {
-    guard let transform = s.fosterBunFromWindow else { return false }
-    return FosterArt.bun.contains(pt(p.x - s.slide, p.y).applying(transform))
+    let bun = FosterArt.spaces(CGAffineTransform.identity, size: size, t: Date().timeIntervalSinceReferenceDate, s: s).bun
+    return FosterArt.bun.contains(pt(p.x - s.slide, p.y).applying(bun.inverted()))
 }
 
 // MARK: Tuhaflıklar

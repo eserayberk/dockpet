@@ -1,9 +1,20 @@
 import SwiftUI
 
+/// Ortak göz ve ağzın şekilleri (`drawEyes`, `drawMouth`: zombi ve Mochi)
+private enum FaceShape {
+    static let eyeL = Path(roundedRect: CGRect(x: 296, y: 262, width: 60, height: 144), cornerRadius: 30)
+    static let eyeR = Path(roundedRect: CGRect(x: 550, y: 262, width: 60, height: 144), cornerRadius: 30)
+    static let mouth = svgPath("M282 425 L628 430 Q641 431 640 445 C634 528 560 582 455 582 C348 582 274 525 268 440 Q267 425 282 425 Z")
+    static let tongue = svgPath("M350 600 C350 540 392 506 430 510 C442 511 450 518 456 526 C462 518 472 511 486 510 C528 508 562 540 562 600 Z")
+    static let toothL = svgPath("M303 410 L395 410 L395 452 Q395 464 383 464 L315 464 Q303 464 303 452 Z")
+    static let toothR = svgPath("M500 412 L592 412 L592 454 Q592 466 580 466 L512 466 Q500 466 500 454 Z")
+}
+
 /// Gözler: kırpar, fareye bakar, panikte titrer; sıkılınca kapak iner, uykuda kapanır (zombi ve jöle ortak)
-func drawEyes(_ hg: GraphicsContext, t: Double, s: PetState, panic: Bool, lidColor: UInt32, face: UInt32 = 0x9CCC3C, browColor: UInt32 = 0x2E5A12,
-              lidEdge: UInt32 = 0x4D8F22) {
-    let sl = s.sleep
+/// `look`: bakış (verilmezse `s.look`; Mochi bölünürken iki kopyaya ayrı bakış verir)
+func drawEyes(_ hg: GraphicsContext, t: Double, s: PetState, look: CGPoint? = nil, panic: Bool, lidColor: UInt32, face: UInt32 = 0x9CCC3C,
+              browColor: UInt32 = 0x2E5A12, lidEdge: UInt32 = 0x4D8F22) {
+    let sl = s.sleep, look = look ?? s.look
     let cycle = 4.6
     let ph = t.truncatingRemainder(dividingBy: cycle)
     var blink: CGFloat = 1
@@ -18,10 +29,10 @@ func drawEyes(_ hg: GraphicsContext, t: Double, s: PetState, panic: Bool, lidCol
     let asleep = !panic && sl > 0.5
     let lid = panic ? 0 : min(0.62, s.bored * 0.48 + sl * 0.62)       // göz kapağı ne kadar inik
     let shake: CGFloat = panic ? CGFloat(sin(t * 47)) * 4 : 0
-    let ex = s.look.x * 9 + shake
-    let ey = s.look.y * 10
+    let ex = look.x * 9 + shake
+    let ey = look.y * 10
     let wide: CGFloat = panic ? 1.08 : 1
-    for (eye, hx) in [(Z.eyeL, 331.0), (Z.eyeR, 575.0)] as [(Path, CGFloat)] {
+    for (eye, hx) in [(FaceShape.eyeL, 331.0), (FaceShape.eyeR, 575.0)] as [(Path, CGFloat)] {
         let r = eye.boundingRect
         if asleep {
             // uyku: kapalı göz kavisi (︶)
@@ -38,7 +49,7 @@ func drawEyes(_ hg: GraphicsContext, t: Double, s: PetState, panic: Bool, lidCol
         eg.fill(eye, with: grad(eye, [(0, 0x5A2AA6), (1, 0x3B1773)]))
         let ang = smooth01(s.anger / 0.6)
         if blink > 0.4 {
-            eg.fill(ellipse(hx + s.look.x * 6, 288 + max(0, s.look.y) * 14 + lid * 40 + ang * 34, 10, 15),
+            eg.fill(ellipse(hx + look.x * 6, 288 + max(0, look.y) * 14 + lid * 40 + ang * 34, 10, 15),
                     with: .color(hex(mixHex(0xDCCBFF, 0xFF4A3A, smooth01((s.anger - 0.5) / 0.3)))))
         }
         if ang > 0.01 && blink > 0.3 {
@@ -84,15 +95,15 @@ func drawMouth(_ hg: GraphicsContext, s: PetState) {
         let m = s.mouth
         let top: CGFloat = 428
         let jaw = CGAffineTransform(translationX: 0, y: top).scaledBy(x: 1, y: m).translatedBy(x: 0, y: -top)
-        let mouth = Z.mouth.applying(jaw)
+        let mouth = FaceShape.mouth.applying(jaw)
         hg.fill(mouth, with: grad(mouth, [(0, 0x4F0A34), (1, 0x6D0F45)]))
         var mg = hg
         mg.clip(to: mouth)
         var tg = mg
         tg.translateBy(x: 0, y: (582 - top) * (m - 1))
-        tg.fill(Z.tongue, with: .color(hex(0xA3155C)))
-        mg.fill(Z.toothL, with: grad(Z.toothL, [(0, 0xF6EFB4), (1, 0xE3D88C)]))
-        mg.fill(Z.toothR, with: grad(Z.toothR, [(0, 0xF6EFB4), (1, 0xE3D88C)]))
+        tg.fill(FaceShape.tongue, with: .color(hex(0xA3155C)))
+        mg.fill(FaceShape.toothL, with: grad(FaceShape.toothL, [(0, 0xF6EFB4), (1, 0xE3D88C)]))
+        mg.fill(FaceShape.toothR, with: grad(FaceShape.toothR, [(0, 0xF6EFB4), (1, 0xE3D88C)]))
     }
 }
 
@@ -111,9 +122,9 @@ func drawAngerVein(_ g: GraphicsContext, at c: CGPoint, t: Double, anger: CGFloa
     vg.stroke(v, with: .color(hex(0xFF2A2A)), style: StrokeStyle(lineWidth: 9, lineCap: .round))
 }
 
-/// Aira'nın iri anime gözleri: bakar, kırpar (kırparken kapalı kavis), sıkılınca kapak iner, pozda ^^ güler
-func drawAnimeEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool, lash: UInt32 = AK.lash, lidColor: UInt32 = AK.skinShade,
-                   iris: (UInt32, UInt32, UInt32) = (AK.irisTop, AK.irisMid, AK.irisLow)) {
+/// İri anime gözleri (Aira ve Chibi, renkleri kendileri verir): bakar, kırpar (kırparken kapalı kavis), sıkılınca kapak iner, pozda ^^ güler
+func drawAnimeEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool, lash: UInt32, lidColor: UInt32,
+                   iris: (UInt32, UInt32, UInt32)) {
     let cycle = 4.6
     let ph = t.truncatingRemainder(dividingBy: cycle)
     var blink: CGFloat = 1

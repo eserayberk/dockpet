@@ -8,7 +8,7 @@ extension CharacterDef {
         persona: "Sen DockPet'sin: macOS Dock'unun üstünde yaşayan, beyni açıkta, sevimli ve esprili bir zombi masaüstü asistanı.",
         burst: [0xB8F04A, 0xF76AA3, 0xFFFFFF],
         fx: .zombie, draw: drawZombie,
-        brainHit: .rect(Z.brain.boundingRect.insetBy(dx: -6, dy: -8)),
+        brainHit: .rect(ZombieArt.brain.boundingRect.insetBy(dx: -6, dy: -8)),
         highFivePalm: pt(336, 603),
         quirks: [Quirk(act: .earDrop, title: "Kulak düşürme", duration: 4.2, tick: PetController.tickEarDrop),
             Quirk(act: .sneeze, title: "Hapşırık", duration: 2.6, tick: PetController.tickSneeze),
@@ -16,7 +16,7 @@ extension CharacterDef {
         moves: [VisitMove(action: .bite, title: "Isır", icon: "mouth.fill", duration: 2.8, fallback: .fist, run: { c, gu, t in c.guestBite(gu, at: t.at, dt: t.dt, now: t.now, hostHead: t.hostHead) }),
             VisitMove(action: .flies, title: "Sinek bırak", icon: "ant.fill", duration: 3.2, fallback: .heart, run: { c, gu, t in c.guestFlies(gu, at: t.at, dt: t.dt, now: t.now) })],
         marks: [.bite: paintBiteMark],
-        drawLayer: drawFlies,
+        drawLayer: drawZombieFlies,
         previews: zombiePreviews, visitPreviews: zombieVisitPreviews)
 }
 
@@ -64,11 +64,11 @@ extension PetController {
     }
 
     func tickFlyCatch(_ p: CGFloat, _ now: CFTimeInterval, _ dt: CGFloat) {
-        actLook = toSvg(chaseFlyPos(p, CACurrentMediaTime()))
+        actLook = toSvg(zombieChaseFlyPos(p, CACurrentMediaTime()))
         if p > 0.36 && p < 0.75 { actMouth = 1.08 }
         for (i, ts) in [0.42, 0.70].enumerated() where once(i, p > CGFloat(ts)) {
             sqV += 1.4; headV += 70
-            let f = chaseFlyPos(CGFloat(ts), CACurrentMediaTime())
+            let f = zombieChaseFlyPos(CGFloat(ts), CACurrentMediaTime())
             burst(.spark, at: world(f.x, f.y), count: 5, speed: 40...100, life: 0.3...0.5, size: 2.5...4, colors: [0xFFFFFF, 0xFFF3A0])
         }
         if once(2, p > 0.78) { flash = ("Kaçtı! 😤", 0xFFB547, now + 2.2); brainV -= 120 }

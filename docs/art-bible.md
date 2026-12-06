@@ -14,23 +14,23 @@ Kural dili:
   - ev sahibinin penceresi;
   - başka Mac'te misafir;
   - ayarlardaki önizleme.
-- **Global durum yok.** Bu yüzden çizim fonksiyonu yalnızca `s` ve `t`'ye bakmalı, başka bir global duruma bakmamalıdır.
+- **Global durum yok.** Bu yüzden çizim fonksiyonu yalnızca `s` ve `t`'ye bakmalı, başka bir global duruma bakmamalıdır. Hiçbir şeye de yazmaz: ne `s`'ye (geçici olarak değiştirip geri koymak dahil) ne bir global'e. Bir alt çizime farklı bir değer gerekiyorsa parametreyle ver (Mochi bölünürken iki kopyaya ayrı `look` verir). Tıklama testi gibi çizimin dönüşümünü bilmesi gereken kod, çizimin kaydettiği bir şeye değil, çizimle aynı dönüşüm fonksiyonuna bakar (`FosterArt.spaces`).
 - **Ne kadarı ortak?** Ortak kod çok şeyi kendisi yapar: parçacıklar, ziyaret koreografisi, fizik, ipuçları, yüz izleri. Karakter yalnızca kendi gövdesini, yüzünü, kollarını ve **çapa noktalarını** verir.
 
 Örnek kod için oku:
 
 | Ne öğrenmek için | Bak |
 | --- | --- |
-| SVG path'lerinden parça parça çizim | `drawZombie`, `enum Z`, `svgPath()` |
+| SVG path'lerinden parça parça çizim | `drawZombie`, `enum ZombieArt`, `svgPath()` |
 | Gövdesi her karede hesaplanan, bacaksız karakter | `drawBlobOne`; kolların açısı yataydan ölçülür |
-| Kendi gözü ve ağzı olan, kafası ayrı dönen karakter | `drawAira`, `airaHead`, `enum AK`/`enum AS` |
-| Küçük koordinatta çizip büyütme | `drawKomiser`, `KK.k`, `kpt()` |
+| Kendi gözü ve ağzı olan, kafası ayrı dönen karakter | `drawAira`, `airaHead`, `enum AiraArt` |
+| Küçük koordinatta çizip büyütme | `drawKomiser`, `KomiserArt.k`, `komiserPt()` |
 
 ## 2. Üretim sırası
 
 1. **Kavram.** Tek cümlelik kimlik, tıklanan objenin ne olduğu (3. bölüm, "beyin") ve palet rolleri.
-2. **Palet ve şekiller.** `enum <Ad>Art`: renkler ve sabit `Path`'ler.
-3. **İskelet.** `drawX`'i 6. bölümdeki dönüşüm sırasıyla başlat. Ayak ortası (455, 792) SVG koordinatına oturmalı.
+2. **Palet ve şekiller.** Renkler ve sabit `Path`'ler tek bir `enum <Ad>Art` içinde durur; ikinci bir palet ya da şekil enum'u açma. Karakterin dosyalarında üst düzeyde tanımladığın başka her ad karakterin adını taşır: tür ve sabit `<Ad>…`, fonksiyon `<ad>…`, `draw<Ad>…` ya da `paint<Ad>…` (`airaHead`, `drawFoxEyes`, `BidikEggs`). İki istisna: ev sahibi izi ve getirilen nesne çizimi izin adını taşır (`paint<İz>Mark`, `paint<Nesne>Prop`; bu adların tekliğini `--render` denetler), `private` adlar da dosyada kalır. Bütün karakterler tek ad alanında derlenir: kısa ya da genel adlar (`Z`, `AK`, `paintBrain`) çakışır ve kime ait oldukları adlarından okunmaz.
+3. **İskelet.** `drawX`'i 6. bölümdeki `skeleton(&g, …)` çağrısıyla başlat. Ayak ortası (455, 792) SVG koordinatına oturmalı.
 4. **Parçalar.** 5. bölümdeki katman sırasıyla gövde, bacaklar, kollar, kafa, yüz ve tıklanan obje.
 5. **Hâller.** 7. bölümdeki her `PetState` alanına tepki ver.
 6. **Ortak ziyaret hareketleri.** 8. bölümdeki gereksinimleri karşıla.
@@ -53,6 +53,7 @@ Koordinatlar SVG birimindedir: **ayakların ortası x = 455, zemin y = 792**, y 
 | İfade taşıyan şekil | En az 40 birim (göz bebeği, ağız, kaş) | 0,5×'te bile okunsun |
 | Tıklanan obje ("beyin") | Görünür, ayrı renkli, en az 300 × 120 birim | Pano geçmişini açar; küçükse tıklanmaz |
 | Simetri | Kollar, gözler, kulaklar x = 455'e göre aynalı | Tüm hareketler iki tarafı aynı açıyla oynatır |
+| Adlar | Palet ve şekiller tek `enum <Ad>Art`'ta; diğer üst düzey adlar karakterin adını taşır (2. bölüm) | Bütün karakterler tek ad alanında: kısa ya da genel adlar çakışır |
 
 Pencereyi ölçmek için pozu ışıltısıyla şeffaf zeminde çiz, saydam olmayan piksellerin kutusunu SVG birimine çevir.
 
@@ -99,17 +100,17 @@ Kurallar:
 
 ## 6. Yüz ve iskelet dönüşümü
 
-**İskelet** (zorunlu, bu sırayla):
+**İskelet** (zorunlu): `drawX` ortak `skeleton` fonksiyonuyla başlar. Sırayı o uygular, karakter yalnız sayıları verir:
 
 ```swift
-g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-g.scaleBy(x: gSize, y: gSize)
-moveTransform(&g, t: t, s: s)                  // öfke titremesi ve nöbette şişme (ortak)
-g.scaleBy(x: 1 + s.squash * 0.9 - nefes, y: 1 - s.squash + nefes)
-g.translateBy(x: 0, y: -50); g.rotate(by: .degrees(tilt)); g.translateBy(x: 0, y: 50)   // tilt = s.tilt + s.spin + yürüme/sürükleme sallantısı
-g.scaleBy(x: kScale, y: kScale)
-g.translateBy(x: -kSvgFootX, y: -kSvgFootY)    // artık SVG koordinatındayız
+skeleton(&g, size: size, t: t, s: s,
+         squash: (1 + s.squash * 0.9 - nefes, 1 - s.squash + nefes),   // ezilme ve nefes
+         tilt: s.tilt + s.spin + sallantı,                              // (0, -50) pt etrafında; sallantı: yürüme, sürükleme
+         lift: abs(adım) * 2.5)                                         // yürürken sekme (pt, yukarı)
+// artık SVG koordinatındayız: ayak ortası (455, 792)
 ```
+
+Sıra: pencerenin alt ortası (`kFootPad` yukarıda) → `gSize` → `moveTransform` (öfke titremesi, nöbette şişme) → `squash` → `stretch` (isteğe bağlı: tuhaflığın ek ezilmesi, Pati'nin gerinmesi) → `tilt` → `lift` → `pose` (isteğe bağlı kapanış, pt biriminde: karaktere özel dönüş ya da zıplama, Aira'nın pirueti, Fındık'ın kuyruk kovalaması) → `kScale` → SVG ayak ortası. Zincire kendi adımını ekleme; ek hareketi `stretch`, `lift` ya da `pose` ile ver. Tıklama testi gibi dönüşümü bilmesi gereken kod aynı fonksiyonu `CGAffineTransform.identity` ile çağırır (`FosterArt.spaces`).
 
 Yüz izleri (`drawFaceMarks`: pasta kreması, tokat izi) bu iskeleti varsayar. Farklı bir dönüşüm kullanırsan izler yüzünden kayar.
 
@@ -228,10 +229,10 @@ Ortak kod hiçbir karakterin adını yazmaz. Bir karakter kendi klasöründeki i
 | Yer | Ne yazılır |
 | --- | --- |
 | `Characters/Registry.swift` | `enum CharKind`'a `case x` (yeri Ayarlar'daki sırayı belirler) ve `def`'e `case .x: return .x`. Ham değer ayarlarda ve ziyarette saklanır: sonradan değiştirme |
-| `Characters/<Ad>/<Ad>Art.swift` (görsel) | `enum <Ad>Art`, `drawX(_ g: inout GraphicsContext, size:, t:, s:)`, çizimin kullandığı yardımcılar; `extension HandPal { static let x }`; `extension CharFX { static let x }`: zerre, vurgu, salya, toz, iç çekme renkleri; `mouthY`, `brain`, `brainX`, `brainYs`, `zY`, `eyes`, `mouth`, `steamX`, `steamY`, `top`, `hand`; sarılma için `hugRest`, `hugPivot`, `hugHand` (8. bölüm) |
+| `Characters/<Ad>/<Ad>Art.swift` (görsel) | `enum <Ad>Art` (bütün renkler ve şekiller), `drawX(_ g: inout GraphicsContext, size:, t:, s:)`, çizimin kullandığı yardımcılar (adları karakterin adını taşır, 2. bölüm); `extension HandPal { static let x }`; `extension CharFX { static let x }`: zerre, vurgu, salya, toz, iç çekme renkleri; `mouthY`, `brain`, `brainX`, `brainYs`, `zY`, `eyes`, `mouth`, `steamX`, `steamY`, `top`, `hand`; sarılma için `hugRest`, `hugPivot`, `hugHand` (8. bölüm) |
 | `Characters/<Ad>/<Ad>.swift` (kod): kimlik | `extension CharacterDef { static let x = CharacterDef(...) }`: `title`, `askLabel` ("X'e sor"), `genitive` ("X'in"), `dative` ("X'e"), `jokeWord`, `persona` ("Sen X'sin: macOS Dock'unun üstünde yaşayan, \<görünüş>, \<huy> bir \<tür> masaüstü asistanı."), `burst` (seçilince 3 kıvılcım rengi) |
 | aynı: görsel bağlantı | `fx: .x`, `draw: drawX` |
-| aynı: çizimden ölçülenler | `brainHit` (tıklanan objenin SVG kutusu, pano geçmişini açar: `.rect`, obje kendi kendine oynuyorsa `.custom`), `punchReach` (100 uygunsa yazma), `highFivePalm` (tam açılmış sağ avuç), `bodyHalf` (pencereyle temas; 54 uygunsa yazma). Çizim değişince bunları yeniden ölç |
+| aynı: çizimden ölçülenler | `brainHit` (tıklanan objenin SVG kutusu, pano geçmişini açar: `.rect`, obje kendi kendine oynuyorsa `.custom`: çizimle aynı dönüşüm fonksiyonunu kullanır, `fosterBrainHit`), `punchReach` (100 uygunsa yazma), `highFivePalm` (tam açılmış sağ avuç), `bodyHalf` (pencereyle temas; 54 uygunsa yazma). Çizim değişince bunları yeniden ölç |
 | aynı: tuhaflıklar | `quirks: [Quirk(act:, title:, duration:, tick:)]`; `extension PetAct { static let … }`; anahtar anlar `extension PetController`'daki `tick…` metotlarında |
 | aynı: ziyaret | `moves` (9. bölüm), gerekiyorsa `marks` (ev sahibinde kalan iz) ve `props` (getirilen nesne) |
 | aynı: kancalar | Yalnız gerekiyorsa: `speech` (konuşmayı karakterin diline çevirir), `laugh`, `chewOpens`, `beatSquash`, `drawLayer` (gövdenin arkasına/önüne ek katman), `drawOverHost` (misafirken ev sahibinin önüne çizilen parça) |
@@ -266,11 +267,13 @@ Ayarlardaki karakter paneli, ziyaret paneli, kısayollar, baş dönmesi yıldız
 - Başka bir karakterin rengini taşıyan ödünç parça.
 - Kolu ya da eli saçın arkasında bırakıp el hareketini görünmez yapmak.
 - `drawX` içinde `s` ve `t` dışında global duruma bakmak (`gChar` hariç).
+- Çizerken `s`'ye ya da bir global'e yazmak (geçici olarak değiştirip geri koymak da).
 - Karakter eklerken bu belgeye karaktere özel tablo ya da değer yazmak: değerler kodda durur.
 
 **Son kontrol** (hepsi işaretlenmeden karakter eklenmez):
 - [ ] Ayak ortası (455, 792); boy 650–720 birim; taban düz ve ≥ 250 birim; her poz ışıltısıyla pencerenin içinde (x −319…1229, y −537…947).
 - [ ] Önden çizim; kollar, gözler x = 455'e göre aynalı.
+- [ ] Palet ve şekiller tek `enum <Ad>Art`'ta; diğer üst düzey adlar karakterin adını taşıyor (2. bölüm).
 - [ ] Siyah kontur yok; çizgiler ≥ 8, ifade şekilleri ≥ 40 birim.
 - [ ] Işıltı doygun; açık parçaların koyu kenarı var; yüz koyu zeminde de okunuyor; yer gölgesi yumuşak.
 - [ ] Tıklanan obje ≥ 300 × 120 birim, `brainHit` doğru.

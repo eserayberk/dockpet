@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Düşen kulağın kaydırması (SVG birimi) ve dönüşü
-func earDropPose(_ p: CGFloat) -> (dx: CGFloat, dy: CGFloat, rot: CGFloat) {
+func zombieEarDropPose(_ p: CGFloat) -> (dx: CGFloat, dy: CGFloat, rot: CGFloat) {
     let ground: CGFloat = 330, gx: CGFloat = -80, gr: CGFloat = -100
     if p < 0.2 {
         let u = p / 0.2
@@ -18,14 +18,14 @@ func earDropPose(_ p: CGFloat) -> (dx: CGFloat, dy: CGFloat, rot: CGFloat) {
 }
 
 /// Hapşırınca fırlayan beynin kaydırması ve dönüşü
-func sneezeBrain(_ p: CGFloat) -> (dy: CGFloat, spin: CGFloat) {
+func zombieSneezeBrain(_ p: CGFloat) -> (dy: CGFloat, spin: CGFloat) {
     guard p > 0.5 && p < 0.92 else { return (0, 0) }
     let u = seg(p, 0.5, 0.92)
     return (-420 * 4 * u * (1 - u), 360 * smooth01(u))
 }
 
 /// Kovalanan sineğin konumu (SVG)
-func chaseFlyPos(_ p: CGFloat, _ t: Double) -> CGPoint {
+func zombieChaseFlyPos(_ p: CGFloat, _ t: Double) -> CGPoint {
     let j = CGFloat(sin(t * 23)) * 6
     if p < 0.34 {
         let a = p / 0.34 * 2 * .pi * 1.6
@@ -48,7 +48,7 @@ func chaseFlyPos(_ p: CGFloat, _ t: Double) -> CGPoint {
 
 // MARK: - Zombi şekilleri (zombie.svg'den)
 
-enum Z {
+enum ZombieArt {
     static let head = svgPath("M198 250 L712 250 Q727 250 728 266 C737 410 700 608 455 608 C210 608 171 410 180 266 Q181 250 198 250 Z")
     static let face = svgPath("M170 240 L740 240 C742 380 690 566 455 566 C220 566 168 380 170 240 Z")
     static let brain = svgPath("M222 250 C200 250 197 226 204 208 C213 180 242 162 290 166 C285 125 320 97 365 98 C405 98 440 120 450 152 C470 130 505 124 540 130 C575 136 598 155 602 176 C640 164 685 180 695 212 C701 233 696 250 678 250 Z")
@@ -56,10 +56,6 @@ enum Z {
     static let brainFolds = [svgPath("M290 166 C296 192 318 208 348 208"),
                              svgPath("M450 152 C448 176 462 194 488 200"),
                              svgPath("M602 176 C596 194 578 206 556 208")]
-    static let mouth = svgPath("M282 425 L628 430 Q641 431 640 445 C634 528 560 582 455 582 C348 582 274 525 268 440 Q267 425 282 425 Z")
-    static let tongue = svgPath("M350 600 C350 540 392 506 430 510 C442 511 450 518 456 526 C462 518 472 511 486 510 C528 508 562 540 562 600 Z")
-    static let toothL = svgPath("M303 410 L395 410 L395 452 Q395 464 383 464 L315 464 Q303 464 303 452 Z")
-    static let toothR = svgPath("M500 412 L592 412 L592 454 Q592 466 580 466 L512 466 Q500 466 500 454 Z")
     static let nose = svgPath("M448 350 L490 392 L408 392 Z")
     static let earL = svgPath("M204 336 L190 336 C150 316 96 330 88 392 C82 446 128 478 190 462 L204 462 Z")
     static let earLShade = svgPath("M190 350 C160 340 120 352 112 392 C108 430 140 452 190 446 Z")
@@ -72,8 +68,6 @@ enum Z {
     static let armRHi = svgPath("M618 600 C648 618 668 650 670 680 C676 652 660 614 618 600 Z")
     static let shorts = svgPath("M318 700 Q455 664 592 682 L597 760 Q598 792 568 792 L524 792 Q500 792 500 774 Q500 757 482 757 L438 757 Q420 757 420 774 Q420 792 396 792 L350 792 Q321 792 320 762 Z")
     static let waist = svgPath("M318 700 Q455 664 592 682")
-    static let eyeL = Path(roundedRect: CGRect(x: 296, y: 262, width: 60, height: 144), cornerRadius: 30)
-    static let eyeR = Path(roundedRect: CGRect(x: 550, y: 262, width: 60, height: 144), cornerRadius: 30)
 }
 
 // MARK: - Zombi çizimi
@@ -91,16 +85,8 @@ func drawZombie(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
     if s.dragging { tilt += CGFloat(sin(t * 5)) * 3 }
     if s.walking { tilt += sin(s.walkPhase) * 4 }          // paytak yürüyüş
 
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
-    g.scaleBy(x: sx, y: sy)
-    g.translateBy(x: 0, y: -50)
-    g.rotate(by: .degrees(Double(tilt)))
-    g.translateBy(x: 0, y: 50)
-    if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 2.5) }
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)              // artık SVG koordinatındayız
+    skeleton(&g, size: size, t: t, s: s, squash: (sx, sy), tilt: tilt,
+             lift: s.walking ? abs(sin(s.walkPhase)) * 2.5 : 0)              // artık SVG koordinatındayız
 
     let panic = s.dragging || s.airborne
 
@@ -112,34 +98,34 @@ func drawZombie(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         gl.opacity = alpha + 0.08 * sin(t * 2)
         let green = GraphicsContext.Shading.color(hex(mixHex(0xB8FF5A, 0xFF4A2A, s.anger * 0.9 + s.rage * 0.1)))
         let st = StrokeStyle(lineWidth: spread, lineJoin: .round)
-        for part in [Z.torso, Z.shorts, Z.armL, Z.armR] { gl.fill(part, with: green); gl.stroke(part, with: green, style: st) }
+        for part in [ZombieArt.torso, ZombieArt.shorts, ZombieArt.armL, ZombieArt.armR] { gl.fill(part, with: green); gl.stroke(part, with: green, style: st) }
         var hgl = gl
         hgl.translateBy(x: 0, y: s.headDY + s.bored * 7 + s.sleep * 16)
-        for part in [Z.head, Z.earR] { hgl.fill(part, with: green); hgl.stroke(part, with: green, style: st) }
+        for part in [ZombieArt.head, ZombieArt.earR] { hgl.fill(part, with: green); hgl.stroke(part, with: green, style: st) }
         do {
             var eg = hgl
             if s.act == .earDrop {
-                let ep = earDropPose(s.actP)
+                let ep = zombieEarDropPose(s.actP)
                 eg.translateBy(x: ep.dx, y: ep.dy)
                 eg.rotate(ep.rot, around: pt(150, 400))
             }
-            eg.fill(Z.earL, with: green); eg.stroke(Z.earL, with: green, style: st)
+            eg.fill(ZombieArt.earL, with: green); eg.stroke(ZombieArt.earL, with: green, style: st)
         }
         hgl.translateBy(x: 0, y: s.brainDY)
         if s.act == .sneeze {
-            let sb = sneezeBrain(s.actP)
+            let sb = zombieSneezeBrain(s.actP)
             hgl.translateBy(x: 0, y: sb.dy)
             hgl.rotate(sb.spin, around: pt(450, 190))
         }
         let pink = GraphicsContext.Shading.color(hex(mixHex(0xFF7CC0, 0xFF2A3A, s.anger)))
-        hgl.fill(Z.brain, with: pink)
-        hgl.stroke(Z.brain, with: pink, style: st)
+        hgl.fill(ZombieArt.brain, with: pink)
+        hgl.stroke(ZombieArt.brain, with: pink, style: st)
     }
 
     // ---------------- GÖVDE
     do {
         let tg = g
-        tg.fill(Z.torso, with: grad(Z.torso, [(0, 0x5FA82A), (1, 0x74BB2E)]))
+        tg.fill(ZombieArt.torso, with: grad(ZombieArt.torso, [(0, 0x5FA82A), (1, 0x74BB2E)]))
         tg.fill(ellipse(455, 604, 128, 26), with: .color(hex(0x3F8A20, 0.45)))
     }
 
@@ -209,9 +195,9 @@ func drawZombie(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         let handCtx = ag
         var anchor = side < 0 ? pt(258, 700) : pt(652, 696)
         if hg > 0 { anchor = stretchArm(&ag, from: shoulder, to: anchor, by: 1 + (hp.reach / 1.35 - 1) * hg) }   // kol omza yetişene dek uzar
-        let arm = side < 0 ? Z.armL : Z.armR
+        let arm = side < 0 ? ZombieArt.armL : ZombieArt.armR
         ag.fill(arm, with: grad(arm, [(0, 0x7CC230), (1, 0x63AD2A)]))
-        ag.fill(side < 0 ? Z.armLHi : Z.armRHi, with: .color(hex(0x9AD63F, 0.6)))
+        ag.fill(side < 0 ? ZombieArt.armLHi : ZombieArt.armRHi, with: .color(hex(0x9AD63F, 0.6)))
         // parmaklı el: hareket çekerken ya da yumruk sallarken
         let waveHand = s.waving && side > 0 && !panic && ge < 0.01 && !fistUp      // el sallarken açık avuç kafanın önünde
         if let kind = ge > 0.3 ? s.gesture : hg > 0.3 ? .open : (fistUp ? .fist : (waveHand ? .open : nil)) {
@@ -263,12 +249,12 @@ func drawZombie(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
             sg.clip(to: Path(CGRect(x: side < 0 ? 200 : 460, y: 600, width: 260, height: 260)))
         }
         sg.translateBy(x: 0, y: off)
-        sg.fill(Z.shorts, with: grad(Z.shorts, [(0, 0xC98A1C), (1, 0xA9661C)]))
+        sg.fill(ZombieArt.shorts, with: grad(ZombieArt.shorts, [(0, 0xC98A1C), (1, 0xA9661C)]))
         var inner = sg
-        inner.clip(to: Z.shorts)
+        inner.clip(to: ZombieArt.shorts)
         inner.fill(ellipse(462, 690, 105, 42), with: .color(hex(0xE0B21E, 0.45)))
         inner.fill(Path(CGRect(x: 300, y: 770, width: 320, height: 30)), with: .color(hex(0x8F5418, 0.35)))
-        sg.stroke(Z.waist, with: .color(hex(0x9C5F17)), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+        sg.stroke(ZombieArt.waist, with: .color(hex(0x9C5F17)), style: StrokeStyle(lineWidth: 5, lineCap: .round))
         for l in [line(418, 662, 422, 700), line(480, 656, 482, 692), line(560, 660, 562, 696)] {
             sg.stroke(l, with: .color(hex(0x9C5F17)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
         }
@@ -277,7 +263,7 @@ func drawZombie(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
     // ---------------- KAFA GRUBU (kulaklar + beyin + kafa)
     drawZombieHead(g, t: t, s: s, panic: panic)
     for (hgc, kind) in hands { drawHand(hgc, kind: kind, pal: .zombie) }
-    if s.act == .flyCatch { drawFly(g, at: chaseFlyPos(s.actP, t), t: t, scale: 2.3) }
+    if s.act == .flyCatch { drawFly(g, at: zombieChaseFlyPos(s.actP, t), t: t, scale: 2.3) }
     _ = ft
 }
 
@@ -304,13 +290,13 @@ func drawZombieHead(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
     do {
         var eg = hg
         if s.act == .earDrop {
-            let ep = earDropPose(s.actP)
+            let ep = zombieEarDropPose(s.actP)
             eg.translateBy(x: ep.dx, y: ep.dy)
             eg.rotate(ep.rot, around: pt(150, 400))
         }
         eg.rotate(flap, around: pt(200, 400))
-        eg.fill(Z.earL, with: grad(Z.earL, [(0, 0x84C236), (1, 0x5AA529)], from: pt(0, 0), to: pt(1, 1)))
-        eg.fill(Z.earLShade, with: .color(hex(0x6FB42E, 0.55)))
+        eg.fill(ZombieArt.earL, with: grad(ZombieArt.earL, [(0, 0x84C236), (1, 0x5AA529)], from: pt(0, 0), to: pt(1, 1)))
+        eg.fill(ZombieArt.earLShade, with: .color(hex(0x6FB42E, 0.55)))
         for l in [line(112, 384, 154, 418), line(150, 378, 118, 424)] {
             eg.stroke(l, with: .color(hex(0x4A8F22)), style: StrokeStyle(lineWidth: 17, lineCap: .round))
         }
@@ -318,8 +304,8 @@ func drawZombieHead(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
     do {
         var eg = hg
         eg.rotate(-flap, around: pt(712, 395))
-        eg.fill(Z.earR, with: grad(Z.earR, [(0, 0x8AC838), (1, 0x5AA529)], from: pt(1, 0), to: pt(0, 1)))
-        eg.fill(Z.earRHi, with: .color(hex(0xA2D444, 0.5)))
+        eg.fill(ZombieArt.earR, with: grad(ZombieArt.earR, [(0, 0x8AC838), (1, 0x5AA529)], from: pt(1, 0), to: pt(0, 1)))
+        eg.fill(ZombieArt.earRHi, with: .color(hex(0xA2D444, 0.5)))
     }
 
     // Beyin: zıplar, yalpalar, jöle gibi titrer (fırlayıp uçarken tam ekran katmanında çizilir)
@@ -327,7 +313,7 @@ func drawZombieHead(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
         var bg = hg
         bg.translateBy(x: 0, y: s.brainDY)
         if s.act == .sneeze {
-            let sb = sneezeBrain(s.actP)
+            let sb = zombieSneezeBrain(s.actP)
             bg.translateBy(x: 0, y: sb.dy)
             bg.rotate(sb.spin, around: pt(450, 190))
         }
@@ -337,18 +323,18 @@ func drawZombieHead(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
         if s.brainHover {
             bg.scale(1.035, 1.035, around: pt(450, 250))
             let pulse = 0.55 + 0.25 * sin(t * 6)
-            bg.stroke(Z.brain, with: .color(hex(0xFFB3D1, pulse)), style: StrokeStyle(lineWidth: 22, lineJoin: .round))
-            bg.stroke(Z.brain, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 7, lineJoin: .round))
+            bg.stroke(ZombieArt.brain, with: .color(hex(0xFFB3D1, pulse)), style: StrokeStyle(lineWidth: 22, lineJoin: .round))
+            bg.stroke(ZombieArt.brain, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 7, lineJoin: .round))
         }
-        paintBrain(bg)
+        paintZombieBrain(bg)
     }
 
     // Kafa
-    hg.fill(Z.head, with: grad(Z.head, [(0, 0x7FBD34), (1, 0x4F9C26)]))
+    hg.fill(ZombieArt.head, with: grad(ZombieArt.head, [(0, 0x7FBD34), (1, 0x4F9C26)]))
     do {
         var cg = hg
-        cg.clip(to: Z.head)
-        cg.fill(Z.face, with: grad(Z.face, [(0, 0x9CCC3C), (0.55, 0x8CC437), (1, 0x76B62F)]))
+        cg.clip(to: ZombieArt.head)
+        cg.fill(ZombieArt.face, with: grad(ZombieArt.face, [(0, 0x9CCC3C), (0.55, 0x8CC437), (1, 0x76B62F)]))
         cg.fill(Path(CGRect(x: 170, y: 250, width: 570, height: 9)), with: .color(hex(0x5C9F27, 0.55)))
         if s.anger > 0.01 {
             // öfke kırmızısı çeneden yukarı dolar
@@ -366,8 +352,8 @@ func drawZombieHead(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
 
     drawEyes(hg, t: t, s: s, panic: panic, lidColor: 0x86BF36)
     // Burun
-    hg.fill(Z.nose, with: .color(hex(0x4D8F22)))
-    hg.stroke(Z.nose, with: .color(hex(0x4D8F22)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
+    hg.fill(ZombieArt.nose, with: .color(hex(0x4D8F22)))
+    hg.stroke(ZombieArt.nose, with: .color(hex(0x4D8F22)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
     if sl > 0.6 && !panic {
         // uykuda burundan şişip inen balon
         let k = (sl - 0.6) / 0.4
@@ -383,12 +369,12 @@ func drawZombieHead(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
 }
 
 /// Beynin boyası (SVG koordinatı): pembe jöle, gölge, kıvrımlar, parlaklar
-func paintBrain(_ bg: GraphicsContext) {
-    bg.fill(Z.brain, with: grad(Z.brain, [(0, 0xF76AA3), (0.6, 0xE83F7C), (1, 0xCF2460)]))
+func paintZombieBrain(_ bg: GraphicsContext) {
+    bg.fill(ZombieArt.brain, with: grad(ZombieArt.brain, [(0, 0xF76AA3), (0.6, 0xE83F7C), (1, 0xCF2460)]))
     var cg = bg
-    cg.clip(to: Z.brain)
-    cg.fill(Z.brainShade, with: .color(hex(0xC31F5A, 0.55)))
-    for f in Z.brainFolds {
+    cg.clip(to: ZombieArt.brain)
+    cg.fill(ZombieArt.brainShade, with: .color(hex(0xC31F5A, 0.55)))
+    for f in ZombieArt.brainFolds {
         cg.stroke(f, with: .color(hex(0xD93470, 0.6)), style: StrokeStyle(lineWidth: 7, lineCap: .round))
     }
     for (e, a) in [(ellipse(345, 130, 27, 12, rot: -27), 0.6), (ellipse(397, 124, 6, 6), 0.55),
@@ -412,7 +398,7 @@ extension CharFX {
 }
 
 /// Kafanın etrafında dönen sinekler (z < 0 iken karakterin arkasında)
-func drawFlies(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState, front: Bool) {
+func drawZombieFlies(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState, front: Bool) {
     let headY = size.height - kFootPad - svgHeight(330)
     let cx = size.width / 2
     let flies: [(w: Double, ph: Double, rx: CGFloat, ry: CGFloat, dy: CGFloat)] = [

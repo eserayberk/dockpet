@@ -15,10 +15,35 @@ struct HandPal {
     var showsOutline = true
 }
 
+/// Bir çizim geçişinde `drawHand`'in çizdiği parmaklı eller. renderScene geçiş boyunca kurar (`record`), geçiş bitince
+/// kendiliğinden kalkar: karakterlerin çizim fonksiyonları global bir şeye yazmaz. Pet penceresinin kaydını controller
+/// tutar (pencere itme oyunu avucun yerini son çizilen geçişten okur).
+final class HandRecorder {
+    struct Hand { let transform: CGAffineTransform, kind: PetGesture, pal: HandPal }
+    /// `record` süresince kurulu kayıt; dışında nil (drawHand o zaman yalnız çizer)
+    private(set) static var current: HandRecorder?
+    /// false: eller çizilmez, yalnız kaydedilir (misafirin elleri sonra ev sahibinin önüne çizilir)
+    let draws: Bool
+    fileprivate(set) var hands: [Hand] = []
+    init(draws: Bool = true) { self.draws = draws }
+    /// O geçişte çizilen açık avuçlar: bomba oyununda bomba avucun üstünde seker, pencere itmede avuç kenara değer
+    var openPalms: [CGAffineTransform] { hands.filter { $0.kind == .open }.map(\.transform) }
+    /// Kaydı boşaltır ve `body` süresince kurar (iç içe kurulursa içteki geçerli, sonra dıştaki geri gelir)
+    func record(_ body: () -> Void) {
+        hands = []
+        let outer = HandRecorder.current
+        HandRecorder.current = self
+        defer { HandRecorder.current = outer }
+        body()
+    }
+}
+
 /// Parmaklı el (SVG birimi, orijin avuç ortası, parmaklar yukarı). Sağ el çizilir; sol el için x aynalanır.
 func drawHand(_ g: GraphicsContext, kind: PetGesture, pal: HandPal) {
-    if gHandsOnly { gHandMarks.append((g.transform, kind, pal)); return }   // renderScene: misafirin eli kaydedilir, ev sahibinin üstüne sonra çizilir
-    if kind == .open { gOpenHands.append(g.transform) }
+    if let log = HandRecorder.current {
+        log.hands.append(.init(transform: g.transform, kind: kind, pal: pal))
+        if !log.draws { return }
+    }
     let skin = Gradient(colors: [hex(pal.skin.0), hex(pal.skin.1)])
     let lightG = Gradient(colors: [hex(pal.light.0), hex(pal.light.1)])
     let outline = GraphicsContext.Shading.color(hex(pal.outline))

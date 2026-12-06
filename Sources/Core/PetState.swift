@@ -32,7 +32,6 @@ final class PetState {
     var charOverride: CharKind?    // önizleme: karakteri zorla
     var act: PetAct?               // kendi kendine yaptığı tuhaflık
     var tantrumTime: CGFloat?      // Haydo’nun ziyaret sahnesindeki yerel saat
-    var fosterBunFromWindow: CGAffineTransform?  // Son çizilen topuzun tıklama dönüşümü.
     var fosterCheekY: CGFloat?        // Baston ve ayakkabının ziyaret sırasındaki hedef yüksekliği.
     var aimSide: CGFloat = 0       // Erpiliç’in tekme / yumurta yönü (-1 sol, 1 sağ; 0 yok)
     var embrace: CGFloat = 0         // Eduardo’nun iki koluyla sıkma miktarı

@@ -49,7 +49,7 @@ visits: two special visit actions: what the guest does, the host's mark and reac
 
 For a rework, paste the character's current drawing code (its whole `Sources/Characters/<Case>/<Case>Art.swift`:
 shape enums, helpers and `drawX`) under a `Current code` heading, and list what must change and what must stay. Helpers
-the `<Case>.swift` file calls (quirk paths like `chaseFlyPos`, `BidikEggs`) must stay, or the build tells you.
+the `<Case>.swift` file calls (quirk paths like `zombieChaseFlyPos`, `BidikEggs`) must stay, or the build tells you.
 
 ## 2. Brief
 

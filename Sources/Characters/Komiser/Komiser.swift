@@ -20,12 +20,12 @@ extension CharacterDef {
         previews: komiserPreviews, visitPreviews: komiserVisitPreviews)
 }
 
-/// Tepe lambası (çizim KK.k ile büyütülmüş: 231 × 120 → 300 × 156)
+/// Tepe lambası (çizim KomiserArt.k ile büyütülmüş: 231 × 120 → 300 × 156)
 func komiserBrainHit(_ p: CGPoint, size: CGSize, s: PetState) -> Bool {
     let k = kScale * gSize
     let sx = kSvgFootX + (p.x - size.width / 2) / k
-    let sy = kSvgFootY + (p.y - (size.height - kFootPad)) / k - (s.headDY + s.brainDY) * KK.k
-    return CGRect(x: 340, y: 130, width: 231, height: 120).contains(pt(455 + (sx - 455) / KK.k, 792 + (sy - 792) / KK.k))
+    let sy = kSvgFootY + (p.y - (size.height - kFootPad)) / k - (s.headDY + s.brainDY) * KomiserArt.k
+    return CGRect(x: 340, y: 130, width: 231, height: 120).contains(pt(455 + (sx - 455) / KomiserArt.k, 792 + (sy - 792) / KomiserArt.k))
 }
 
 // MARK: Tuhaflıklar

@@ -12,9 +12,6 @@ let kSvgFootY: CGFloat = 792       // SVG'de şortun alt kenarı (zemin)
 
 /// Karakter boyutu çarpanı (ayarlardan; 1 = varsayılan, 0.1…2)
 var gSize: CGFloat = 1
-var gHandsOnly = false              // renderScene: misafir çizilmeden geçilir, drawHand yalnız ellerin yerini kaydeder
-var gHandMarks: [(CGAffineTransform, PetGesture, HandPal)] = []
-var gOpenHands: [CGAffineTransform] = []   // renderScene: o karede çizilen açık avuçlar (bomba oyunu bombası tutan elin üstüne konur)
 let kSizeRange: ClosedRange<CGFloat> = 0.1...2.0
 
 /// Pencere boyutu: küçülünce menüye yer kalsın diye taban boyutun altına inmez

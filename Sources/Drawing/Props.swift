@@ -36,15 +36,15 @@ func drawBomb(_ g: GraphicsContext, fuse: CGFloat, t: Double) {
     }
 }
 
-/// O karede çizilen açık avuçların parmak uçları, çizim ortasından (`center`, pt) `dir` yönünde en fazla ne kadar uzanıyor
-func openPalmReach(dir: CGFloat, center: CGFloat) -> CGFloat? {
-    gOpenHands.flatMap { t in [pt(-45, -50), pt(45, -50)].map { ($0.applying(t).x - center) * dir } }.max()
+/// Açık avuçların (`HandRecorder.openPalms`) parmak uçları, çizim ortasından (`center`, pt) `dir` yönünde en fazla ne kadar uzanıyor
+func openPalmReach(_ palms: [CGAffineTransform], dir: CGFloat, center: CGFloat) -> CGFloat? {
+    palms.flatMap { t in [pt(-45, -50), pt(45, -50)].map { ($0.applying(t).x - center) * dir } }.max()
 }
 
-/// Avuçta seken bomba (pet penceresinde): o karede çizilen açık avucun üstünden `lift` pt kalkar
-func drawHeldBomb(_ g: GraphicsContext, t: Double, s: PetState) {
+/// Avuçta seken bomba (pet penceresinde): o geçişte çizilen açık avucun (`palms`) üstünden `lift` pt kalkar
+func drawHeldBomb(_ g: GraphicsContext, t: Double, s: PetState, palms: [CGAffineTransform]) {
     guard let b = s.bomb, s.grab == nil,
-          let palm = gOpenHands.map({ pt(0, -50).applying($0) }).max(by: { $0.x * b.side < $1.x * b.side }) else { return }
+          let palm = palms.map({ pt(0, -50).applying($0) }).max(by: { $0.x * b.side < $1.x * b.side }) else { return }
     let k = max(0.6, gSize)
     var g = g
     g.transform = .identity

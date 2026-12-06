@@ -2,15 +2,15 @@ import SwiftUI
 
 // MARK: - Haydo (huysuz kovboy)
 
-enum HK {
+enum HaydoArt {
+    // Palet
     static let skin: UInt32 = 0xFFE0AE, skinShade: UInt32 = 0xE6AC78
     static let stache: UInt32 = 0xDC442A, stacheDeep: UInt32 = 0xB73321, stacheLight: UInt32 = 0xF65A36
     static let shirt: UInt32 = 0x964734, shirtDeep: UInt32 = 0x683226
     static let steel: UInt32 = 0x639F90, steelDeep: UInt32 = 0x326C64
     static let line: UInt32 = 0x73392D, glow: UInt32 = 0xFF783C, hatGlow: UInt32 = 0xFFCA5A
-}
 
-enum HS {
+    // Şekiller
     static let barrel = svgPath("M 14 -28 L 216 -24 Q 222 -33 229 -29 Q 239 -27 236 -12 L 78 -3 L 66 4 L 14 2 Z")
     static let hat = svgPath("M 222 526 C 226 493 255 464 265 408 C 277 338 265 218 352 148 C 393 117 439 103 488 107 C 599 103 637 198 653 357 C 657 416 659 445 684 480 C 725 526 711 553 676 579 Q 639 612 591 610 L 310 617 Q 207 582 222 526 Z")
     static let face = svgPath("M 356 493 Q 385 425 422 408 Q 453 452 490 408 Q 538 416 558 482 Q 577 528 531 563 Q 459 610 385 563 Q 339 544 356 493 Z")
@@ -26,8 +26,8 @@ enum HS {
 }
 
 func paintHaydoHat(_ g: GraphicsContext) {
-    g.fill(HS.hat, with: grad(HS.hat, [(0, 0xEFEADC), (0.72, 0xD8D2BE), (1, 0xA89C7E)]))
-    g.stroke(HS.hat, with: .color(hex(0x8A7A58)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
+    g.fill(HaydoArt.hat, with: grad(HaydoArt.hat, [(0, 0xEFEADC), (0.72, 0xD8D2BE), (1, 0xA89C7E)]))
+    g.stroke(HaydoArt.hat, with: .color(hex(0x8A7A58)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
 }
 
 func haydoHead(_ g: GraphicsContext, t: Double, s: PetState) -> GraphicsContext {
@@ -49,14 +49,6 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     var tilt = s.tilt + s.spin
     if s.dragging { tilt += CGFloat(sin(t * 5)) * 3 }
     if s.walking { tilt += sin(s.walkPhase) * 4 }
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
-    g.scaleBy(x: 1 + s.squash * 0.9 - breathe * 0.5, y: 1 - s.squash + breathe * 0.5)
-    g.translateBy(x: 0, y: -50)
-    g.rotate(by: .degrees(Double(tilt)))
-    g.translateBy(x: 0, y: 50)
-    if s.walking { g.translateBy(x: 0, y: -abs(sin(s.walkPhase)) * 2.5) }
     let yee = s.act == .yeehaw ? seg(s.actP, 0.1, 0.9) : 0                     // yerinde üç zıplama
     // Dört vuruşun kol, çizme, şapka ve zemin efektleri aynı saati izler.
     let beat = min(4, max(0, ((s.tantrumTime ?? 0) - 0.62) / 0.71))
@@ -64,23 +56,24 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     let downSide: CGFloat = Int(beat) % 2 == 0 ? 1 : -1
     let hop = sin(.pi * phase)
     let weight = s.tantrumTime.map { smooth01(seg($0, 0, 0.62)) * (1 - smooth01(seg($0, 3.46, 4.25))) } ?? 0
-    if weight > 0 {
-        if phase < 0.45 && beat > 0 && beat < 4 {
-            let fade = weight * (1 - phase / 0.45)
-            var dust = g
-            dust.opacity = Double(fade)
-            for i in -1...1 {
-                let x = downSide * 28 + CGFloat(i) * (4 + phase * 24)
-                dust.fill(ellipse(x, -2 - phase * 16, 3 + phase * 4, 2 + phase * 3), with: .color(hex(0xA99786)))
+    skeleton(&g, size: size, t: t, s: s, squash: (1 + s.squash * 0.9 - breathe * 0.5, 1 - s.squash + breathe * 0.5), tilt: tilt,
+             lift: s.walking ? abs(sin(s.walkPhase)) * 2.5 : 0) { g in
+        if weight > 0 {
+            if phase < 0.45 && beat > 0 && beat < 4 {                           // vuruşun tozu: zeminde, sıçramadan önceki bağlamda
+                let fade = weight * (1 - phase / 0.45)
+                var dust = g
+                dust.opacity = Double(fade)
+                for i in -1...1 {
+                    let x = downSide * 28 + CGFloat(i) * (4 + phase * 24)
+                    dust.fill(ellipse(x, -2 - phase * 16, 3 + phase * 4, 2 + phase * 3), with: .color(hex(0xA99786)))
+                }
+                dust.fill(sparkle(pt(downSide * 28, -3), 9 * fade, rot: 0.3), with: .color(hex(0xFFBC32)))
             }
-            dust.fill(sparkle(pt(downSide * 28, -3), 9 * fade, rot: 0.3), with: .color(hex(0xFFBC32)))
+            g.translateBy(x: downSide * hop * 4, y: -hop * 24)
+            g.scaleBy(x: 1 + 0.11 * weight * (1 - hop), y: 1 - 0.14 * weight * (1 - hop))
         }
-        g.translateBy(x: downSide * hop * 4, y: -hop * 24)
-        g.scaleBy(x: 1 + 0.11 * weight * (1 - hop), y: 1 - 0.14 * weight * (1 - hop))
-    }
-    if yee > 0 && yee < 1 { g.translateBy(x: 0, y: -abs(sin(yee * 3 * .pi)) * 14) }
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)              // artık SVG koordinatındayız
+        if yee > 0 && yee < 1 { g.translateBy(x: 0, y: -abs(sin(yee * 3 * .pi)) * 14) }
+    }              // artık SVG koordinatındayız
 
     let panic = s.dragging || s.airborne
     let head = haydoHead(g, t: t, s: s)
@@ -96,15 +89,15 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         gl.addFilter(.blur(radius: blur))
         gl.opacity = alpha + 0.08 * sin(t * 2)
         let red = s.anger * 0.8 + s.rage * 0.2
-        let c = GraphicsContext.Shading.color(hex(mixHex(HK.glow, 0xFF2A1F, red)))
+        let c = GraphicsContext.Shading.color(hex(mixHex(HaydoArt.glow, 0xFF2A1F, red)))
         let st = StrokeStyle(lineWidth: spread, lineJoin: .round)
-        gl.fill(HS.body, with: c); gl.stroke(HS.body, with: c, style: st)
+        gl.fill(HaydoArt.body, with: c); gl.stroke(HaydoArt.body, with: c, style: st)
         let hgl = haydoHead(gl, t: t, s: s)
-        hgl.fill(HS.face, with: c); hgl.stroke(HS.face, with: c, style: st)
+        hgl.fill(HaydoArt.face, with: c); hgl.stroke(HaydoArt.face, with: c, style: st)
         var hh = hgl
         hh.translateBy(x: 0, y: s.brainDY - 40 * tip - 24 * hop)
-        let hc = GraphicsContext.Shading.color(hex(mixHex(HK.hatGlow, 0xFF2A1F, red)))
-        hh.fill(HS.hat, with: hc); hh.stroke(HS.hat, with: hc, style: st)
+        let hc = GraphicsContext.Shading.color(hex(mixHex(HaydoArt.hatGlow, 0xFF2A1F, red)))
+        hh.fill(HaydoArt.hat, with: hc); hh.stroke(HaydoArt.hat, with: hc, style: st)
     }
 
     // şapka: beyin gibi yaylanır, üstüne gelince parlar, tıklanınca pano açılır; öfkede fırlar
@@ -133,14 +126,14 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     }
     lf -= weight * (18 + downSide * hop * 18)
     rf -= weight * (18 - downSide * hop * 18)
-    for (side, boot, lift) in [(-1.0, HS.bootL, lf), (1.0, HS.bootR, rf)] {
+    for (side, boot, lift) in [(-1.0, HaydoArt.bootL, lf), (1.0, HaydoArt.bootR, rf)] {
         var leg = g
         leg.translateBy(x: side * 6, y: lift)
         leg.fill(boot, with: grad(boot, [(0, 0x8D6950), (0.76, 0x694C38), (1, 0x493429)]))
     }
     let jeans = ellipse(455, 687, 78, 51)
     g.fill(jeans, with: grad(jeans, [(0, 0x466BA6), (1, 0x254575)]))
-    g.fill(HS.body, with: grad(HS.body, [(0, HK.shirt), (1, HK.shirtDeep)]))
+    g.fill(HaydoArt.body, with: grad(HaydoArt.body, [(0, HaydoArt.shirt), (1, HaydoArt.shirtDeep)]))
     let belt = svgPath("M 377 645 Q 453 701 533 645 L 527 676 Q 455 728 383 678 Z")
     g.fill(belt, with: grad(belt, [(0, 0x754D37), (1, 0x4C3228)]))
     let buckle = Path(roundedRect: CGRect(x: 419, y: 674, width: 72, height: 34), cornerRadius: 9)
@@ -217,26 +210,26 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         arm.addLine(to: hand)
         let fire = actFire || (s.rage > 0.05 && sin(t * 23 + Double(side) * 2) > 0.3)
         let paintArm = { [ag] in
-            ag.stroke(arm, with: .color(hex(HK.shirt)), style: StrokeStyle(lineWidth: 50, lineCap: .round))
+            ag.stroke(arm, with: .color(hex(HaydoArt.shirt)), style: StrokeStyle(lineWidth: 50, lineCap: .round))
             guard fingers == nil && !waveHand else { return }
             var wrist = ag
             wrist.translateBy(x: hand.x, y: hand.y)
             wrist.scaleBy(x: side, y: 1)
             wrist.rotate(by: .degrees(35))
-            let barrel = HS.barrel
-            wrist.fill(barrel, with: grad(barrel, [(0, HK.steel), (1, HK.steelDeep)]))
-            wrist.fill(ellipse(227, -17, 6, 8), with: .color(hex(HK.steelDeep)))
+            let barrel = HaydoArt.barrel
+            wrist.fill(barrel, with: grad(barrel, [(0, HaydoArt.steel), (1, HaydoArt.steelDeep)]))
+            wrist.fill(ellipse(227, -17, 6, 8), with: .color(hex(HaydoArt.steelDeep)))
             let cylinder = Path(roundedRect: CGRect(x: -8, y: -34, width: 91, height: 46), cornerRadius: 11)
-            wrist.fill(cylinder, with: grad(cylinder, [(0, 0x81B6A3), (1, HK.steelDeep)]))
-            wrist.fill(ellipse(51, -13, 17, 6), with: .color(hex(HK.steelDeep)))
+            wrist.fill(cylinder, with: grad(cylinder, [(0, 0x81B6A3), (1, HaydoArt.steelDeep)]))
+            wrist.fill(ellipse(51, -13, 17, 6), with: .color(hex(HaydoArt.steelDeep)))
             let grip = Path(roundedRect: CGRect(x: -20, y: -10, width: 38, height: 68), cornerRadius: 14)
-            wrist.fill(grip, with: grad(grip, [(0, HK.steel), (1, HK.steelDeep)]))
+            wrist.fill(grip, with: grad(grip, [(0, HaydoArt.steel), (1, HaydoArt.steelDeep)]))
             if fire {
                 wrist.fill(sparkle(pt(245, -15), 25, rot: CGFloat(t * 40)), with: .color(hex(0xFFD23F)))
             }
             for (x, y) in [(0, 6), (-3, 28)] {
                 let finger = ellipse(CGFloat(x), CGFloat(y), 25, 13)
-                wrist.fill(finger, with: grad(finger, [(0, HK.skin), (1, HK.skinShade)]))
+                wrist.fill(finger, with: grad(finger, [(0, HaydoArt.skin), (1, HaydoArt.skinShade)]))
             }
         }
         if (waveHand || fingers != nil || deg > 100) && !panic { raised.append(paintArm) } else { paintArm() }
@@ -251,19 +244,19 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         }
     }
 
-    g.fill(HS.scarf, with: grad(HS.scarf, [(0, 0xFFE868), (1, 0xEBB52A)]))
+    g.fill(HaydoArt.scarf, with: grad(HaydoArt.scarf, [(0, 0xFFE868), (1, 0xEBB52A)]))
     g.fill(ellipse(455, 574, 16, 15), with: .color(hex(0xFFDB48)))
 
     // ---------------- KAFA: kulaklar, yüz, kızarma, gözler, burun, ağız, bıyık, kaşlar
     for side in [-1.0, 1.0] as [CGFloat] {
         let ear = ellipse(455 + side * 91, 472, 21, 30)
-        head.fill(ear, with: grad(ear, [(0, HK.skin), (1, HK.skinShade)]))
-        head.fill(ellipse(455 + side * 92, 473, 12, 18), with: .color(hex(HK.skinShade, 0.35)))
+        head.fill(ear, with: grad(ear, [(0, HaydoArt.skin), (1, HaydoArt.skinShade)]))
+        head.fill(ellipse(455 + side * 92, 473, 12, 18), with: .color(hex(HaydoArt.skinShade, 0.35)))
     }
-    head.fill(HS.face, with: grad(HS.face, [(0, HK.skin), (0.8, HK.skin), (1, HK.skinShade)]))
+    head.fill(HaydoArt.face, with: grad(HaydoArt.face, [(0, HaydoArt.skin), (0.8, HaydoArt.skin), (1, HaydoArt.skinShade)]))
     if s.anger > 0.01 {
         var ag = head
-        ag.clip(to: HS.face)
+        ag.clip(to: HaydoArt.face)
         let a = s.anger, top = 598 - 320 * min(1, a * 1.1)
         let full = Double(angerTintAlpha(.greatestFiniteMagnitude, anger: a, rage: s.rage))     // ortak kızarma: çamur değil kırmızı
         ag.fill(Path(CGRect(x: 300, y: top - 60, width: 310, height: 660 - top)), with: .linearGradient(
@@ -275,22 +268,22 @@ func drawHaydo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     drawHaydoEyes(head, t: t, s: s, panic: panic)
     drawHaydoMouth(head, s: s)
     // bıyık: iki kanat, uçları nefesle salınır; ağız açılınca hafif kalkar
-    for (side, p) in [(-1.0, HS.stacheL), (1.0, HS.stacheR)] as [(CGFloat, Path)] {
+    for (side, p) in [(-1.0, HaydoArt.stacheL), (1.0, HaydoArt.stacheR)] as [(CGFloat, Path)] {
         var mg = head
         let sway = CGFloat(sin(t * 2.4 + Double(side))) * 2.5 + (panic ? CGFloat(sin(t * 15)) * 8 : 0)
         mg.rotate(side * (sway - max(0, s.mouth - 1) * 10), around: pt(455, 507))
-        mg.fill(p, with: grad(p, [(0, HK.stacheLight), (0.5, HK.stache), (1, HK.stacheDeep)]))
+        mg.fill(p, with: grad(p, [(0, HaydoArt.stacheLight), (0.5, HaydoArt.stache), (1, HaydoArt.stacheDeep)]))
     }
     let nose = ellipse(455, 513, 67, 37)
-    head.fill(nose, with: grad(nose, [(0, HK.skin), (1, HK.skinShade)]))
+    head.fill(nose, with: grad(nose, [(0, HaydoArt.skin), (1, HaydoArt.skinShade)]))
     head.fill(ellipse(432, 501, 12, 6), with: .color(.white.opacity(0.5)))
     // kaşlar: gür, içe çatık; öfkede iyice iner
     let browDrop = 6 * s.anger + (panic ? -14 : 0) - s.yawn * 10
-    for (side, p) in [(-1.0, HS.browL), (1.0, HS.browR)] as [(CGFloat, Path)] {
+    for (side, p) in [(-1.0, HaydoArt.browL), (1.0, HaydoArt.browR)] as [(CGFloat, Path)] {
         var bg = head
         bg.translateBy(x: side * 5, y: browDrop - 12)
         bg.rotate(side * (s.anger * 8 - (panic ? 14 : 0)), around: pt(455 + side * 38, 448))
-        bg.fill(p, with: grad(p, [(0, HK.stacheLight), (1, HK.stacheDeep)]))
+        bg.fill(p, with: grad(p, [(0, HaydoArt.stacheLight), (1, HaydoArt.stacheDeep)]))
     }
     drawAngerVein(head, at: pt(538, 458), t: t, anger: s.anger)
     if sl > 0.6 && !panic {                                                          // uykuda burun balonu
@@ -319,7 +312,7 @@ func drawHaydoEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
     let closed = !panic && (s.sleep > 0.5 || blink < 0.2 || happy)
     let lid = panic ? 0 : min(0.6, 0.18 + s.bored * 0.35 + s.sleep * 0.6)      // huysuz: kapak hep biraz iniktir
     let lx = s.look.x * 9, ly = s.look.y * 8
-    let ink = GraphicsContext.Shading.color(hex(HK.line))
+    let ink = GraphicsContext.Shading.color(hex(HaydoArt.line))
     for cx in [422.0, 488.0] as [CGFloat] {
         let cy: CGFloat = 449
         if closed {
@@ -343,7 +336,7 @@ func drawHaydoEyes(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) {
         ig.fill(ellipse(cx + lx - 5, cy + ly - 2, 5, 6), with: .color(.white))
         if lid > 0.02 {
             let top = cy - 42
-            ig.fill(Path(CGRect(x: cx - 40, y: top - 10, width: 80, height: 10 + 84 * lid)), with: .color(hex(HK.skinShade)))
+            ig.fill(Path(CGRect(x: cx - 40, y: top - 10, width: 80, height: 10 + 84 * lid)), with: .color(hex(HaydoArt.skinShade)))
             ig.stroke(line(cx - 36, top + 84 * lid, cx + 36, top + 84 * lid), with: ink, style: StrokeStyle(lineWidth: 6, lineCap: .round))
         }
     }

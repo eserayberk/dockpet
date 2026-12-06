@@ -102,7 +102,23 @@ func grad(_ path: Path, _ stops: [(Double, UInt32)], from a: CGPoint = pt(0, 0),
         endPoint: pt(r.minX + b.x * r.width, r.minY + b.y * r.height))
 }
 
-extension GraphicsContext {
+/// Dönüşüm zinciri hem çizim bağlamına hem düz matrise uygulanabilsin: tıklama testi, çizimin kullandığı fonksiyonu
+/// `CGAffineTransform.identity` ile çağırıp aynı dönüşümü bulur (çizim sırasında hiçbir şey kaydedilmez)
+protocol Transformable {
+    mutating func translateBy(x: CGFloat, y: CGFloat)
+    mutating func scaleBy(x: CGFloat, y: CGFloat)
+    mutating func rotate(by angle: Angle)
+}
+
+extension GraphicsContext: Transformable {}
+
+extension CGAffineTransform: Transformable {
+    mutating func translateBy(x: CGFloat, y: CGFloat) { self = translatedBy(x: x, y: y) }
+    mutating func scaleBy(x: CGFloat, y: CGFloat) { self = scaledBy(x: x, y: y) }
+    mutating func rotate(by angle: Angle) { self = rotated(by: angle.radians) }
+}
+
+extension Transformable {
     /// (x, y) etrafında döndür
     mutating func rotate(_ deg: CGFloat, around c: CGPoint) {
         translateBy(x: c.x, y: c.y)

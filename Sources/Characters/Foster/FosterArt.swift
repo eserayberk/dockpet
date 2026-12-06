@@ -48,6 +48,31 @@ enum FosterArt {
         return (y, (tip + span * 0.72) * kScale)
     }
 
+    /// Zemin, gövde, kafa ve topuzun dönüşümleri (iskelet dahil). Çizim bunlarla çizer; tıklama testi (`fosterBrainHit`)
+    /// aynı fonksiyonu düz matrisle çağırır, böylece tıklanan alan çizilen topuzla aynı kalır.
+    static func spaces<T: Transformable>(_ g: T, size: CGSize, t: Double, s: PetState) -> (ground: T, body: T, head: T, bun: T) {
+        var g = g
+        let ft = CGFloat(t), p = s.actP, kicking = s.act == .fosterKick
+        let step = s.walking ? sin(s.walkPhase) : 0
+        let breath = sin(ft * (2.35 - 1.2 * s.sleep)) * 0.018
+        let crouch = kicking ? sin(.pi * seg(p, 0.02, 0.25)) : 0
+        let squash = s.squash + crouch * 0.12
+        skeleton(&g, size: size, t: t, s: s, squash: (1 + squash * 0.9 - breath, 1 - squash + breath),
+                 tilt: s.tilt + s.spin + step * 4 + (s.dragging ? sin(ft * 5) * 3 : 0))
+        let ground = g
+        let localJump = kicking && s.fosterCheekY == nil ? kickHeight(p, cheekY: 471) : 0
+        g.translateBy(x: 0, y: -abs(step) * 11 - localJump)
+        var head = g
+        head.translateBy(x: 0, y: s.headDY + s.sleep * 17 + s.bored * 7)
+        let lag = s.grab == nil ? 0 : max(-22, min(22, (s.hangLimb - s.hang) * 0.45))
+        head.rotate(s.sleep * 7 + step * 2 + sin(ft * 8) * 6 * s.music + lag, around: pt(455, 567))
+        var bun = head
+        bun.translateBy(x: 0, y: s.brainDY)
+        bun.rotate(s.brainTilt, around: pt(455, 302))
+        if s.brainHover { bun.scale(1.05, 1.05, around: pt(455, 302)) }
+        return (ground, g, head, bun)
+    }
+
     static func paint(_ g: GraphicsContext, _ path: Path, _ top: UInt32, _ bottom: UInt32, edge: UInt32? = nil) {
         g.fill(path, with: grad(path, [(0, top), (1, bottom)]))
         if let edge { stroke(g, path, edge, 8) }
@@ -59,34 +84,19 @@ enum FosterArt {
 
 func drawFoster(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
     typealias F = FosterArt
-    let windowTransform = g.transform
     let ft = CGFloat(t), panic = s.dragging || s.airborne, p = s.actP
     let step = s.walking ? sin(s.walkPhase) : 0
-    let breath = sin(ft * (2.35 - 1.2 * s.sleep)) * 0.018
     let aim: CGFloat = (s.aimSide == 0 ? s.facing : s.aimSide) < 0 ? -1 : 1
     let swinging = s.act == .caneSwing, kicking = s.act == .fosterKick
     let wind = swinging ? smooth01(seg(p, 0, 0.34)) * (1 - smooth01(seg(p, 0.34, 0.47))) : 0
     let strike = swinging ? smooth01(seg(p, 0.34, 0.47)) * (1 - smooth01(seg(p, 0.62, 1))) : 0
     let extensionP = kicking ? smooth01(seg(p, 0.30, 0.46)) * (1 - smooth01(seg(p, 0.62, 0.80))) : 0
     let jump = kicking ? sin(.pi * seg(p, 0.22, 0.84)) : 0
-    let crouch = kicking ? sin(.pi * seg(p, 0.02, 0.25)) : 0
     let specs = s.act == .adjustSpecs ? smooth01(seg(p, 0.18, 0.50)) * (1 - smooth01(seg(p, 0.62, 0.90))) : 0
     let slip = s.act == .adjustSpecs ? smooth01(seg(p, 0, 0.27)) * (1 - smooth01(seg(p, 0.47, 0.60))) : 0
-    g.translateBy(x: size.width / 2, y: size.height - kFootPad)
-    g.scaleBy(x: gSize, y: gSize)
-    moveTransform(&g, t: t, s: s)
-    let squash = s.squash + crouch * 0.12
-    g.scaleBy(x: 1 + squash * 0.9 - breath, y: 1 - squash + breath)
-    g.rotate(s.tilt + s.spin + step * 4 + (s.dragging ? sin(ft * 5) * 3 : 0), around: pt(0, -50))
-    g.scaleBy(x: kScale, y: kScale)
-    g.translateBy(x: -kSvgFootX, y: -kSvgFootY)
-    let ground = g
-    let localJump = kicking && s.fosterCheekY == nil ? F.kickHeight(p, cheekY: 471) : 0
-    g.translateBy(x: 0, y: -abs(step) * 11 - localJump)
-    var head = g
-    head.translateBy(x: 0, y: s.headDY + s.sleep * 17 + s.bored * 7)
-    let lag = s.grab == nil ? 0 : max(-22, min(22, (s.hangLimb - s.hang) * 0.45))
-    head.rotate(s.sleep * 7 + step * 2 + sin(ft * 8) * 6 * s.music + lag, around: pt(455, 567))
+    let space = F.spaces(g, size: size, t: t, s: s)
+    let ground = space.ground, head = space.head
+    g = space.body
     // Işıltı gövdeyi ve kafayı (topuz, kulaklar dahil) birlikte sarar.
     for (blur, alpha, spread) in [(55.0, 0.4, 10.0), (14.0, 0.2, 4.0)] as [(CGFloat, Double, CGFloat)] where !s.noGlow {
         let c = GraphicsContext.Shading.color(hex(F.aura)), st = StrokeStyle(lineWidth: spread, lineJoin: .round)
@@ -183,16 +193,12 @@ func drawFoster(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         arm.scaleBy(x: handSize, y: handSize)
         hands.append((arm, kind))
     }
-    var bun = head
-    bun.translateBy(x: 0, y: s.brainDY)
-    bun.rotate(s.brainTilt, around: pt(455, 302))
+    let bun = space.bun
     if s.brainHover {
-        bun.scale(1.05, 1.05, around: pt(455, 302))
         var halo = bun
         halo.addFilter(.blur(radius: 12))
         F.stroke(halo, F.bun, F.aura, 20)
     }
-    s.fosterBunFromWindow = windowTransform.concatenating(bun.transform.inverted())
     F.paint(bun, F.bun, F.silver, F.hairShade, edge: F.strand)
     F.stroke(bun, F.bunStrands, F.strand, 8)
     bun.fill(ellipse(372, 131, 23, 9, rot: -23), with: .color(.white.opacity(0.72)))
