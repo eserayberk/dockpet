@@ -173,7 +173,7 @@ extension PetController {
                 if thrown && vx == 0 { thrown = false; saveX(); nextSwitch = now + 3; walkingNow = false }
             }
 
-            state.tilt += (leanTilt - state.tilt) * min(1, dt * 8)
+            state.tilt += (windows.leanTilt - state.tilt) * min(1, dt * 8)
         }
 
         // yaylar
@@ -188,7 +188,7 @@ extension PetController {
 
         updateMood(now: now, dt: dt)
         updateAct(now: now, dt: dt)
-        updateWindows(now: now, dt: dt, f: &f)
+        windows.update(now: now, dt: dt, f: &f)
         updateAnger(now: now, dt: dt, f: &f)
         updateOutgoing(now: now, dt: dt, f: &f)
         updateGuest(now: now, dt: dt)

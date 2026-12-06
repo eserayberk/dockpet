@@ -45,7 +45,7 @@ extension PetController {
         !sleeping && !state.dragging && !state.airborne && !menuIsOpen && !settingsIsOpen && !clipIsOpen
             && !dropIsOpen && !chatIsOpen && reminders.active == nil && claudeWaiting.isEmpty && dropModel.busy == nil
             && !chatModel.busy && state.yawn < 0.01 && !state.dropHover && anger < 0.25 && rageStart == nil && outgoing == nil && guest == nil && bombUntil == nil
-            && state.act == nil && winGame == nil
+            && state.act == nil && windows.game == nil
     }
 
     /// SVG noktasını bakış yönüne çevirir (-1…1)
