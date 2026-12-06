@@ -449,3 +449,16 @@ func drawPanter(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
     // Fingered hands last, on top of head and face (§5, §8)
     for (hand, kind) in hands { drawHand(hand, kind: kind, pal: .panter) }
 }
+
+// MARK: - Panter: el paleti ve çapa noktaları
+
+extension HandPal {
+    static let panter = HandPal(skin: (0xFFA6C8, 0xF07BA8), light: (0xFFC8DE, 0xFFA6C8), outline: 0xC94F7E, nail: 0xFFF6EC, tip: 0xFFF0F6)
+}
+
+extension CharFX {
+    static let panter = CharFX(motes: [0xFF9BC4, 0xFF5FA0, 0xFFC9A8, 0xFFF0E8], accent: 0xFF6FA5, drool: [0xFF8FBE, 0xE8384F, 0xFFA6C8],
+        dust: 0xE8A8C0, sigh: 0xFFD6E6, mouthY: 490, brain: pt(455, 171), brainX: 285...625, brainYs: 88...254, zY: 300,
+        eyes: [pt(385, 350), pt(525, 350)], mouth: pt(455, 490), steamX: (315, 595), steamY: 330...390, top: 88, hand: .panter,
+        hugRest: pt(628, 600), hugPivot: pt(605, 540), hugHand: pt(605, 690))
+}

@@ -494,3 +494,16 @@ func drawFoxMouth(_ g: GraphicsContext, s: PetState, howl: CGFloat) {
     tg.clip(to: p)
     tg.fill(ellipse(455, cy + h * 1.0, w * 0.65, h * 0.5), with: .color(hex(FK.tongue)))
 }
+
+// MARK: - Fındık: el paleti ve çapa noktaları
+
+extension HandPal {
+    static let fox = HandPal(skin: (0xFFA54A, 0xF07A22), light: (0xFFC27A, 0xFFA54A), outline: 0xB8480F, nail: 0xFFF1E0, tip: 0xFFFFFF)
+}
+
+extension CharFX {
+    static let fox = CharFX(motes: [0xFFB04A, 0xFFD38A, 0xFFF1D6, 0xFF8A3D], accent: 0x9BCB5A, drool: [0xFF9A4A, 0xFFD38A, 0xFF7F8F],
+        dust: 0xE8C9A8, sigh: 0xFFE9D0, mouthY: 556, brain: pt(455, 215), brainX: 380...530, brainYs: 170...250, zY: 200,
+        eyes: [pt(385, 440), pt(525, 440)], mouth: pt(455, 556), steamX: (200, 710), steamY: 340...380, top: 100, hand: .fox,
+        hugRest: pt(600, 655), hugPivot: pt(521, 616), hugHand: pt(555, 706))
+}

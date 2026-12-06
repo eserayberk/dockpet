@@ -414,3 +414,16 @@ func paintBrain(_ bg: GraphicsContext) {
         bg.fill(e, with: .color(.white.opacity(a)))
     }
 }
+
+// MARK: - Zombi: el paleti ve çapa noktaları
+
+extension HandPal {
+    static let zombie = HandPal(skin: (0x93D03C, 0x5FA82A), light: (0xB4E05A, 0x8ACB38), outline: 0x3F7F1C, nail: 0xD2EE7A, tip: 0xE4F59A)
+}
+
+extension CharFX {
+    static let zombie = CharFX(motes: [0xB8F04A, 0xE6F55A, 0x7FE36B, 0x9BE04A], accent: 0xF76AA3, drool: [0x9BE04A, 0xB8F04A, 0xE83F7C],
+        dust: 0xB5C98A, sigh: 0xD7F0B0, mouthY: 560, brain: pt(450, 150), brainX: 240...660, brainYs: 120...200, zY: 230,
+        eyes: [pt(331, 334), pt(575, 334)], mouth: pt(455, 500), steamX: (95, 805), steamY: 360...400, top: 98, hand: .zombie,
+        hugRest: pt(668, 648), hugPivot: pt(588, 598), hugHand: pt(652, 696))
+}

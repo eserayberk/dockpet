@@ -462,8 +462,8 @@ func renderPreviews(to dir: String) {
         gChar = .zombie
         setup(s)
         var wall = walls.first { name.hasSuffix($0.key) }?.value
-        if name.hasSuffix("win_lean") { wall?.minX = half + windowBodyHalf(gChar) * 0.85 }
-        if name.hasSuffix("win_peek") { wall?.maxX = half - windowBodyHalf(gChar) * 0.35 }
+        if name.hasSuffix("win_lean") { wall?.minX = half + gChar.def.bodyHalf * 0.85 }
+        if name.hasSuffix("win_peek") { wall?.maxX = half - gChar.def.bodyHalf * 0.35 }
         if name.hasSuffix("win_push") {                                  // avuç kenara değsin: önce bir kez çizip avucun yerini bul
             gOpenHands = []
             _ = ImageRenderer(content: PetStill(state: s, t: 1.0)).cgImage
@@ -530,7 +530,7 @@ func renderPreviews(to dir: String) {
         host.mouth = 0.7
         let gs = PetState()
         gs.charOverride = kind
-        gs.origin = pt(w * 0.55 - (act == .fist ? punchReach(kind) : kWinW * 0.62), 0)   // yumruk: vuruş anı
+        gs.origin = pt(w * 0.55 - (act == .fist ? kind.def.punchReach : kWinW * 0.62), 0)   // yumruk: vuruş anı
         if act == .fist {
             gs.anger = 0.75; gs.gesture = .fist; gs.gestureP = 0.257; gs.gestureSide = 1; gs.mouth = 1.15
         } else if act == .nah {
@@ -582,18 +582,18 @@ func renderPreviews(to dir: String) {
         }
         return (kWinW * 0.62, nil) }
     var moves: [(String, CharKind, CharKind, MoveSetup)] = [
-        ("visit_highfive_foster", .foster, .fox, { h, g in g.highFivePalmY = highFivePartnerPalm(.fox).y; hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(.foster, .fox), nil) }),
-        ("visit_poke_foster", .foster, .aira, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 9; return (punchReach(.foster), nil) }),
-        ("visit_highfive_chibi", .chibi, .fox, { h, g in g.highFivePalmY = highFivePartnerPalm(.fox).y; hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(.chibi, .fox), nil) }),
-        ("visit_poke_chibi", .chibi, .zombie, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 9; return (punchReach(.chibi), nil) }),
+        ("visit_highfive_foster", .foster, .fox, { h, g in g.highFivePalmY = CharKind.fox.def.highFivePalm.y; hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(.foster, .fox), nil) }),
+        ("visit_poke_foster", .foster, .aira, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 9; return (CharKind.foster.def.punchReach, nil) }),
+        ("visit_highfive_chibi", .chibi, .fox, { h, g in g.highFivePalmY = CharKind.fox.def.highFivePalm.y; hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(.chibi, .fox), nil) }),
+        ("visit_poke_chibi", .chibi, .zombie, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 9; return (CharKind.chibi.def.punchReach, nil) }),
         ("visit_highfive_zombie_aira", .zombie, .aira, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
         ("visit_highfive_blob_komiser", .blob, .komiser, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
         ("visit_highfive_pati_fox", .pati, .fox, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
         ("visit_highfive_haydo_aira", .haydo, .aira, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
-        ("visit_poke_zombie", .zombie, .blob, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (punchReach(.zombie), nil) }),
-        ("visit_poke_aira", .aira, .zombie, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (punchReach(.aira), nil) }),
-        ("visit_poke_fox", .fox, .komiser, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (punchReach(.fox), nil) }),
-        ("visit_poke_haydo", .haydo, .blob, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (punchReach(.haydo), nil) }),
+        ("visit_poke_zombie", .zombie, .blob, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (CharKind.zombie.def.punchReach, nil) }),
+        ("visit_poke_aira", .aira, .zombie, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (CharKind.aira.def.punchReach, nil) }),
+        ("visit_poke_fox", .fox, .komiser, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (CharKind.fox.def.punchReach, nil) }),
+        ("visit_poke_haydo", .haydo, .blob, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (CharKind.haydo.def.punchReach, nil) }),
         // sarılma: her karakterin Pati, Komiser ve Mochi'ye sarılması aşağıdaki döngüde; bunlar diğer ev sahipleri
         ("visit_hug_zombie_aira", .zombie, .aira, hugBoth),
         ("visit_hug_pati_fox", .pati, .fox, hugBoth),
@@ -615,7 +615,7 @@ func renderPreviews(to dir: String) {
         ("visit_tantrum", .haydo, .blob, { h, g in g.tantrumTime = 1.02; g.anger = 1; h.walking = true; h.walkPhase = 1.6; h.mouth = 1.3; return (220, nil) }),
         ("visit_tantrum_komiser", .haydo, .komiser, { h, g in g.tantrumTime = 1.72; g.anger = 1; h.walking = true; h.walkPhase = 3.8; h.mouth = 1.3; return (245, nil) }),
         ("visit_highfive_eduardo", .eduardo, .fox, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(.eduardo, .fox), nil) }),
-        ("visit_poke_eduardo", .eduardo, .aira, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 9; return (punchReach(.eduardo), nil) }),
+        ("visit_poke_eduardo", .eduardo, .aira, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 9; return (CharKind.eduardo.def.punchReach, nil) }),
         ("visit_hug_eduardo", .pati, .eduardo, hugBoth),
         ("visit_hug_blob_eduardo", .blob, .eduardo, hugBoth),
         ("visit_bearhug_mochi", .eduardo, .blob, { h, g in h.tilt = -4; g.embrace = 1; g.hug = 1; g.hugSide = 1; g.squint = 0.65; g.tilt = 10; return (59, nil) }),
@@ -633,18 +633,18 @@ func renderPreviews(to dir: String) {
         ("visit_peck", .bidik, .komiser, { h, g in g.act = .groundPeck; g.actP = 0.47; g.anger = 0.5; h.markKind = .feathers; h.mark = 1; h.tilt = 6; return (78, nil) }),
         ("visit_peck_blob", .bidik, .blob, { h, g in g.act = .groundPeck; g.actP = 0.47; g.anger = 0.5; h.markKind = .feathers; h.mark = 1; return (78, nil) }),
         ("visit_highfive_bidik_haydo", .bidik, .haydo, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
-        ("visit_poke_bidik", .bidik, .aira, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (punchReach(.bidik), nil) }),
+        ("visit_poke_bidik", .bidik, .aira, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (CharKind.bidik.def.punchReach, nil) }),
         ("visit_coconut", .coco, .blob, coconutThrow),
         ("visit_coconut_komiser", .coco, .komiser, coconutThrow),
         ("visit_fan", .coco, .blob, fanCool),
         ("visit_fan_komiser", .coco, .komiser, fanCool),
         ("visit_highfive_coco_fox", .coco, .fox, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(.coco, .fox), nil) }),
         ("visit_highfive_chibi_coco", .chibi, .coco, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(.chibi, .coco), nil) }),
-        ("visit_poke_coco", .coco, .aira, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (punchReach(.coco), nil) }),
+        ("visit_poke_coco", .coco, .aira, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (CharKind.coco.def.punchReach, nil) }),
         ("visit_tonguelick", .panter, .blob, { h, g in g.act = .panterTongueLick; g.actP = 0.65; g.aimSide = 1; g.anger = 0.3; h.markKind = .tongue; h.mark = 1; h.squint = 0.6; return (90, nil) }),
         ("visit_tonguelick_komiser", .panter, .komiser, { h, g in g.act = .panterTongueLick; g.actP = 0.65; g.aimSide = 1; g.anger = 0.3; h.markKind = .tongue; h.mark = 1; h.squint = 0.6; return (90, nil) }),
         ("visit_highfive_panter_komiser", .panter, .komiser, { h, g in hand(g, .open); g.gestureSide = 1; hand(h, .open); h.gestureSide = -1; return (highFiveReach(g.charOverride!, h.charOverride!), nil) }),
-        ("visit_poke_panter", .panter, .aira, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (punchReach(.panter), nil) }),
+        ("visit_poke_panter", .panter, .aira, { h, g in hand(g, .point); g.gestureSide = 1; h.tilt = 10; return (CharKind.panter.def.punchReach, nil) }),
         ("visit_panterhat", .panter, .blob, { h, g in g.act = .panterHatPolish; g.actP = 0.42; h.markKind = .hat; h.mark = 1; h.tilt = -6; return (100, nil) }),
         ("visit_panterhat_komiser", .panter, .komiser, { h, g in g.act = .panterHatPolish; g.actP = 0.42; h.markKind = .hat; h.mark = 1; h.tilt = -6; return (100, nil) }),
         ("visit_gift", .komiser, .pati, { h, g in
@@ -667,7 +667,7 @@ func renderPreviews(to dir: String) {
         moves.append(("visit_bomb_soot_\(hk.rawValue)", .zombie, hk, { h, _ in h.markKind = .soot; h.mark = 1; return (kWinW * 0.62, nil) }))
         moves.append(("visit_pie_\(hk.rawValue)", .zombie, hk, { h, g in h.pie = 0.55; g.mouth = 1.2; return (kWinW * 0.62, nil) }))
         moves.append(("visit_slap_\(hk.rawValue)", .aira, hk, { h, g in
-            hand(g, .open); g.gestureSide = 1; h.slapMark = 1; h.slapSide = -1; return (punchReach(.aira), nil) }))
+            hand(g, .open); g.gestureSide = 1; h.slapMark = 1; h.slapSide = -1; return (CharKind.aira.def.punchReach, nil) }))
     }
     for hk in [CharKind.blob, .komiser] {
         for act in [PetAct.caneSwing, .fosterKick] {

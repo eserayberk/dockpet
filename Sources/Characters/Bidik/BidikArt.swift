@@ -475,3 +475,16 @@ func drawBidikBeak(_ g: GraphicsContext, s: PetState) {
     g.fill(ellipse(440, y - 18, 10, 6), with: .color(.white.opacity(0.7)))
     for side in [-1.0, 1.0] as [CGFloat] { g.fill(ellipse(455 + side * 14, y - 14, 4, 3), with: .color(hex(0xC27A12))) }   // burun delikleri
 }
+
+// MARK: - Erpiliç: el paleti ve çapa noktaları
+
+extension HandPal {
+    static let bidik = HandPal(skin: (0xF0975A, 0xC9642F), light: (0xFFB27A, 0xF0975A), outline: 0x9A4A1F, nail: 0xFFE14D, tip: 0xFFF1D6)
+}
+
+extension CharFX {
+    static let bidik = CharFX(motes: [0xFF7A2E, 0xFFD84A, 0xFF3A4E, 0xFFF1D6], accent: 0xFFD84A, drool: [0xFFE14D, 0xFFF6E0, 0xFF3A4E],
+        dust: 0xE8C9A8, sigh: 0xFFE9D0, mouthY: 445, brain: pt(455, 215), brainX: 300...610, brainYs: 140...280, zY: 220,
+        eyes: [pt(400, 370), pt(510, 370)], mouth: pt(455, 445), steamX: (330, 580), steamY: 300...340, top: 133, hand: .bidik,
+        hugRest: pt(668, 530), hugPivot: pt(645, 525), hugHand: pt(653, 737))
+}

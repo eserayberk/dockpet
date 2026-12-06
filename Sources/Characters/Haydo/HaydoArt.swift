@@ -382,3 +382,16 @@ func drawHaydoMouth(_ g: GraphicsContext, s: PetState) {
     inside.fill(ellipse(455, y + h * 0.5, w * 0.63, h * 0.19), with: .color(hex(0xEF8972)))
     inside.fill(ellipse(443, y, 9, 7), with: .color(hex(0xFFF1CA)))
 }
+
+// MARK: - Haydo: el paleti ve çapa noktaları
+
+extension HandPal {
+    static let haydo = HandPal(skin: (0xFFD3A8, 0xF2A877), light: (0xFFE4C8, 0xFFD3A8), outline: 0xB86A3E, nail: 0xFFF0E0, tip: 0xFFFFFF, showsOutline: false)
+}
+
+extension CharFX {
+    static let haydo = CharFX(motes: [0xFFD23F, 0xE0A65E, 0xD8352A, 0x35B8B0], accent: 0xFFD23F, drool: [0xD8803F, 0xFFD3A8, 0xE0566A],
+        dust: 0xD9B58A, sigh: 0xFFE9D0, mouthY: 548, brain: pt(455, 220), brainX: 240...670, brainYs: 120...300, zY: 220,
+        eyes: [pt(422, 449), pt(488, 449)], mouth: pt(455, 548), steamX: (342, 568), steamY: 413...452, top: 107, hand: .haydo,
+        hugRest: pt(600, 615), hugPivot: pt(538, 565), hugHand: pt(558, 661), faceW: 196)
+}

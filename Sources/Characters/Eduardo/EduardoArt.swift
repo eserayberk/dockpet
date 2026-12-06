@@ -195,3 +195,16 @@ func drawEduardo(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         } else { fill(limb, E.hoof, E.plum, 0x291C2C) }
     }
 }
+
+// MARK: - Eduardo: el paleti ve çapa noktaları
+
+extension HandPal {
+    static let eduardo = HandPal(skin: (0x865A88, 0x5A385F), light: (0xAA7CA7, 0x805682), outline: 0x533252, nail: 0x392740, tip: 0xEBBBD8, showsOutline: false)
+}
+
+extension CharFX {
+    static let eduardo = CharFX(motes: [0xC45CEF, 0xE7ADCF, 0xDADA96], accent: 0xC45CEF, drool: [0xDEA3C9, 0xAA78AC],
+        dust: 0xA28AA2, sigh: 0xE9C2DA, mouthY: 532, brain: pt(455, 230), brainX: 235...675, brainYs: 142...305, zY: 125,
+        eyes: [pt(352, 398), pt(558, 398)], mouth: pt(455, 532), steamX: (265, 645), steamY: 360...412, top: 88, hand: .eduardo,
+        hugRest: pt(700, 560), hugPivot: pt(650, 480), hugHand: pt(704, 689))
+}

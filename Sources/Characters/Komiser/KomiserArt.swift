@@ -326,3 +326,18 @@ func drawKomiserFace(_ g: GraphicsContext, t: Double, s: PetState, panic: Bool) 
         gl.fill(bar, with: led); g.fill(bar, with: led)
     }
 }
+
+// MARK: - Komiser: el paleti ve çapa noktaları
+
+extension HandPal {
+    static let komiser = HandPal(skin: (0xC9D3E4, 0x8E9BB4), light: (0xE3E9F4, 0xC9D3E4), outline: 0x4A5872, nail: 0x5CF0FF, tip: 0xFFFFFF)
+}
+
+extension CharFX {
+    static let komiser = CharFX(motes: [0x5CF0FF, 0x3FA9FF, 0xFF3348, 0xFFD23F], accent: 0xFFD23F, drool: [0x5CF0FF, 0x3FA9FF, 0xAAB6CC],
+        dust: 0xAAB6CC, sigh: 0xCFEFFF, mouthY: kpt(0, 438).y, brain: kpt(455, 196), brainX: 300...610,
+        brainYs: kpt(0, 150).y...kpt(0, 240).y, zY: kpt(0, 200).y,
+        eyes: [kpt(400, 372), kpt(510, 372)], mouth: kpt(455, 438), steamX: (kpt(275, 0).x, kpt(635, 0).x), steamY: kpt(0, 340).y...kpt(0, 390).y,
+        top: kpt(0, 150).y,
+        hand: .komiser, hugRest: pt(610, 515), hugPivot: kpt(559, 584), hugHand: kpt(589, 696))
+}

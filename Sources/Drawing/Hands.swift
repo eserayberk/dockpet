@@ -30,19 +30,6 @@ func gesturePump(_ p: CGFloat) -> CGFloat { p > 0.18 && p < 0.85 ? abs(sin((p - 
 struct HandPal {
     let skin: (UInt32, UInt32), light: (UInt32, UInt32), outline: UInt32, nail: UInt32, tip: UInt32
     var showsOutline = true
-    static let zombie = HandPal(skin: (0x93D03C, 0x5FA82A), light: (0xB4E05A, 0x8ACB38), outline: 0x3F7F1C, nail: 0xD2EE7A, tip: 0xE4F59A)
-    static let blob = HandPal(skin: (0xFF9EE0, 0xFF3FB0), light: (0xFFC8EE, 0xFF9EE0), outline: 0xC4006E, nail: 0xFFE6F6, tip: 0xFFFFFF)
-    static let fox = HandPal(skin: (0xFFA54A, 0xF07A22), light: (0xFFC27A, 0xFFA54A), outline: 0xB8480F, nail: 0xFFF1E0, tip: 0xFFFFFF)
-    static let chibi = HandPal(skin: (0xFFE9D2, 0xE9B198), light: (0xFFF2DD, 0xFFDBC3), outline: 0xC68277, nail: 0xF7C0BF, tip: 0xFFE1DC)
-    static let aira = HandPal(skin: (0xFFF2EA, 0xFFCDBB), light: (0xFFF8F3, 0xFFE2D6), outline: 0xD98C80, nail: 0xFF9CC6, tip: 0xFFB8D6)
-    static let pati = HandPal(skin: (0xFFF4E4, 0xF6D9BC), light: (0xFFFAF2, 0xFFF4E4), outline: 0xD9A27A, nail: 0xFFAFC4, tip: 0xFFC8D6)
-    static let foster = HandPal(skin: (0xFFF1E9, 0xE9BEB9), light: (0xFFF7EF, 0xF4D8CB), outline: 0xB77779, nail: 0xE8ACAF, tip: 0xFFF3E6)
-    static let eduardo = HandPal(skin: (0x865A88, 0x5A385F), light: (0xAA7CA7, 0x805682), outline: 0x533252, nail: 0x392740, tip: 0xEBBBD8, showsOutline: false)
-    static let haydo = HandPal(skin: (0xFFD3A8, 0xF2A877), light: (0xFFE4C8, 0xFFD3A8), outline: 0xB86A3E, nail: 0xFFF0E0, tip: 0xFFFFFF, showsOutline: false)
-    static let bidik = HandPal(skin: (0xF0975A, 0xC9642F), light: (0xFFB27A, 0xF0975A), outline: 0x9A4A1F, nail: 0xFFE14D, tip: 0xFFF1D6)
-    static let komiser = HandPal(skin: (0xC9D3E4, 0x8E9BB4), light: (0xE3E9F4, 0xC9D3E4), outline: 0x4A5872, nail: 0x5CF0FF, tip: 0xFFFFFF)
-    static let coco = HandPal(skin: (0x3FCBF2, 0x139CCB), light: (0x8BE3FA, 0x3FCBF2), outline: 0x0A6E9A, nail: 0xFFB23F, tip: 0xD8F6FF)
-    static let panter = HandPal(skin: (0xFFA6C8, 0xF07BA8), light: (0xFFC8DE, 0xFFA6C8), outline: 0xC94F7E, nail: 0xFFF6EC, tip: 0xFFF0F6)
 }
 
 /// Parmaklı el (SVG birimi, orijin avuç ortası, parmaklar yukarı). Sağ el çizilir; sol el için x aynalanır.

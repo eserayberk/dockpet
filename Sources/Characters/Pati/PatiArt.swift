@@ -404,3 +404,16 @@ func drawPatiMouth(_ g: GraphicsContext, s: PetState) {
         g.fill(ellipse(463, cy + 12 + lick * 10, 12, 9 + lick * 6), with: .color(hex(CK.nose)))
     }
 }
+
+// MARK: - Pati: el paleti ve çapa noktaları
+
+extension HandPal {
+    static let pati = HandPal(skin: (0xFFF4E4, 0xF6D9BC), light: (0xFFFAF2, 0xFFF4E4), outline: 0xD9A27A, nail: 0xFFAFC4, tip: 0xFFC8D6)
+}
+
+extension CharFX {
+    static let pati = CharFX(motes: [0xFFB066, 0xFFAFC4, 0xC9A8FF, 0xFFF4E4], accent: 0xFF6FA8, drool: [0xFFAFC4, 0xC9A8FF, 0xFFB066],
+        dust: 0xF6D9BC, sigh: 0xFFE6D2, mouthY: 508, brain: pt(455, 206), brainX: 330...580, brainYs: 150...250, zY: 220,
+        eyes: [pt(370, 430), pt(540, 430)], mouth: pt(455, 510), steamX: (240, 670), steamY: 330...380, top: 150, hand: .pati,
+        hugRest: pt(595, 645), hugPivot: pt(547, 630), hugHand: pt(571, 722))
+}

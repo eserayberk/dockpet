@@ -435,3 +435,16 @@ func drawAiraMouth(_ g: GraphicsContext, s: PetState) {
     tg.clip(to: p)
     tg.fill(ellipse(455, cy + h * 0.95, w * 0.62, h * 0.5), with: .color(hex(AK.tongue)))
 }
+
+// MARK: - Aira: el paleti ve çapa noktaları
+
+extension HandPal {
+    static let aira = HandPal(skin: (0xFFF2EA, 0xFFCDBB), light: (0xFFF8F3, 0xFFE2D6), outline: 0xD98C80, nail: 0xFF9CC6, tip: 0xFFB8D6)
+}
+
+extension CharFX {
+    static let aira = CharFX(motes: [0xFFB3DA, 0xFFE680, 0x9FF0DC, 0xC9B3FF], accent: 0xFFE680, drool: [0xFF8FC8, 0xFFE680, 0x9FF0DC],
+        dust: 0xF5C6DC, sigh: 0xFFE0F0, mouthY: 530, brain: pt(455, 150), brainX: 320...590, brainYs: 110...190, zY: 200,
+        eyes: [pt(365, 432), pt(545, 432)], mouth: pt(455, 520), steamX: (103, 807), steamY: 300...340, top: 92, hand: .aira,
+        hugRest: pt(560, 640), hugPivot: pt(514, 614), hugHand: pt(558, 722))
+}

@@ -25,46 +25,6 @@ let kVisitPort: UInt16 = 47474
 let kTantrum: Double = 2.6
 /// Sarılırken merkezler arası (1x pt): gövdeler birbirine değer
 let kHugReach: CGFloat = 74
-/// Tam açılmış sağ avuç (merkezden dışarı doğru x, SVG y). Chibi ve Madam Foster karşı avucun yüksekliğine uzanır.
-func highFivePartnerPalm(_ kind: CharKind) -> CGPoint {
-    switch kind {
-    case .zombie: return pt(336, 603)
-    case .blob: return pt(439, 438)
-    case .aira: return pt(207, 546)
-    case .komiser: return pt(336, 459)
-    case .pati: return pt(218, 591)
-    case .fox: return pt(189, 563)
-    case .haydo: return pt(215, 531)
-    case .foster: return pt(337, 450)
-    case .eduardo: return pt(482, 439)
-    case .bidik: return pt(484, 502)
-    case .coco: return pt(369, 434)
-    case .chibi: return pt(306, 495)
-    case .panter: return pt(276, 372)          // el hareketi 143°, ×1,4: omuz (605, 540) + 210 · (sin, cos) 143°
-    }
-}
-
-/// Çak bir beşlikte avuçlar buluşurken merkezler arası (1× pt).
-func highFiveReach(_ a: CharKind, _ b: CharKind) -> CGFloat {
-    if a == .chibi || b == .chibi || a == .foster || b == .foster {
-        return (highFivePartnerPalm(a).x + highFivePartnerPalm(b).x) * kScale
-    }
-    return (punchReach(a) + punchReach(b)) / 2 + 18
-}
-/// Yumruk anında misafirle ev sahibinin merkezleri arası (1x pt): uzanan yumruk yüze değer. Kısa kollular daha yakına girer.
-func punchReach(_ k: CharKind) -> CGFloat {
-    switch k {
-    case .chibi: return 67
-    case .aira: return 82
-    case .pati: return 84
-    case .haydo: return 86
-    case .foster: return 76
-    case .fox: return 88
-    case .coco: return 82
-    case .panter: return 88
-    default: return 100
-    }
-}
 
 enum VisitAction: String, CaseIterable {
     // her karakterde ortak; panelde bu sırayla, gruplara bölünerek

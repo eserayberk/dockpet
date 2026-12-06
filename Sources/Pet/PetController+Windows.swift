@@ -17,8 +17,6 @@ import WebKit
 import FoundationModels
 #endif
 
-/// Pencereyle temas mesafesi (1× pt); Madam Foster’ın genişliği kulak hizasında ölçülür.
-func windowBodyHalf(_ character: CharKind) -> CGFloat { character == .foster ? 42 : 54 }
 
 // MARK: - Pencereler: yaslanma, saklanma, itme, sürüklenen pencereyle itilme
 
@@ -45,7 +43,7 @@ struct WinGame {
 }
 
 extension PetController {
-    var bodyHalf: CGFloat { windowBodyHalf(gChar) * gSize }
+    var bodyHalf: CGFloat { gChar.def.bodyHalf * gSize }
 
     /// Tam ekran ya da ekranı neredeyse kaplayan pencere: oyunlara katılmaz (yalnız önündeki pencereleri örtmesi hesaba katılır)
     func isFull(_ w: Win) -> Bool {

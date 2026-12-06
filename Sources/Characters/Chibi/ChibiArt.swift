@@ -220,3 +220,16 @@ func drawChibi(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     if s.anger > 0.2 { drawAngerVein(fringe, at: pt(590, 245), t: t, anger: s.anger) }
     for (hand, kind) in hands { drawHand(hand, kind: kind, pal: .chibi) }
 }
+
+// MARK: - Cute Chibi: el paleti ve çapa noktaları
+
+extension HandPal {
+    static let chibi = HandPal(skin: (0xFFE9D2, 0xE9B198), light: (0xFFF2DD, 0xFFDBC3), outline: 0xC68277, nail: 0xF7C0BF, tip: 0xFFE1DC)
+}
+
+extension CharFX {
+    static let chibi = CharFX(motes: [0xCBC8FA, 0x8664ED, 0xFA84AD], accent: 0x8967EE, drool: [0x9ADDF7, 0xAAC8EE],
+        dust: 0x9FA4C4, sigh: 0xCEDCF9, mouthY: 503, brain: pt(455, 205), brainX: 320...590, brainYs: 148...255, zY: 140,
+        eyes: [pt(365, 421), pt(545, 421)], mouth: pt(455, 503), steamX: (230, 680), steamY: 308...356, top: 94, hand: .chibi,
+        hugRest: pt(591, 606), hugPivot: pt(554, 581), hugHand: pt(601, 723))
+}

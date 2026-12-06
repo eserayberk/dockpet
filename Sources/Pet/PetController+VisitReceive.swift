@@ -207,7 +207,7 @@ extension PetController {
         gs.gestureP = at < 0.55 ? CGFloat(at / 0.55) * 0.18
             : at < hit ? 0.18 + CGFloat((at - 0.55) / (hit - 0.55)) * 0.077
             : at < 1.3 ? 0.257 : min(1, 0.86 + CGFloat((at - 1.3) / 0.7) * 0.14)
-        guestLunge(gu, reach: punchReach(gs.charOverride ?? .zombie), e: lungeEnv(at, from: 0.5, hit: hit, hold: 1.0, back: 1.5), dt: dt)
+        guestLunge(gu, reach: (gs.charOverride ?? .zombie).def.punchReach, e: lungeEnv(at, from: 0.5, hit: hit, hold: 1.0, back: 1.5), dt: dt)
         guard gu.once(10, at >= hit) else { return }
         gu.sqV -= 1.2
         let p = pt(hostHead.x + gu.dir * 34 * gSize, hostHead.y)
@@ -265,10 +265,10 @@ extension PetController {
     func guestHighFive(_ gu: Guest, at: Double, dt: CGFloat, now: CFTimeInterval, hostHead: CGPoint) {
         let gs = gu.s, hit = 0.8
         let visitor = gs.charOverride ?? .zombie
-        // İki uyarlanabilir kol karşılaşınca aynı yüksekliği hedefler.
-        let visitorAdapts = visitor == .chibi || visitor == .foster
-        let hostAdapts = gChar == .chibi || gChar == .foster
-        let palmY = highFivePartnerPalm(visitorAdapts && gChar != .chibi ? gChar : visitor).y
+        // Uyarlanan kol karşı avucun yüksekliğine uzanır; iki uyarlanan karşılaşınca küçük sıralı olanın avucu hedeftir.
+        let vr = visitor.def.highFiveRank, hr = gChar.def.highFiveRank
+        let visitorAdapts = vr > 0, hostAdapts = hr > 0
+        let palmY = (hr < vr ? gChar : visitor).def.highFivePalm.y
         if visitorAdapts { gs.highFivePalmY = palmY }
         if hostAdapts { state.highFivePalmY = at < 1.9 ? palmY : nil }
         gs.gestureSide = gu.face

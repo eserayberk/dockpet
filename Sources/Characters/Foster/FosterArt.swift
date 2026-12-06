@@ -168,7 +168,7 @@ func drawFoster(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         }
         var gestureAngle: CGFloat = 116, gestureReach: CGFloat = 1.39
         if gesture > 0, s.gesture == .open, let y = s.highFivePalmY {
-            let dx = highFivePartnerPalm(.foster).x - 142, dy = y - 543
+            let dx = CharKind.foster.def.highFivePalm.x - 142, dy = y - 543
             gestureAngle = atan2(dx, dy) * 180 / .pi
             gestureReach = hypot(dx, dy) / 156
         }
@@ -268,4 +268,17 @@ func drawFoster(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         F.stroke(cane, line(19, 133, 26, 133), 0xBAA771, 8)
     }
     for (hand, kind) in hands { drawHand(hand, kind: kind, pal: .foster) }
+}
+
+// MARK: - Madam Foster: el paleti ve çapa noktaları
+
+extension HandPal {
+    static let foster = HandPal(skin: (0xFFF1E9, 0xE9BEB9), light: (0xFFF7EF, 0xF4D8CB), outline: 0xB77779, nail: 0xE8ACAF, tip: 0xFFF3E6)
+}
+
+extension CharFX {
+    static let foster = CharFX(motes: [0x38CA92, 0x9FDCE7, 0xF4D99B], accent: 0x20B282, drool: [0x95D6DD, 0xCBE9ED],
+        dust: 0xA396AC, sigh: 0xA9DCD5, mouthY: 549, brain: pt(455, 184), brainX: 330...580, brainYs: 123...245, zY: 115,
+        eyes: [pt(365, 443), pt(545, 443)], mouth: pt(455, 545), steamX: (270, 640), steamY: 370...424, top: 92, hand: .foster,
+        hugRest: pt(626, 613), hugPivot: pt(597, 543), hugHand: pt(597, 699))
 }

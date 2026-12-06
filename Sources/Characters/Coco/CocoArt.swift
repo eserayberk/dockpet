@@ -449,3 +449,16 @@ func drawCoco(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     // 8. Fingered hands last (§5, §8)
     for (hand, kind) in hands { drawHand(hand, kind: kind, pal: .coco) }
 }
+
+// MARK: - Coco: el paleti ve çapa noktaları
+
+extension HandPal {
+    static let coco = HandPal(skin: (0x3FCBF2, 0x139CCB), light: (0x8BE3FA, 0x3FCBF2), outline: 0x0A6E9A, nail: 0xFFB23F, tip: 0xD8F6FF)
+}
+
+extension CharFX {
+    static let coco = CharFX(motes: [0x19B8E6, 0x12B05A, 0xFFB23F, 0xEE4136], accent: 0x1FD3C6, drool: [0xBDEBFA, 0x7FD3EF],
+        dust: 0xC9A574, sigh: 0xD8F3FB, mouthY: 470, brain: pt(455, 160), brainX: 200...710,
+        brainYs: 90...225, zY: 200, eyes: [pt(403, 280), pt(507, 280)], mouth: pt(455, 470), steamX: (340, 570), steamY: 250...300, top: 73, hand: .coco,
+        hugRest: pt(640, 575), hugPivot: pt(573, 478), hugHand: pt(573, 648), faceW: 220, faceH: 130)
+}
