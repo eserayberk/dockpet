@@ -25,8 +25,8 @@ extension CharacterDef {
 }
 
 /// Topuz: çizimin kullandığı dönüşümle (`FosterArt.spaces`), pet penceresinin saatiyle test edilir
-func fosterBrainHit(_ p: CGPoint, size: CGSize, s: PetState) -> Bool {
-    let bun = FosterArt.spaces(CGAffineTransform.identity, size: size, t: Date().timeIntervalSinceReferenceDate, s: s).bun
+func fosterBrainHit(_ p: CGPoint, size: CGSize, t: Double, s: PetState) -> Bool {
+    let bun = FosterArt.spaces(CGAffineTransform.identity, size: size, t: t, s: s).bun
     return FosterArt.bun.contains(pt(p.x - s.slide, p.y).applying(bun.inverted()))
 }
 

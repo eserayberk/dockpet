@@ -268,7 +268,7 @@ extension PetController {
             let m = NSEvent.mouseLocation
             let fr = petFrame
             if fr.contains(m) {
-                bh = brainHit(pt(m.x - fr.minX, fr.height - (m.y - fr.minY)), size: fr.size, s: state)
+                bh = brainHit(pt(m.x - fr.minX, fr.height - (m.y - fr.minY)), size: fr.size, t: Date().timeIntervalSinceReferenceDate, s: state)
             }
         }
         if bh != state.brainHover {

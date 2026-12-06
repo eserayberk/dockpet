@@ -21,7 +21,7 @@ extension CharacterDef {
 }
 
 /// Tepe lambası (çizim KomiserArt.k ile büyütülmüş: 231 × 120 → 300 × 156)
-func komiserBrainHit(_ p: CGPoint, size: CGSize, s: PetState) -> Bool {
+func komiserBrainHit(_ p: CGPoint, size: CGSize, t: Double, s: PetState) -> Bool {
     let k = kScale * gSize
     let sx = kSvgFootX + (p.x - size.width / 2) / k
     let sy = kSvgFootY + (p.y - (size.height - kFootPad)) / k - (s.headDY + s.brainDY) * KomiserArt.k

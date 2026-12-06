@@ -94,8 +94,8 @@ let kQuirks: [PetAct: (quirk: Quirk, owner: CharKind?)] = {
 enum BrainHit {
     /// SVG dikdörtgeni; kafayla birlikte oynar (headDY + brainDY)
     case rect(CGRect)
-    /// Özel test: pencere noktası, pencere boyu, durum
-    case custom((CGPoint, CGSize, PetState) -> Bool)
+    /// Özel test: pencere noktası, pencere boyu, çizimin saati (t), durum
+    case custom((CGPoint, CGSize, Double, PetState) -> Bool)
 }
 
 extension CharKind {
@@ -139,10 +139,10 @@ func headSvgPoint(_ p: CGPoint, size: CGSize, s: PetState) -> CGPoint {
 }
 
 /// Canvas noktası tıklanan nesneye mi denk geliyor? (zıplamasını da hesaba katar)
-func brainHit(_ p: CGPoint, size: CGSize, s: PetState) -> Bool {
+func brainHit(_ p: CGPoint, size: CGSize, t: Double, s: PetState) -> Bool {
     switch (s.charOverride ?? gChar).def.brainHit {
     case .rect(let r): return r.contains(headSvgPoint(p, size: size, s: s))
-    case .custom(let hit): return hit(p, size, s)
+    case .custom(let hit): return hit(p, size, t, s)
     }
 }
 

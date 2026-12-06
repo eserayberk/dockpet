@@ -212,6 +212,21 @@ enum DockPetApp {
             renderPreviews(to: args[i + 1])
             return
         }
+        // DockPet --audit [karakter …]: art bible §12'nin ölçülebilen maddeleri (hepsi geçmezse çıkış kodu 1)
+        if let i = args.firstIndex(of: "--audit") {
+            let names = args[(i + 1)...].prefix { !$0.hasPrefix("--") }
+            let kinds = names.compactMap(CharKind.init(rawValue:))
+            guard kinds.count == names.count else {
+                print("Bilinmeyen karakter:", names.filter { CharKind(rawValue: $0) == nil }.joined(separator: ", "),
+                      "· seçenekler:", CharKind.allCases.map(\.rawValue).joined(separator: " "))
+                exit(2)
+            }
+            exit(runAudit(kinds.isEmpty ? CharKind.allCases : kinds) ? 0 : 1)
+        }
+        // DockPet --icon <klasör>: uygulama ikonu (DockPet-icon.png, DockPet.iconset, DockPet.icns)
+        if let i = args.firstIndex(of: "--icon"), i + 1 < args.count {
+            exit(renderIcon(to: args[i + 1]) ? 0 : 1)
+        }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate

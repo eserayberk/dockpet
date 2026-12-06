@@ -14,7 +14,7 @@ ARCHS=(${=ARCHS:-arm64})
 SOURCES=(Sources/**/*.swift)      # yalnız Sources/: art/ ve .claude/ altındaki .swift dosyaları derlemeye girmez; -wmo dosyalar arası inline için
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp art/DockPet.icns "$APP/Contents/Resources/DockPet.icns"   # ikon: swift art/make_icon.swift ile üretilir
+cp art/DockPet.icns "$APP/Contents/Resources/DockPet.icns"   # ikon: DockPet.app/Contents/MacOS/DockPet --icon art ile üretilir
 
 if (( ${#ARCHS} == 1 )); then
   swiftc -O -wmo -parse-as-library $SOURCES -o "$APP/Contents/MacOS/DockPet" \
