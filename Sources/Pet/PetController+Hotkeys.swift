@@ -30,13 +30,9 @@ extension PetController {
                 infoFlash("Yakında uygun pencere yok 🤷", 0xB49CFF, now + 2.2)
             }
         case .quirk(let q):
-            guard q.owner == gChar else { return }
+            guard quirks.startManual(q) else { return }                 // yalnız seçili karakterin tuhaflığı
             if temper.rageStart != nil { temper.finishRage(now) }
             temper.endGesture()
-            endAct()
-            startAct(q)
-            actManual = state.act == q
-            nextAct = now + .random(in: 50...110)                        // biter bitmez kendiliğinden bir tane daha başlamasın
         }
     }
 

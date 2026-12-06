@@ -1,33 +1,35 @@
 import SwiftUI
 
-extension PetController {
-    // MARK: Tuhaflıklar
+extension PetController: QuirkHost {
+    // MARK: Tuhaflıklar (ne zaman başlayıp biteceği QuirkPlayer'da; burada görsel etkileri)
 
-    func startAct(_ a: PetAct) {
-        guard state.act == nil, !mood.sleeping else { return }
-        if walkingNow { saveX() }
-        walkingNow = false
-        state.walking = false
-        state.act = a
-        state.actP = 0
-        actStart = CACurrentMediaTime()
-        actFired = []
-    }
+    /// Karakterlerin tick'leri ve diğer hareketler için QuirkPlayer'a kısa yollar
+    func endAct() { quirks.end() }
+    func once(_ id: Int, _ cond: Bool) -> Bool { quirks.once(id, cond) }
+    var actLook: CGPoint? { get { quirks.look } set { quirks.look = newValue } }
+    var actMouth: CGFloat? { get { quirks.mouth } set { quirks.mouth = newValue } }
+    var nextActSweat: CFTimeInterval { get { quirks.nextSweat } set { quirks.nextSweat = newValue } }
 
-    func endAct() {
-        actManual = false
-        state.act = nil
-        state.actP = 0
-        state.squint = 0
-        actLook = nil
-        actMouth = nil
-    }
+    var character: CharKind { gChar }
+    var panelOpen: Bool { menuIsOpen || settingsIsOpen || clipIsOpen || dropIsOpen || chatIsOpen }
 
-    /// Her eşik bir kez tetiklenir
-    func once(_ id: Int, _ cond: Bool) -> Bool {
-        guard cond, !actFired.contains(id) else { return false }
-        actFired.insert(id)
-        return true
+    func quirkCue(_ c: QuirkCue, now: CFTimeInterval) {
+        switch c {
+        case .start(let a):
+            if walkingNow { saveX() }
+            walkingNow = false
+            state.walking = false
+            state.act = a
+            state.actP = 0
+        case .step(let a, let p, let dt):
+            state.actP = p
+            state.squint = 0
+            a.quirk?.tick?(self)(p, now, dt)
+        case .end:
+            state.act = nil
+            state.actP = 0
+            state.squint = 0
+        }
     }
 
     func actSweat(_ now: CFTimeInterval) {
@@ -51,36 +53,11 @@ extension PetController {
     /// SVG noktasını bakış yönüne çevirir (-1…1)
     func toSvg(_ q: CGPoint) -> CGPoint { CGPoint(x: max(-1, min(1, (q.x - 455) / 260)), y: max(-1, min(1, (q.y - 334) / 220))) }
 
-    func updateAct(now: CFTimeInterval, dt: CGFloat) {
-        guard let a = state.act else {
-            // boşta, meşgul değilken ara ara bir tuhaflık
-            let free = mood.on && idleFree
-            if !free { nextAct = max(nextAct, now + 12) }
-            if free && now > nextAct {
-                nextAct = now + .random(in: 50...110)
-                if let a = PetAct.forChar(gChar).randomElement() { startAct(a) }
-            }
-            return
-        }
-        // sürüklenince, panel açılınca ya da uyuyunca yarıda kalır (elle başlatılan panel açıkken de sürer)
-        if state.dragging || mood.sleeping || !PetAct.forChar(gChar).contains(a)
-            || (!actManual && (menuIsOpen || settingsIsOpen || clipIsOpen || dropIsOpen || chatIsOpen)) {
-            endAct(); return
-        }
-        let p = CGFloat((now - actStart) / a.duration)
-        if p >= 1 { endAct(); return }
-        state.actP = p
-        actLook = nil
-        actMouth = nil
-        state.squint = 0
-        a.quirk?.tick?(self)(p, now, dt)
-    }
-
     /// Test / kısayol: DockPet --mood sleep|bored|wake
     @objc func moodEvent(_ n: Notification) {
         guard let k = (n.userInfo as? [String: String])?["kind"] else { return }
         let now = CACurrentMediaTime()
-        if let a = PetAct(rawValue: k) { startAct(a); return }
+        if let a = PetAct(rawValue: k) { quirks.start(a); return }
         if k.hasPrefix("hotkey:"), let a = HotkeyAction(rawValue: String(k.dropFirst(7))) {   // test: DockPet --hotkey nah
             lastHotkeyAt = 0
             runHotkey(a)

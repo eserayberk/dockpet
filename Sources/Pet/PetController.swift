@@ -135,13 +135,7 @@ final class PetController: NSObject {
     var lastTrashReact: CFTimeInterval = 0
 
     // tuhaflıklar
-    var actStart: CFTimeInterval = 0
-    var actManual = false                                       // kısayolla ya da Ayarlar'daki düğmeyle başladı: panel açıkken de oynar
-    var nextAct: CFTimeInterval = CACurrentMediaTime() + .random(in: 35...70)
-    var actFired: Set<Int> = []
-    var actLook: CGPoint?
-    var actMouth: CGFloat?
-    var nextActSweat: CFTimeInterval = 0
+    let quirks: QuirkPlayer
 
     // öfke, el hareketleri
     let temper: AngerEngine
@@ -193,6 +187,7 @@ final class PetController: NSObject {
 
     override init() {
         temper = AngerEngine(mood: mood)
+        quirks = QuirkPlayer(mood: mood)
         walkMode = UserDefaults.standard.bool(forKey: "walkMode")
         effects = !UserDefaults.standard.bool(forKey: "effectsOff")
         reactOn = !UserDefaults.standard.bool(forKey: "reactOff")
@@ -243,6 +238,7 @@ final class PetController: NSObject {
         settings.onCharacter = { [weak self] k in self?.setCharacter(k) }
         settings.onReact = { [weak self] in self?.reactOn.toggle(); self?.syncSettings() }
         temper.host = self
+        quirks.host = self
         settings.onRude = { [weak self] in self?.temper.rudeOn.toggle(); self?.syncSettings() }
         settings.onVoice = { [weak self] in self?.voiceOn.toggle(); self?.syncSettings() }
         settings.onHotkeyRecord = { [weak self] in self?.startRecording($0) }
