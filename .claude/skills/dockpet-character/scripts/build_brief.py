@@ -161,6 +161,8 @@ Hard limits:
 - Use only the APIs listed in Part C plus plain SwiftUI/CoreGraphics (GraphicsContext, Path, Gradient, Color, CGPoint,
   CGRect, StrokeStyle). Do not invent helpers, PetState fields, enum cases or constants. If you need a small helper,
   write it as a nested func inside your draw function (like `fill` in the reference) or as a static in your `__T__Art` enum.
+- Names (art bible §2): all your colours and shapes go in the one `__T__Art` enum, no second palette or shape enum.
+  Anything else you declare at top level starts with the character's name (`__c__Pose`, `draw__T__Eyes`, `paint__T__Hat`).
 - Your draw function reads only `s`, `t`, `size` and the constants in Part C. Never assign to `s`.
 - Answer only in the output contract (Part F): the fenced blocks, nothing else. Someone else (the orchestrator) puts your
   code into the app, builds it, renders previews, audits it against the art bible and sends you concrete feedback.
@@ -217,6 +219,7 @@ L = armLength × reach: for wave, gesture and hug, check that it lands where §7
 // MARK: art
 // __T__: <one-line identity>. Quirks: <quirk 1 (duration; key moments)>, <quirk 2>, <quirk 3>.
 enum __T__Art {
+    // Palette and shapes all live in this one enum (§2).
     // Palette (§4): saturated mid-tone main colour; detail lines are a darker tone of the same hue, never black or grey.
     static let main: UInt32 = 0x5FB548, shade: UInt32 = 0x3D7F2E, deep: UInt32 = 0x285A1F
     static let accent: UInt32 = 0xFF6FA8, accentShade: UInt32 = 0xC93F7A   // clickable object: its own colour
@@ -461,7 +464,7 @@ __REFVALUES__
 ```
 
 If the concept says this is a rework of an existing character, the art block replaces all of that character's
-drawing code; you may keep its existing enum names and helper functions."""
+drawing code; keep its `__T__Art` enum name and its helper function names (the character's code file calls them)."""
 
 
 def sources(root):
@@ -580,7 +583,7 @@ fingered hands last, as in the skeleton.
 {swift(ref)}"""
 
     parts = [
-        ("role", ROLE.replace("__T__", T)),
+        ("role", ROLE.replace("__T__", T).replace("__c__", c)),
         ("art bible", "# Part B: The art bible (binding rules, verbatim)\n\n" + art_bible(bible, compact)),
         ("api", api),
         ("reference", ref_part),

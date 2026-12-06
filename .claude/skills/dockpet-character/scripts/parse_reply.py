@@ -64,8 +64,11 @@ def check(text, case=None):
         if sig not in re.sub(r"\s+", " ", art).replace("( ", "(").replace(" )", ")"):
             errors.append(f"art: signature must be exactly `{sig}`")
         if not re.search(rf"\benum {T}Art\b", art):
-            warns.append(f"art: no `enum {T}Art` (fine only for a rework that keeps its old enums)")
+            errors.append(f"art: no `enum {T}Art`; palette and shapes go in that one enum (art bible §2)")
         bare = code_only(art)
+        for name in re.findall(r"^(?:enum|struct|class|func|let|var) (\w+)", bare, re.M):
+            if case.lower() not in name.lower() and not re.fullmatch(r"paint\w+(?:Mark|Prop)", name):
+                warns.append(f"art: top-level `{name}` doesn't carry the character's name (art bible §2)")
         if bare.count("{") != bare.count("}"):
             errors.append(f"art: unbalanced braces ({bare.count('{')} open, {bare.count('}')} close): the reply may be cut off")
         if re.search(r"\bs\.\w+(?:\.\w+)?\s*(?:[-+*/]?=)(?!=)", bare):
@@ -170,6 +173,9 @@ def selftest():
     assert any("testSpin" in w for w in warns) and any("selfcheck" in w for w in warns) and any("visits" in w for w in warns)
     _, errors, _, _ = check(SAMPLE.replace("PetState) {", "PetState) {\n    s.mouth = 1").replace('"duration": 9', '"duration": 5'))
     assert errors == ["art: assigns to `s.…`; the draw function must only read PetState"], errors
+    _, errors, warns, _ = check(SAMPLE.replace("enum TestArt", "enum TK"))
+    assert "art: no `enum TestArt`; palette and shapes go in that one enum (art bible §2)" in errors, errors
+    assert "art: top-level `TK` doesn't carry the character's name (art bible §2)" in warns, warns
     _, errors, _, _ = check(SAMPLE.split("```json")[0])
     assert errors == ["missing block `// MARK: json`"], errors
     print("selftest OK")
