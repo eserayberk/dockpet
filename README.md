@@ -63,8 +63,7 @@ GitHub Actions DMG'yi derleyip release'i açar, kurulu kopyalar kendini güncell
 | `Sources/UI/`, `Sources/Core/`, `Sources/App/` | Ayarlar paneli ve ortak kontroller; `PetState`, sabitler, parçacık modeli; giriş noktası, otomatik başlatma, güncelleyici |
 | `Sources/Preview/` | `DockPet --render <klasör>`: önizleme çalıştırıcısı ve ortak pozlar |
 | `build.sh`, `package.sh` | Derleme ve DMG paketleme scriptleri |
-| `art/` | Blender modeli (`monster.blend`), üretim scripti (`build_monster.py`) ve render edilen kareler |
-| `previews/` | Karakter tasarım önizlemeleri |
+| `art/` | Uygulama ikonu (`DockPet.icns`, `DockPet-icon.png`) ve onu üreten `make_icon.swift` (`swift art/make_icon.swift`) |
 | `docs/art-bible.md` | Yeni karakter üretim talimatı (art bible): kurallar, zorunlu hâller, ortak ziyaret hareketleri, kayıt noktaları ve kontrol listesi |
 | `DockPet.app`, `dist/` | Derlenmiş uygulama ve DMG (repoda tutulmaz: `./build.sh` / `./package.sh` üretir) |
 | `.github/workflows/release.yml` | `v*` etiketiyle release derleyip yayınlayan iş akışı |

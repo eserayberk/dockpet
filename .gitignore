@@ -4,10 +4,6 @@
 .Spotlight-V100
 .Trashes
 
-# Blender yedekleri
-*.blend1
-*.blend2
-
 # Python
 __pycache__/
 *.pyc
