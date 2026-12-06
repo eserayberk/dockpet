@@ -210,8 +210,8 @@ Her karakter, ortak hareketlerin yanında kendine özel davranışlar taşır:
    - `run`: koreografiyi yazan `guestX` fonksiyonunu çağırır (fonksiyon aynı dosyada, `extension PetController`).
    Ad ağda gider: sonradan değiştirme. Özel hareketi yalnız sahibi yapar; başka karakterle gelirse `fallback` oynanır.
 2. **Misafir tarafı karakterin kendi parçalarını kullanır.** Mümkünse misafire kendi tuhaflığını oynat (`gs.act` ve `gs.actP`; örnek: Fındık'ın dalışı, Komiser'in çakar testi). Karakterin kendi hâllerini de kullanabilirsin (`gs.stretching`, `gs.waving`, el hareketleri). Atılma ve geri çekilme için `guestLunge` ile `lungeEnv` kullanılır.
-3. **Ev sahibi tarafı ortaktır.** Hareket, altı ev sahibi karakterin hepsinde çalışmalı. Bu yüzden ev sahibinde kalan iz ortak koddan çizilir:
-   - `HostMark` izleri (`drawHostMark`; yüz çapaları ve kafa tepesinden yerleşir);
+3. **Ev sahibi tarafı her karakterde çalışır.** Hareket, bütün ev sahibi karakterlerde çalışmalı. Bu yüzden ev sahibinde kalan iz yalnız onun çapalarıyla yerleşir:
+   - `HostMark` izleri (çizimi izin sahibinin dosyasında; ev sahibinin yüz çapaları ve kafa tepesinden, `MarkAnchors`, yerleşir);
    - renk filtresi (`tint`/`tintColor`, `frozen`; parlaklığı koruyarak boyar);
    - sinek sürüsü (`swarm`).
 
@@ -279,6 +279,6 @@ Ayarlardaki karakter paneli, ziyaret paneli, kısayollar, baş dönmesi yıldız
 - [ ] Öfke: `angerTintAlpha` ile kızarma, kaş, `drawAngerVein`; nöbette iki yumruk havada.
 - [ ] 13 ortak ziyaret hareketi, misafir ve ev sahibi olarak çalışıyor: yüz çapaları, `HandPal`, el hareketi açısı, `punchReach`.
 - [ ] Sarılma: `hugRest`, `hugPivot`, `hugHand` verildi, kol döngüsü `hugPose`'u kullanıyor; Pati, Komiser ve Mochi ile iki el de omuzda.
-- [ ] İki özel ziyaret hareketi var; ev sahibi izi ortak koddan, eski sürümler için yedeği tanımlı.
+- [ ] İki özel ziyaret hareketi var; ev sahibi izi yalnız ev sahibinin çapalarıyla yerleşiyor, eski sürümler için yedeği tanımlı.
 - [ ] 10. bölümdeki bütün kayıt noktaları dolduruldu.
 - [ ] 11. bölümdeki bütün önizlemelere bakıldı.
