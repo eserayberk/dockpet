@@ -56,7 +56,7 @@ struct VisitFile: Equatable {
 }
 
 /// Karşıya bırakılan hediye: resim/GIF, dosya ya da YouTube videosu
-enum VisitGift {
+enum VisitGift: Equatable {
     case image(VisitImage), file(VisitFile), youtube(String), audio(VisitAudio)
     /// Yalnızca YouTube'un 11 karakterlik video kimliği (ağdan gelen değer bununla denetlenir)
     static func youtubeID(_ s: String) -> String? { s.range(of: #"^[A-Za-z0-9_-]{11}$"#, options: .regularExpression) != nil ? s : nil }

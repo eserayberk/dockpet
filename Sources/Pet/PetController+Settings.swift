@@ -36,7 +36,7 @@ extension PetController {
         if settings.react != reactOn { settings.react = reactOn }
         if settings.rude != temper.rudeOn { settings.rude = temper.rudeOn }
         if settings.voice != voiceOn { settings.voice = voiceOn }
-        if settings.visitors != visitorsOn { settings.visitors = visitorsOn }
+        if settings.visitors != visits.visitorsOn { settings.visitors = visits.visitorsOn }
         if settings.windows != windows.on { settings.windows = windows.on }
         if settings.windowPush != windows.pushReal { settings.windowPush = windows.pushReal }
         let trusted = AXIsProcessTrusted()

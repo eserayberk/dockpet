@@ -2,6 +2,64 @@ import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
 
+extension PetController: VisitHost {
+    // MARK: VisitHost (gidiş, kabul, son gelenler ve engellenenler VisitSession'da; burada görsel etkileri)
+
+    // Karakterlerin özel ziyaret hareketleri, ipuçları ve kısayollar bunları okur (durum VisitSession'da)
+    var outgoing: VisitSession.Outgoing? { visits.outgoing }
+    var guest: Guest? { visits.guest }
+    var voiceOn: Bool { visits.voiceOn }
+    var visitModel: VisitModel { visits.model }
+    func sendVisit(_ act: VisitAction) { visits.send(act) }
+
+    var rudeOn: Bool { temper.rudeOn }
+
+    func visitScreen(for f: NSRect) -> (frame: CGRect, openL: Bool, openR: Bool) {
+        let s = currentScreen(for: f)
+        return (s.frame, edgeOpen(s, -1, f), edgeOpen(s, 1, f))
+    }
+
+    func visitGround(_ screen: CGRect) -> CGFloat {
+        PetController.ground(of: NSScreen.screens.first { $0.frame == screen } ?? PetController.dockScreen())
+    }
+
+    func visitCue(_ c: VisitCue, now: CFTimeInterval) {
+        switch c {
+        case .leave:
+            if temper.rageStart != nil { temper.finishRage(now) }
+            temper.endGesture()
+            endAct()
+        case .unreachable:
+            brainV -= 120
+        case .bombPassed:
+            bombGame.pass(); state.bomb = nil; temper.endGesture()
+        case .setOff:
+            closeVisit()
+            temper.endGesture()
+            sqV -= 1.5; brainV -= 250
+        case .walk(let facing, let dt):
+            state.walking = true; state.facing = facing; state.walkPhase += dt * 15
+        case .gone:
+            state.walking = false
+            panel.orderOut(nil)                     // başka ekranda yarım görünmesin
+        case .back(let p):
+            placePanel(p)
+            panel.orderFrontRegardless()
+            flash = (["Döndüm! 😈", "Görev tamam 😎", "Hehe, gördü mü? 😏"].randomElement()!, 0x9BE04A, now + 2.4)
+        case .home(let p):
+            state.walking = false
+            sqV += 1.5; headV += 120
+            lastOrigin = p
+            UserDefaults.standard.set(Double(p.x), forKey: "petX")
+        case .lateGift(let gift, let from):
+            let f = petFrame
+            showGift(gift, from: from, at: pt(f.midX, f.minY + kFootPad + svgHeight(charFX().top) + 8), screen: currentScreen(for: f).frame)
+        case .guestLeft:
+            state.guest = nil
+        }
+    }
+}
+
 extension PetController {
     // MARK: Ziyaret: gönderen taraf
 
@@ -182,11 +240,11 @@ extension PetController {
     }
 
     func closeGift() {
-        giftPlayer?.stop()
-        giftPlayer = nil
-        giftPanel?.orderOut(nil)
-        giftPanel?.contentView = nil          // video oynuyorsa sussun
-        giftPanel = nil
+        visits.giftPlayer?.stop()
+        visits.giftPlayer = nil
+        visits.giftPanel?.orderOut(nil)
+        visits.giftPanel?.contentView = nil          // video oynuyorsa sussun
+        visits.giftPanel = nil
     }
 
     /// Misafirin bıraktığı hediye: polaroid gibi başının üstünde durur.
@@ -214,9 +272,9 @@ extension PetController {
         case .audio(let a):
             let play = { [weak self] in
                 guard let self else { return }
-                if self.giftPlayer?.isPlaying == true { self.giftPlayer?.stop(); return }      // tıklayınca durdur / yeniden çal
-                self.giftPlayer = try? AVAudioPlayer(data: a.data)
-                self.giftPlayer?.play()
+                if self.visits.giftPlayer?.isPlaying == true { self.visits.giftPlayer?.stop(); return }      // tıklayınca durdur / yeniden çal
+                self.visits.giftPlayer = try? AVAudioPlayer(data: a.data)
+                self.visits.giftPlayer?.play()
             }
             onOpen = play
             onSave = { [weak self] in self?.saveGift(a.data, name: a.name) }
@@ -243,17 +301,17 @@ extension PetController {
         let y = max(screen.minY + 4, min(screen.maxY - size.height - 4, p.y))
         gp.setFrameOrigin(NSPoint(x: round(x), y: round(y)))
         gp.orderFrontRegardless()
-        giftPanel = gp
+        visits.giftPanel = gp
         let what = { if case .file = gift { return "bir dosya" } else if case .youtube = gift { return "bir video" } else if case .audio = gift { return "bir ses" } else { return "bir resim" } }()
         infoFlash("\(from) \(what) getirdi 🎁", 0xB49CFF, CACurrentMediaTime() + 2.6)
     }
 
     /// Polaroidi fareyle taşır (ekran koordinatında: pencere kaydıkça görünüm koordinatı titremesin)
     func dragGift(_ active: Bool) {
-        guard let gp = giftPanel, active else { giftDrag = nil; return }
+        guard let gp = visits.giftPanel, active else { visits.giftDrag = nil; return }
         let m = NSEvent.mouseLocation
-        if giftDrag == nil { giftDrag = (m, gp.frame.origin) }
-        if let d = giftDrag { gp.setFrameOrigin(NSPoint(x: d.origin.x + m.x - d.mouse.x, y: d.origin.y + m.y - d.mouse.y)) }
+        if visits.giftDrag == nil { visits.giftDrag = (m, gp.frame.origin) }
+        if let d = visits.giftDrag { gp.setFrameOrigin(NSPoint(x: d.origin.x + m.x - d.mouse.x, y: d.origin.y + m.y - d.mouse.y)) }
     }
 
     /// İndirilenler'de boş bir ad (ağdan gelir: temizlenir, aynı ad varsa " 2" eklenir)
@@ -281,7 +339,7 @@ extension PetController {
         guard dl.progress == nil, !dl.saved, let u = downloadsURL(f.name) else { return }
         dl.progress = 0
         dl.error = nil
-        visitNet.fetch(f, to: u, progress: { dl.progress = $0 }) { [weak self] err in
+        visits.net.fetch(f, to: u, progress: { dl.progress = $0 }) { [weak self] err in
             dl.progress = nil
             guard let self else { return }
             if let err {
@@ -307,111 +365,5 @@ extension PetController {
         } catch {
             infoFlash("Kaydedemedim 😕", 0xFFB547, CACurrentMediaTime() + 2.2)
         }
-    }
-
-    /// Seçili Mac'e ziyaret: önce karşıdan "tamam" gelir, sonra zombi en yakın kenardan koşarak çıkar
-    func sendVisit(_ act: VisitAction) {
-        let now = CACurrentMediaTime()
-        guard outgoing == nil, !visitModel.sending else { return }
-        if bombGame.holding && act != .bomb { visitModel.status = ("Önce bombadan kurtul: Bombayı birine at 💣", true); return }
-        guard let pid = visitModel.selected, let peer = visitModel.peers.first(where: { $0.id == pid }) else {
-            visitModel.status = ("Önce kime gideceğini seç", true); return
-        }
-        if temper.rageStart != nil { temper.finishRage(now) }
-        temper.endGesture()
-        endAct()
-        let f = petFrame
-        let scr = currentScreen(for: f).frame
-        let near: CGFloat = (f.midX - scr.minX) < (scr.maxX - f.midX) ? -1 : 1
-        let here = currentScreen(for: f), openL = edgeOpen(here, -1, f), openR = edgeOpen(here, 1, f)
-        let dir: CGFloat = openL == openR ? near : (openL ? 1 : -1)          // yanında başka ekran olan kenardan değil, dış kenardan çıkar
-        let dist = dir < 0 ? f.maxX - scr.minX + 4 : scr.maxX - f.minX + 4
-        let speed = max(360 * max(0.6, gSize), dist / 2.2)
-        let exitT = Double(dist / speed)
-        let windUp = 0.22                                                   // kart küçülerek kapanırken (closeVisit) koşarsa koşu takılıyor: kapanınca çıkar
-        let text = VisitNames.clean(visitModel.text, max: 60)
-        let image = visitModel.image, file = visitModel.file, yt = visitModel.youtube
-        let msg = VisitMsg(t: "visit", from: VisitNames.me, id: UUID().uuidString, act: act.fallback.rawValue,
-                           text: text.isEmpty ? nil : text, delay: peer.isSelf ? 0 : windUp + exitT, char: gChar.rawValue,
-                           move: act.fallback == act ? nil : act.rawValue,
-                           gif: image?.remote?.absoluteString, img: image?.remote == nil ? image?.data : nil,
-                           fname: file?.name, fsize: file?.size, fid: file.flatMap { f in f.url.map { visitNet.offer($0, size: f.size) } },
-                           fport: visitNet.port, peek: file?.peek, yt: yt,
-                           snd: visitModel.audio?.data, sname: visitModel.audio?.name)
-        let carrying = visitModel.hasAttachment
-        let who = peer.isSelf ? "Bu Mac" : peer.name
-        visitModel.sending = true
-        visitModel.status = (carrying ? "\(who) hediye götürülüyor… 🎁" : "\(who) bağlanıyor…", false)
-        visitNet.send(msg, to: peer.endpoint, timeout: msg.img != nil || msg.snd != nil ? 20 : 2.5) { [weak self] r in
-            guard let self else { return }
-            self.visitModel.sending = false
-            let now = CACurrentMediaTime()
-            guard let r, r.t == "ack", let dur = r.dur, dur > 0, dur < 60 else {
-                let why = r?.reason ?? (carrying ? "Ulaşamadım 😕 (aynı Wi-Fi? karşıdaki DockPet bunu alabilecek kadar güncel mi?)"
-                                                 : "Ulaşamadım 😕 (ağ izni ya da aynı Wi-Fi?)")
-                self.visitModel.status = (why, true)
-                self.infoFlash(why, 0xFFB547, now + 2.6)
-                self.brainV -= 120
-                return
-            }
-            let passed = act == .bomb && self.bombGame.holding         // bomba karşıya geçti: elden çıktı
-            if passed {
-                self.bombGame.pass(); self.state.bomb = nil; self.temper.endGesture()
-                self.infoFlash("Kurtuldum! 😅 Bomba \(who) tarafında", 0x9BE04A, now + 2.4)
-            }
-            guard self.outgoing == nil, !self.state.dragging else { return }
-            self.visitModel.status = ("Yola çıktı: \(who) 🏃", false)
-            if let slug = image?.slug { Klipy.share(slug, q: image?.query ?? "") }
-            self.visitModel.clearAttachment(); self.visitModel.text = ""   // gönderilen mesaj alanda kalmasın
-            self.closeVisit()
-            self.temper.endGesture()
-            if peer.isSelf {                                    // test: evdeki kalır, kopyası misafir gelir; ikili hareketler görünsün
-                self.infoFlash("Kopyam geliyor 👀", 0xB49CFF, now + 2)
-            } else {
-                self.outgoing = Outgoing(phase: 0, dir: dir, homeX: self.petFrame.minX, speed: speed,
-                                         awayUntil: now + windUp + exitT + dur, to: who, screen: scr, leaveBy: now + windUp + exitT + 1, start: now + windUp)
-                self.infoFlash("\(who) yolundayım! 🏃", 0xB49CFF, now + 2)
-            }
-            self.sqV -= 1.5; self.brainV -= 250
-            if passed { self.infoFlash("Kurtuldum! 😅 Bomba \(who) tarafında", 0x9BE04A, now + 2.4) }
-        }
-    }
-
-    /// Kendi zombimin gidişi ve dönüşü
-    func updateOutgoing(now: CFTimeInterval, dt: CGFloat, f: inout NSRect) {
-        guard var o = outgoing else { return }
-        let w = f.width
-        switch o.phase {
-        case 0:
-            guard now >= o.start else { break }
-            state.walking = true; state.facing = o.dir; state.walkPhase += dt * 15
-            f.origin.x += o.dir * o.speed * dt
-            if (o.dir < 0 && f.maxX < o.screen.minX - 2) || (o.dir > 0 && f.minX > o.screen.maxX + 2) || now >= o.leaveBy {
-                o.phase = 1
-                state.walking = false
-                panel.orderOut(nil)                     // başka ekranda yarım görünmesin
-            }
-        case 1:
-            if now >= o.awayUntil {
-                o.phase = 2
-                f.origin.x = o.dir < 0 ? o.screen.minX - w - 2 : o.screen.maxX + 2
-                placePanel(f.origin)
-                panel.orderFrontRegardless()
-                flash = (["Döndüm! 😈", "Görev tamam 😎", "Hehe, gördü mü? 😏"].randomElement()!, 0x9BE04A, now + 2.4)
-            }
-        default:
-            state.walking = true; state.facing = -o.dir; state.walkPhase += dt * 15
-            f.origin.x -= o.dir * o.speed * dt
-            if (o.dir < 0 && f.minX >= o.homeX) || (o.dir > 0 && f.minX <= o.homeX) {
-                f.origin.x = o.homeX
-                outgoing = nil
-                state.walking = false
-                sqV += 1.5; headV += 120
-                lastOrigin = f.origin
-                UserDefaults.standard.set(Double(o.homeX), forKey: "petX")
-                return
-            }
-        }
-        outgoing = o
     }
 }

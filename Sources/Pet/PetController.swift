@@ -1,4 +1,3 @@
-import AVFoundation
 import SwiftUI
 
 // MARK: - Fizik, sürükleme, efektler, radyal menü
@@ -139,33 +138,9 @@ final class PetController: NSObject {
 
     // öfke, el hareketleri
     let temper: AngerEngine
-    // ziyaret
-    struct Outgoing {
-        var phase: Int                 // 0 ekrandan çıkıyor, 1 yolda (gizli), 2 dönüyor
-        let dir: CGFloat               // çıktığı kenar
-        let homeX: CGFloat             // döneceği yer (pencere sol kenarı)
-        let speed: CGFloat
-        let awayUntil: CFTimeInterval
-        let to: String
-        let screen: CGRect
-        let leaveBy: CFTimeInterval    // bu ana kadar ekrandan çıkamadıysa (bir şey kenarda tuttuysa) yine de gizlenip yola çıkar
-        let start: CFTimeInterval      // bu ana kadar yerinde bekler (ziyaret kartı kapanıyor)
-    }
-    let visitNet = VisitNet()
-    let visitModel = VisitModel()
-    var giftPanel: NSPanel?
-    var giftPlayer: AVAudioPlayer?
-    var giftDrag: (mouse: NSPoint, origin: NSPoint)?
-    var outgoing: Outgoing?
-    var guest: Guest?
-    var lastVisitFrom: [String: CFTimeInterval] = [:]
+    // ziyaret: gidiş, gelen misafir, son gelenler, engellenenler
+    let visits = VisitSession()
     let bombGame = BombGame()
-    var visitorsOn: Bool {
-        didSet { UserDefaults.standard.set(!visitorsOn, forKey: "visitorsOff") }
-    }
-    var blockedVisitors: Set<String> {
-        didSet { UserDefaults.standard.set(Array(blockedVisitors), forKey: "visitBlocked"); visitModel.blocked = blockedVisitors }
-    }
     // klavye kısayolları
     var keyMonitor: Any?
     var lastHotkeyAt: CFTimeInterval = 0
@@ -181,9 +156,6 @@ final class PetController: NSObject {
     var fxIdleSince: CFTimeInterval?
     // pencereler: başka uygulamaların pencereleriyle oyunlar
     let windows = WindowGames()
-    var voiceOn: Bool {                        // ziyaretteki sözler sesli (varsayılan kapalı: kapalıyken yalnız yazı)
-        didSet { UserDefaults.standard.set(voiceOn, forKey: "voiceOn") }
-    }
 
     override init() {
         temper = AngerEngine(mood: mood)
@@ -191,9 +163,6 @@ final class PetController: NSObject {
         walkMode = UserDefaults.standard.bool(forKey: "walkMode")
         effects = !UserDefaults.standard.bool(forKey: "effectsOff")
         reactOn = !UserDefaults.standard.bool(forKey: "reactOff")
-        voiceOn = UserDefaults.standard.bool(forKey: "voiceOn")
-        visitorsOn = !UserDefaults.standard.bool(forKey: "visitorsOff")
-        blockedVisitors = Set(UserDefaults.standard.stringArray(forKey: "visitBlocked") ?? [])
         gChar = CharKind(rawValue: UserDefaults.standard.string(forKey: "character") ?? "") ?? .fallback
 
         let saved = UserDefaults.standard.object(forKey: "petSize") as? Double
@@ -240,7 +209,7 @@ final class PetController: NSObject {
         temper.host = self
         quirks.host = self
         settings.onRude = { [weak self] in self?.temper.rudeOn.toggle(); self?.syncSettings() }
-        settings.onVoice = { [weak self] in self?.voiceOn.toggle(); self?.syncSettings() }
+        settings.onVoice = { [weak self] in self?.visits.voiceOn.toggle(); self?.syncSettings() }
         settings.onHotkeyRecord = { [weak self] in self?.startRecording($0) }
         settings.onHotkeyRun = { [weak self] in self?.runHotkey($0) }
         settings.onHotkeyToggle = { [weak self] a in
@@ -256,7 +225,7 @@ final class PetController: NSObject {
             self?.syncSettings()
         }
         HotkeyCenter.shared.onFire = { [weak self] in self?.runHotkey($0) }
-        settings.onVisitors = { [weak self] in self?.visitorsOn.toggle(); self?.syncSettings() }
+        settings.onVisitors = { [weak self] in self?.visits.visitorsOn.toggle(); self?.syncSettings() }
         windows.host = self
         settings.onWindows = { [weak self] in self?.windows.on.toggle(); self?.syncSettings() }
         settings.onWindowPush = { [weak self] in
@@ -270,37 +239,21 @@ final class PetController: NSObject {
             }
             self.syncSettings()
         }
-        visitModel.blocked = blockedVisitors
-        visitModel.recent = UserDefaults.standard.stringArray(forKey: "visitRecent") ?? []
+        visits.host = self
         visitModel.onSend = { [weak self] in self?.sendVisit($0) }
         visitModel.onClose = { [weak self] in self?.closeVisit() }
         visitModel.onPickImage = { [weak self] in self?.pickVisitImage() }
         visitModel.onPasteImage = { [weak self] in _ = self?.pasteVisitImage(strict: false) }
         visitModel.onPickGIF = { [weak self] g in self?.pickGIF(g) }
-        visitModel.onAddIP = { [weak self] in
-            guard let self else { return }
-            let ip = self.visitModel.ip.trimmingCharacters(in: .whitespaces)
-            guard !ip.isEmpty else { self.visitModel.showIP = false; return }
-            self.visitNet.addManual(ip)
-            self.visitModel.selected = "ip:" + ip
-            self.visitModel.ip = ""
-            self.visitModel.showIP = false
+        visitModel.onAddIP = { [weak self] in self?.visits.addIP() }
+        visitModel.onRemoveIP = { [weak self] ip in self?.visits.net.removeManual(ip) }
+        visitModel.onBlock = { [weak self] n in self?.visits.toggleBlock(n) }
+        visits.net.onPeers = { [weak self] peers in
+            self?.visits.peersChanged(peers)
+            self?.dropModel.peers = peers
         }
-        visitModel.onRemoveIP = { [weak self] ip in self?.visitNet.removeManual(ip) }
-        visitModel.onBlock = { [weak self] n in
-            guard let self else { return }
-            if self.blockedVisitors.contains(n) { self.blockedVisitors.remove(n) } else { self.blockedVisitors.insert(n) }
-        }
-        visitNet.onPeers = { [weak self] peers in
-            guard let self else { return }
-            self.visitModel.peers = peers
-            self.dropModel.peers = peers
-            if let sel = self.visitModel.selected, !peers.contains(where: { $0.id == sel }) { self.visitModel.selected = nil }
-            let others = peers.filter { !$0.isSelf }
-            if self.visitModel.selected == nil && others.count == 1 { self.visitModel.selected = others[0].id }
-        }
-        visitNet.onVisit = { [weak self] m, host in self?.receiveVisit(m, host: host) ?? VisitMsg(t: "no", reason: "Kapalı") }
-        visitNet.start(name: VisitNames.computer)
+        visits.net.onVisit = { [weak self] m, host in self?.visits.receive(m, host: host) ?? VisitMsg(t: "no", reason: "Kapalı") }
+        visits.net.start(name: VisitNames.computer)
         HotkeyCenter.shared.start()
         startScreenshotWatch()
         startTrashWatch()

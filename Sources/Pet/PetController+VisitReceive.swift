@@ -1,77 +1,7 @@
-import Network
 import SwiftUI
 
 extension PetController {
     // MARK: Ziyaret: gelen taraf
-
-    /// Gelen ziyaret mesajı: kabul edilirse misafir zombi yola çıkar
-    func receiveVisit(_ m: VisitMsg, host: NWEndpoint.Host? = nil) -> VisitMsg {
-        let now = CACurrentMediaTime()
-        guard m.v == 1, m.t == "visit", let (resolved, visitor) = resolveVisit(m) else {
-            return VisitMsg(t: "no", reason: "Anlaşılmayan istek")
-        }
-        var act = resolved
-        let from = VisitNames.clean(m.from ?? "", max: 24)
-        guard !from.isEmpty else { return VisitMsg(t: "no", reason: "Adsız ziyaret") }
-        guard visitorsOn else { return VisitMsg(t: "no", reason: "Ziyaretçi kabul etmiyor 🚪") }
-        guard !blockedVisitors.contains(from) else { return VisitMsg(t: "no", reason: "Seni engellemiş 🚫") }
-        guard guest == nil else { return VisitMsg(t: "no", reason: "Şu an başka bir misafiri var, birazdan dene") }
-        if act == .bomb && bombGame.holding { return VisitMsg(t: "no", reason: "Elinde zaten bomba var 💣") }
-        if act != .bomb, let last = lastVisitFrom[from], now - last < 8 { return VisitMsg(t: "no", reason: "Biraz bekle, daha yeni geldin 😅") }
-        var image: VisitImage?
-        var gifURL: URL?
-        if let s = m.gif {
-            guard let u = URL(string: s), Klipy.isMedia(u) else { return VisitMsg(t: "no", reason: "GIF adresi kabul edilmedi") }
-            gifURL = u
-        }
-        if let d = m.img {
-            image = VisitImage.validate(d, name: from)
-            guard image != nil else { return VisitMsg(t: "no", reason: "Resmi kabul edemedim (PNG/JPEG/GIF, en fazla 3 MB)") }
-        }
-        var gift = image.map(VisitGift.image)
-        if let name = m.fname {
-            guard let size = m.fsize, size > 0, size <= kVisitFileMax, let id = m.fid, (1...64).contains(id.count),
-                  let port = m.fport.flatMap(NWEndpoint.Port.init(rawValue:)), let host else {
-                return VisitMsg(t: "no", reason: "Dosyayı kabul edemedim (en fazla 100 MB)")
-            }
-            gift = .file(VisitFile(name: VisitFile.clean(name), size: size, peek: m.peek.map { String($0.prefix(250)) },
-                                   src: .hostPort(host: host, port: port), token: id))
-        }
-        if let d = m.snd {
-            guard let a = VisitAudio.validate(d, name: m.sname ?? "ses") else { return VisitMsg(t: "no", reason: "Sesi kabul edemedim (çalınamıyor ya da 5 MB'tan büyük)") }
-            gift = .audio(a)
-        }
-        if let s = m.yt {
-            guard let id = VisitGift.youtubeID(s) else { return VisitMsg(t: "no", reason: "YouTube bağlantısı kabul edilmedi") }
-            gift = .youtube(id)
-        }
-        let shakeOnly = act.rude && !temper.rudeOn                      // ev sahibinin kuralı: nah/orta parmak yerine yumruk sallanır
-        if shakeOnly { act = .fist }
-        lastVisitFrom[from] = now
-        var recent = visitModel.recent.filter { $0 != from }
-        recent.insert(from, at: 0)
-        visitModel.recent = Array(recent.prefix(5))
-        UserDefaults.standard.set(visitModel.recent, forKey: "visitRecent")
-
-        let homeMidX = outgoing.map { $0.homeX + petFrame.width / 2 } ?? petFrame.midX
-        let scr = outgoing?.screen ?? currentScreen(for: petFrame).frame
-        let ground = PetController.ground(of: NSScreen.screens.first { $0.frame == scr } ?? PetController.dockScreen())
-        let g = Guest(act: act, from: from, text: VisitNames.clean(m.text ?? "", max: 60), hostX: homeMidX,
-                      ground: ground, screen: scr, delay: m.delay ?? 0, char: visitor, shakeOnly: shakeOnly, gift: gift)
-        guest = g
-        if let u = gifURL {
-            // KLIPY GIF'i doğrudan KLIPY'den yüklenir; misafir hareketine başlamadan gelirse o bırakır, sonra gelirse hemen gösterilir
-            Klipy.load(u) { [weak self, weak g] d in
-                guard let self, let d, var im = VisitImage.validate(d, name: from, max: kKlipyGIFMax) else { return }
-                im.remote = u
-                if let g, self.guest === g, !g.fired.contains(1) { g.gift = .image(im); return }
-                let f = self.petFrame
-                self.showGift(.image(im), from: from, at: pt(f.midX, f.minY + kFootPad + svgHeight(charFX().top) + 8),
-                              screen: self.currentScreen(for: f).frame)
-            }
-        }
-        return VisitMsg(t: "ack", dur: g.total + 0.3)
-    }
 
     func wideGlyph(_ s: String, at p: CGPoint, color: UInt32, size: CGFloat, v: CGVector, life: CGFloat = 1.6) {
         var q = Particle(kind: .zzz, p: p, v: v, life: life, size: size, color: color)
@@ -81,23 +11,12 @@ extension PetController {
         add(q)
     }
 
-    /// Misafir zombinin bir karesi: yürüyerek gelir, hareketi yapar, koşarak gider
-    func updateGuest(now: CFTimeInterval, dt: CGFloat) {
-        guard let gu = guest else { if state.guest != nil { state.guest = nil }; return }
-        var t = now - gu.startAt
-        guard t >= 0 else { return }                                   // gönderenin zombisi daha ekranından çıkmadı
-        // ev sahibi başka ziyarete gitmiş: misafir yanına varınca dönmesini bekler, hareket (ve hediye) dönünce başlar
-        let waiting = t >= gu.enterT && !gu.fired.contains(1) && outgoing != nil
-        if waiting { gu.startAt = now - gu.enterT; t = gu.enterT }
+    /// Misafir zombinin bir karesi: yürüyerek gelir, hareketi yapar, koşarak gider (zaman çizelgesi VisitSession'da;
+    /// `waiting`: ev sahibi başka ziyarete gitmiş, misafir yanında dönmesini bekliyor)
+    func guestTick(_ gu: Guest, t: Double, waiting: Bool, dt: CGFloat, now: CFTimeInterval) {
         let gs = gu.s
         let w = winSize().width
         let k = max(0.6, gSize)
-        if t >= gu.total {
-            guest = nil
-            state.guest = nil
-            infoFlash(gu.act.cute ? "Güle güle \(gu.from) 👋" : "Hıh, gitti… 😤", 0xB49CFF, now + 2.2)
-            return
-        }
         showFxLayer()
 
         // yaylar ve zıplama (ev sahibininkiyle aynı)
