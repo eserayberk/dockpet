@@ -15,12 +15,12 @@ extension PetController: VisitHost {
     var rudeOn: Bool { temper.rudeOn }
 
     func visitScreen(for f: NSRect) -> (frame: CGRect, openL: Bool, openR: Bool) {
-        let s = currentScreen(for: f)
-        return (s.frame, edgeOpen(s, -1, f), edgeOpen(s, 1, f))
+        let s = body.currentScreen(for: f)
+        return (s.frame, body.edgeOpen(s, -1, f), body.edgeOpen(s, 1, f))
     }
 
     func visitGround(_ screen: CGRect) -> CGFloat {
-        PetController.ground(of: NSScreen.screens.first { $0.frame == screen } ?? PetController.dockScreen())
+        body.ground(of: body.screens().first { $0.frame == screen } ?? body.dockScreen())
     }
 
     func visitCue(_ c: VisitCue, now: CFTimeInterval) {
@@ -50,10 +50,10 @@ extension PetController: VisitHost {
             state.walking = false
             sqV += 1.5; headV += 120
             lastOrigin = p
-            UserDefaults.standard.set(Double(p.x), forKey: "petX")
+            body.save(x: p.x)
         case .lateGift(let gift, let from):
             let f = petFrame
-            showGift(gift, from: from, at: pt(f.midX, f.minY + kFootPad + svgHeight(charFX().top) + 8), screen: currentScreen(for: f).frame)
+            showGift(gift, from: from, at: pt(f.midX, f.minY + kFootPad + svgHeight(charFX().top) + 8), screen: body.currentScreen(for: f).frame)
         case .guestLeft:
             state.guest = nil
         }

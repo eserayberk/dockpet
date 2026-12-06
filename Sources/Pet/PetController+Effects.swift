@@ -35,7 +35,7 @@ extension PetController {
     /// Karakterin olduğu ekranı kaplayan, tıklamaları geçiren şeffaf katman; efekt bitince kapanır
     func showFxLayer() {
         guard !petHidden else { return }
-        let scr = currentScreen(for: panel.frame)
+        let scr = body.currentScreen(for: panel.frame)
         let p: FxPanel
         if let e = fxPanel { p = e } else {
             p = FxPanel(contentRect: scr.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -173,33 +173,5 @@ extension PetController {
 
         // güncelle
         integrateParticles(&state.particles, dt)
-    }
-
-    func updateWalk(now: CFTimeInterval, dt: CGFloat, f: inout NSRect, screen: NSScreen) {
-        guard walkMode, windows.game == nil, !mood.sleeping, outgoing == nil, guest == nil, !bombGame.holding, state.act == nil, temper.anger < 0.55, temper.rageStart == nil, !menuIsOpen, !settingsIsOpen, !dropIsOpen, !chatIsOpen, dropModel.busy == nil else { state.walking = false; walkingNow = false; return }
-        if now >= nextSwitch {
-            walkingNow.toggle()
-            nextSwitch = now + (walkingNow ? .random(in: 2...5) : .random(in: 2...6))
-            if walkingNow { state.facing = Bool.random() ? 1 : -1 }
-            if !walkingNow { saveX() }
-        }
-        state.walking = walkingNow
-        guard walkingNow else { return }
-
-        f.origin.x += 32 * max(0.4, gSize) * state.facing * dt
-        let prev = state.walkPhase
-        state.walkPhase += dt * 8
-        // her adımda küçük toz
-        if Int(prev / .pi) != Int(state.walkPhase / .pi) && effects {
-            let side: CGFloat = Int(state.walkPhase / .pi) % 2 == 0 ? 1 : -1
-            var q = Particle(kind: .dust, p: pt(f.midX + side * 10 * gSize, f.minY + kFootPad + 1),
-                             v: CGVector(dx: -state.facing * .random(in: 20...50), dy: .random(in: 5...20)),
-                             life: 0.5, size: .random(in: 3...5), color: charFX().dust)
-            q.drag = 4
-            add(q)
-        }
-        let l = xLimits(screen, f)
-        if f.origin.x < l.lo { f.origin.x = l.lo; state.facing = 1 }
-        if f.origin.x > l.hi { f.origin.x = l.hi; state.facing = -1 }
     }
 }

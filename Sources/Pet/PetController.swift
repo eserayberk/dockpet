@@ -10,13 +10,8 @@ final class PetController: NSObject {
     var displayLink: CADisplayLink?
     var last = CACurrentMediaTime()
 
-    // fizik
-    var vy: CGFloat = 0
-    var sqV: CGFloat = 0
-    var headV: CGFloat = 0
-    var brainV: CGFloat = 0
-    var brainTiltV: CGFloat = 0
-    var pendingJumpAt: CFTimeInterval?
+    // gövde: fizik, sürükleme, yürüme, ekranlara yerleşme
+    let body: PetBody
 
     // ağız
     var chompStart: CFTimeInterval?
@@ -32,36 +27,9 @@ final class PetController: NSObject {
         didSet { UserDefaults.standard.set(!effects, forKey: "effectsOff"); if !effects { state.particles.removeAll() } }
     }
 
-    // sürükleme
-    var grab = CGPoint.zero
-    var dragStart = CGPoint.zero
-    var dragMoved = false
-    var lastDragX: CGFloat = 0
-    var lastDragT: CFTimeInterval = 0
-    var dragVX: CGFloat = 0
-    var dragSamples: [(t: CFTimeInterval, p: CGPoint)] = []
-    var hangW: CGFloat = 0                     // ragdoll: açısal hız (rad/sn)
-    var limbV: CGFloat = 0
-    var hangM = CGPoint.zero                   // farenin son konumu, hızı, (yumuşatılmış) ivmesi
-    var hangMV = CGVector.zero
-    var hangA = CGVector.zero
-    var exactOrigin: NSPoint?                  // AppKit pencere konumunu tam sayıya aşağı yuvarlar: yavaş adımlar (yürüme) kaybolmasın
-    var vx: CGFloat = 0                        // fırlatma: yatay hız
-    var thrown = false                         // fırlatıldı, henüz durmadı
-    var wallHits = 0
-    var punchSpin: CGFloat = 0                 // misafirin yumruğuyla uçuyor: sabit yönde tek takla (°/sn), inince başı döner
-    var twirlStart: CFTimeInterval?            // tokat yedi: yerinde fırıldak gibi bir tur
-    var twirlDir: CGFloat = 1
     var danceUntil: CFTimeInterval = 0         // misafirle düet dans
     var greetUntil: CFTimeInterval = 0         // el sallar: hoş geldin, veda, misafir, pencereden ce-ee
     var dizzyUntil: CFTimeInterval = 0
-    var lastBonk: CFTimeInterval = 0
-
-    // gezinme
-    var walkMode: Bool {
-        didSet { UserDefaults.standard.set(walkMode, forKey: "walkMode") }
-    }
-    var walkingNow = false
 
     // radyal menü
     var menuIsOpen = false
@@ -99,8 +67,6 @@ final class PetController: NSObject {
     var agyProcess: Process?
     var pendingYouTube: (url: URL, until: CFTimeInterval)?
     var fetchingTitles: Set<UUID> = []
-    var dragArmed = false
-    var nextSwitch: CFTimeInterval = 0
 
     // can sıkıntısı / uyku
     let mood = MoodEngine()
@@ -160,7 +126,7 @@ final class PetController: NSObject {
     override init() {
         temper = AngerEngine(mood: mood)
         quirks = QuirkPlayer(mood: mood)
-        walkMode = UserDefaults.standard.bool(forKey: "walkMode")
+        body = PetBody(state: state)
         effects = !UserDefaults.standard.bool(forKey: "effectsOff")
         reactOn = !UserDefaults.standard.bool(forKey: "reactOff")
         gChar = CharKind(rawValue: UserDefaults.standard.string(forKey: "character") ?? "") ?? .fallback
@@ -189,10 +155,8 @@ final class PetController: NSObject {
         container.addSubview(host)
         panel.contentView = container
 
-        let screen = PetController.dockScreen()
-        let savedX = UserDefaults.standard.object(forKey: "petX") as? Double
-        let x = savedX.map { CGFloat($0) } ?? (screen.frame.midX + 180)
-        placePanel(NSPoint(x: x, y: PetController.ground(of: screen)))
+        body.host = self
+        body.placeAtStart()
         panel.orderFrontRegardless()
         lastOrigin = petFrame.origin
         AutoStart.enableOnFirstRun()
