@@ -144,8 +144,8 @@ final class VisitSession {
             self.model.sending = false
             let now = self.clock()
             guard let r, r.t == "ack", let dur = r.dur, dur > 0, dur < 60 else {
-                let why = r?.reason ?? (carrying ? "Ulaşamadım 😕 (aynı Wi-Fi? karşıdaki DockPet bunu alabilecek kadar güncel mi?)"
-                                                 : "Ulaşamadım 😕 (ağ izni ya da aynı Wi-Fi?)")
+                let why = r?.reason.map { VisitNames.clean($0, max: 120) }      // karşının nedeni (güvenilmez: kısaltılır)
+                    ?? (carrying ? "Ulaşamadım 😕 (aynı Wi-Fi? karşıdaki DockPet bunu alabilecek kadar güncel mi?)" : "Ulaşamadım 😕 (ağ izni ya da aynı Wi-Fi?)")
                 self.model.status = (why, true)
                 self.host?.infoFlash(why, 0xFFB547, now + 2.6)
                 self.host?.visitCue(.unreachable, now: now)
@@ -243,7 +243,7 @@ final class VisitSession {
                   let port = m.fport.flatMap(NWEndpoint.Port.init(rawValue:)), let addr else {
                 return VisitMsg(t: "no", reason: "Dosyayı kabul edemedim (en fazla 100 MB)")
             }
-            gift = .file(VisitFile(name: VisitFile.clean(name), size: size, peek: m.peek.map { String($0.prefix(250)) },
+            gift = .file(VisitFile(name: VisitFile.clean(name), size: size, peek: m.peek.map { VisitNames.cap($0, 250) },
                                    src: .hostPort(host: addr, port: port), token: id))
         }
         if let d = m.snd {

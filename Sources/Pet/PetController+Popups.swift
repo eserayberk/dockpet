@@ -10,10 +10,10 @@ extension PetController: PopupHost {
     var chatIsOpen: Bool { popups.current == .chat }
     var visitIsOpen: Bool { popups.current == .visit }
 
-    func popupScreen(for f: NSRect) -> CGRect { currentScreen(for: f).visibleFrame }
+    func popupScreen(for f: NSRect) -> CGRect { body.currentScreen(for: f).visible }
 
     func popupWillOpen(_ k: PopupKind) {
-        walkingNow = false
+        body.walkingNow = false
         state.walking = false
     }
 
@@ -31,6 +31,6 @@ extension PetController: PopupHost {
         case .clipboard, .drop, .chat:
             break
         }
-        nextSwitch = CACurrentMediaTime() + 2
+        body.nextSwitch = CACurrentMediaTime() + 2
     }
 }

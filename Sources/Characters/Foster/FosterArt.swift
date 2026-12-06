@@ -54,7 +54,7 @@ enum FosterArt {
         var g = g
         let ft = CGFloat(t), p = s.actP, kicking = s.act == .fosterKick
         let step = s.walking ? sin(s.walkPhase) : 0
-        let breath = sin(ft * (2.35 - 1.2 * s.sleep)) * 0.018
+        let breath = (sin(ft * 2.35) * (1 - s.sleep) + sin(ft * 1.15) * s.sleep) * 0.018   // uykuda yavaşlar: frekans değil karışım değişir (art bible §12)
         let crouch = kicking ? sin(.pi * seg(p, 0.02, 0.25)) : 0
         let squash = s.squash + crouch * 0.12
         skeleton(&g, size: size, t: t, s: s, squash: (1 + squash * 0.9 - breath, 1 - squash + breath),

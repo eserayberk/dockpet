@@ -8,6 +8,20 @@ final class RegistryTests: XCTestCase {
         XCTAssertEqual(registryProblems(), [])
     }
 
+    /// scripts/new-character.sh yer tutucuları `// DOLDUR: <ne>` diye işaretler. Uygulama onlarla derlenir ve `--render` çalışır
+    /// (yazar önizlemeye bakarak ilerler), ama biri kaldıkça karakter bitmemiştir: PR açılmaz (art bible §10)
+    func testNoScaffoldPlaceholders() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Sources").standardized
+        let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)!.compactMap { $0 as? URL }
+        for url in files.filter({ $0.pathExtension == "swift" }).sorted(by: { $0.path < $1.path }) {
+            for (i, line) in try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n").enumerated() {
+                guard let mark = line.range(of: "// DOLDUR:") else { continue }
+                let path = "Sources" + url.path.dropFirst(sources.path.count)
+                XCTFail("Karakter iskeleti bitmedi, doldurup işareti sil: \(path):\(i + 1) \(line[mark.upperBound...].trimmingCharacters(in: .whitespaces))")
+            }
+        }
+    }
+
     func testEveryCharacterHasQuirksAndSpecialMoves() {
         for k in CharKind.allCases {
             let d = k.def

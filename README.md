@@ -53,6 +53,8 @@ GitHub Actions DMG'yi derleyip release'i açar, kurulu kopyalar kendini güncell
 
 ## Proje yapısı
 
+Kodun ayrıntılı haritası, bir karenin akışı, alt sistem düzeni ve yeni bir şeyin nereye gireceği: [`docs/architecture.md`](docs/architecture.md).
+
 | Yol | Açıklama |
 | --- | --- |
 | `Sources/Characters/` | Her karakter bir klasör: `<Ad>Art.swift` (çizim, el paleti, yüz çapaları) ve `<Ad>.swift` (adlar, ölçüler, tuhaflıklar, ziyaret hareketleri, önizlemeler). `Registry.swift` karakter listesi, `Character.swift` ortak tipler |
@@ -65,6 +67,7 @@ GitHub Actions DMG'yi derleyip release'i açar, kurulu kopyalar kendini güncell
 | `build.sh`, `package.sh` | Derleme ve DMG paketleme scriptleri |
 | `Package.swift`, `Tests/` | Testler: `swift test` (kayıt tutarlılığı, eski sürümlerle uyumluluk, ziyaret ve beşlik kuralları). Uygulamanın kendisi `./build.sh` ile derlenir |
 | `scripts/check.sh`, `scripts/pngdiff.swift` | PR öncesi yerel denetim: bu dalı ve tabanı (`origin/main`) derler, önizlemelerini piksel piksel karşılaştırır ([`AGENTS.md`](AGENTS.md) §4) |
+| `scripts/new-character.sh` | Yeni karakterin iskeleti: `scripts/new-character.sh <case> <Ad>` klasörü, iki dosyayı ve `Registry.swift` satırlarını yazar. Yer tutucular `// DOLDUR:` ile işaretli; biri kaldıkça `swift test` geçmez ([art bible](docs/art-bible.md) 10. bölüm) |
 | `art/` | Uygulama ikonu (`DockPet.icns`, `DockPet-icon.png`). Zombinin gerçek çizimiyle yeniden üretmek için (önce `./build.sh`): `DockPet.app/Contents/MacOS/DockPet --icon art` |
 | `docs/art-bible.md` | Yeni karakter üretim talimatı (art bible): kurallar, zorunlu hâller, ortak ziyaret hareketleri, kayıt noktaları ve kontrol listesi |
 | `DockPet.app`, `dist/` | Derlenmiş uygulama ve DMG (repoda tutulmaz: `./build.sh` / `./package.sh` üretir) |
