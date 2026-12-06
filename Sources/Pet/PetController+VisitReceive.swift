@@ -128,7 +128,7 @@ extension PetController {
             gs.walkPhase += dt * (gu.act == .boo ? 6 : 11)
             gs.look = CGPoint(x: gu.face * 0.9, y: 0.1)
             if gu.once(0) {
-                if sleeping { wake(startle: false) }
+                if mood.sleeping { mood.wake(startle: false) }
                 if gu.act == .boo {                                        // sinsice gelir: ev sahibi fark etmez, öbür tarafa bakar
                     if outgoing == nil { beginReaction(look: CGPoint(x: -gu.dir * 0.9, y: 0.2), mouth: 1, for: gu.enterT + 0.2) }
                 } else {

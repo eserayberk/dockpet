@@ -4,7 +4,7 @@ extension PetController {
     // MARK: Tuhaflıklar
 
     func startAct(_ a: PetAct) {
-        guard state.act == nil, !sleeping else { return }
+        guard state.act == nil, !mood.sleeping else { return }
         if walkingNow { saveX() }
         walkingNow = false
         state.walking = false
@@ -42,7 +42,7 @@ extension PetController {
 
     /// Boşta ve meşgul değil: kendiliğinden bir numara (tuhaflık ya da pencere oyunu) başlayabilir
     var idleFree: Bool {
-        !sleeping && !state.dragging && !state.airborne && !menuIsOpen && !settingsIsOpen && !clipIsOpen
+        !mood.sleeping && !state.dragging && !state.airborne && !menuIsOpen && !settingsIsOpen && !clipIsOpen
             && !dropIsOpen && !chatIsOpen && reminders.active == nil && claudeWaiting.isEmpty && dropModel.busy == nil
             && !chatModel.busy && state.yawn < 0.01 && !state.dropHover && anger < 0.25 && rageStart == nil && outgoing == nil && guest == nil && !bombGame.holding
             && state.act == nil && windows.game == nil
@@ -54,7 +54,7 @@ extension PetController {
     func updateAct(now: CFTimeInterval, dt: CGFloat) {
         guard let a = state.act else {
             // boşta, meşgul değilken ara ara bir tuhaflık
-            let free = moodOn && idleFree
+            let free = mood.on && idleFree
             if !free { nextAct = max(nextAct, now + 12) }
             if free && now > nextAct {
                 nextAct = now + .random(in: 50...110)
@@ -63,7 +63,7 @@ extension PetController {
             return
         }
         // sürüklenince, panel açılınca ya da uyuyunca yarıda kalır (elle başlatılan panel açıkken de sürer)
-        if state.dragging || sleeping || !PetAct.forChar(gChar).contains(a)
+        if state.dragging || mood.sleeping || !PetAct.forChar(gChar).contains(a)
             || (!actManual && (menuIsOpen || settingsIsOpen || clipIsOpen || dropIsOpen || chatIsOpen)) {
             endAct(); return
         }
@@ -136,10 +136,10 @@ extension PetController {
         default: break
         }
         switch k {
-        case "sleep": fallAsleep(away: false)
-        case "bored": lastPoke = now - 80; boredSince = nil
-        case "yawn": yawnStart = now
-        default: wake(startle: false)
+        case "sleep": mood.fallAsleep(away: false)
+        case "bored": mood.lastPoke = now - 80; mood.boredSince = nil
+        case "yawn": mood.yawnStart = now
+        default: mood.wake(startle: false)
         }
     }
 

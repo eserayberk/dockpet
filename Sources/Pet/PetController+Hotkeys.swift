@@ -8,8 +8,8 @@ extension PetController {
         let now = CACurrentMediaTime()
         guard now - lastHotkeyAt > 0.25, outgoing == nil else { return }    // basılı tutunca yığılmasın; ziyaretteyken yok
         lastHotkeyAt = now
-        if sleeping { wake(startle: false) }
-        poke()
+        if mood.sleeping { mood.wake(startle: false) }
+        mood.poke()
         switch a {
         case .rage:
             startRage()

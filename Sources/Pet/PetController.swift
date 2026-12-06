@@ -54,6 +54,7 @@ final class PetController: NSObject {
     var twirlStart: CFTimeInterval?            // tokat yedi: yerinde fırıldak gibi bir tur
     var twirlDir: CGFloat = 1
     var danceUntil: CFTimeInterval = 0         // misafirle düet dans
+    var greetUntil: CFTimeInterval = 0         // el sallar: hoş geldin, veda, misafir, pencereden ce-ee
     var dizzyUntil: CFTimeInterval = 0
     var lastBonk: CFTimeInterval = 0
 
@@ -103,24 +104,7 @@ final class PetController: NSObject {
     var nextSwitch: CFTimeInterval = 0
 
     // can sıkıntısı / uyku
-    var moodOn: Bool {
-        didSet { UserDefaults.standard.set(!moodOn, forKey: "moodOff"); if !moodOn { wake(startle: false) } }
-    }
-    var lastPoke = CACurrentMediaTime()        // biri en son ne zaman ilgilendi
-    var boredSince: CFTimeInterval?
-    var sleepAt: CFTimeInterval = 0
-    var moodNext: CFTimeInterval = 0
-    var sleeping = false
-    var sleptAway = false                       // kullanıcı bilgisayardan uzaklaştığı için mi uyudu
-    var sleepUntil: CFTimeInterval = 0
-    var yawnStart: CFTimeInterval?
-    var tapUntil: CFTimeInterval = 0
-    var nextZ: CFTimeInterval = 0
-    var lastSighText: CFTimeInterval = 0
-    var greetUntil: CFTimeInterval = 0
-    var boredLook = CGPoint(x: 0.4, y: 0.6)
-    var sysIdle: Double = 0
-    var lastIdleCheck: CFTimeInterval = 0
+    let mood = MoodEngine()
 
     // bilgisayara tepkiler
     var reactOn: Bool {
@@ -230,7 +214,6 @@ final class PetController: NSObject {
     override init() {
         walkMode = UserDefaults.standard.bool(forKey: "walkMode")
         effects = !UserDefaults.standard.bool(forKey: "effectsOff")
-        moodOn = !UserDefaults.standard.bool(forKey: "moodOff")
         reactOn = !UserDefaults.standard.bool(forKey: "reactOff")
         rudeOn = !UserDefaults.standard.bool(forKey: "rudeOff")
         voiceOn = UserDefaults.standard.bool(forKey: "voiceOn")
@@ -275,7 +258,8 @@ final class PetController: NSObject {
         popups.host = self
         popups.rememberTab(of: settings)
         settings.onWalk = { [weak self] in self?.toggleWalk(); self?.syncSettings() }
-        settings.onMood = { [weak self] in self?.moodOn.toggle(); self?.syncSettings() }
+        mood.host = self
+        settings.onMood = { [weak self] in self?.mood.on.toggle(); self?.syncSettings() }
         settings.onCharacter = { [weak self] k in self?.setCharacter(k) }
         settings.onReact = { [weak self] in self?.reactOn.toggle(); self?.syncSettings() }
         settings.onRude = { [weak self] in self?.rudeOn.toggle(); self?.syncSettings() }

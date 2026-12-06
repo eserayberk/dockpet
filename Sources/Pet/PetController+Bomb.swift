@@ -32,7 +32,7 @@ extension PetController: BombHost {
     // MARK: BombHost (fitil, sekiş ve sayım BombGame'de; burada görsel etkileri)
 
     func bombCaught(now: CFTimeInterval) {
-        if sleeping { wake(startle: true) }
+        if mood.sleeping { mood.wake(startle: true) }
         endAct()
         sqV += 1.2; headV -= 140; brainV -= 200
         infoFlash("Bomba sende! 😱 \(Int(kBombTime)) sn içinde birine at!", 0xFF8A3D, now + 3)
@@ -41,7 +41,7 @@ extension PetController: BombHost {
     /// Elde bomba: korkuyla avucunda sektirir, gözü bombada, terler
     func bombTick(_ held: (lift: CGFloat, fuse: CGFloat, side: CGFloat), u: CGFloat, hop: Bool, count: Int?, now: CFTimeInterval) {
         let bombSide = held.side
-        if sleeping { wake(startle: false) }
+        if mood.sleeping { mood.wake(startle: false) }
         if state.act != nil { endAct() }
         if hop {
             sqV += 0.35; headV += 50

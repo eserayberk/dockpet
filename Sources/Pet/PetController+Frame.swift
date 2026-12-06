@@ -186,7 +186,7 @@ extension PetController {
         brainTiltV += (-150 * state.brainTilt - 8 * brainTiltV) * dt
         state.brainTilt = max(-25, min(25, state.brainTilt + brainTiltV * dt))
 
-        updateMood(now: now, dt: dt)
+        mood.update(now: now, dt: dt)
         updateAct(now: now, dt: dt)
         windows.update(now: now, dt: dt, f: &f)
         updateAnger(now: now, dt: dt, f: &f)
@@ -213,9 +213,9 @@ extension PetController {
             state.look.y += (l.y - state.look.y) * min(1, dt * 12)
         } else if state.walking {
             state.look = CGPoint(x: state.facing, y: 0.1)
-        } else if sleeping || boredSince != nil {
-            state.look.x += (boredLook.x - state.look.x) * min(1, dt * 3)
-            state.look.y += (boredLook.y - state.look.y) * min(1, dt * 3)
+        } else if mood.sleeping || mood.boredSince != nil {
+            state.look.x += (mood.boredLook.x - state.look.x) * min(1, dt * 3)
+            state.look.y += (mood.boredLook.y - state.look.y) * min(1, dt * 3)
         } else {
             let m = NSEvent.mouseLocation
             let eye = CGPoint(x: f.midX, y: f.minY + kFootPad + svgHeight(334))
@@ -335,7 +335,7 @@ extension PetController {
             chompStart = now
             brainV -= 50
         }
-        if !gChar.def.chewOpens && !state.dragging && !state.airborne && chompStart == nil && now > nextChomp && !sleeping && state.yawn < 0.01 && state.act == nil && state.anger < 0.25 {
+        if !gChar.def.chewOpens && !state.dragging && !state.airborne && chompStart == nil && now > nextChomp && !mood.sleeping && state.yawn < 0.01 && state.act == nil && state.anger < 0.25 {
             chomp(now)
         }
         if let c = chompStart {

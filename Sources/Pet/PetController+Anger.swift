@@ -1,15 +1,15 @@
 import SwiftUI
 
+enum AngerReason { case poke, shake, thrown, woken, ignored, test, hotkey }
+
 extension PetController {
     // MARK: Öfke
-
-    enum AngerReason { case poke, shake, thrown, woken, ignored, test, hotkey }
 
     /// Öfkeyi artırır; kademe atlayınca söylenir, 1'e ulaşınca patlar
     func addAnger(_ amount: CGFloat, reason: AngerReason) {
         guard rageStart == nil else { return }
         let now = CACurrentMediaTime()
-        if reason != .ignored { poke() }                  // ilgi gördü: sıkıntı/uyku biter
+        if reason != .ignored { mood.poke() }             // ilgi gördü: sıkıntı/uyku biter
         anger = min(1, anger + amount)
         lastAngerAt = now
         calmedByPet = false
@@ -120,7 +120,7 @@ extension PetController {
         // el hareketi: ~1.9 sn sürer; sürüklenince ya da uyuyunca yarıda kalır
         if let gs = gestureStart {
             let p = CGFloat((now - gs) / 1.9)
-            if p >= 1 || state.dragging || sleeping || menuIsOpen {
+            if p >= 1 || state.dragging || mood.sleeping || menuIsOpen {
                 endGesture()
             } else {
                 state.gestureP = p
@@ -132,7 +132,7 @@ extension PetController {
                 }
             }
         } else if anger > 0.55 && rageStart == nil && now > nextGesture && state.act == nil
-                    && !state.dragging && !state.airborne && !sleeping && !menuIsOpen {
+                    && !state.dragging && !state.airborne && !mood.sleeping && !menuIsOpen {
             nextGesture = now + .random(in: 3.2...5.5)
             startGesture()
         }
@@ -157,7 +157,7 @@ extension PetController {
         }
 
         // ilgisiz kalınca huysuzlaşır (gıcık kademesini geçmez)
-        if boredSince.map({ now - $0 > 60 }) ?? false, !sleeping, anger < 0.3 {
+        if mood.boredSince.map({ now - $0 > 60 }) ?? false, !mood.sleeping, anger < 0.3 {
             anger = min(0.3, anger + 0.01 * dt)
             lastAngerAt = now
             if anger >= 0.25 && !ignoredGrump {
@@ -165,7 +165,7 @@ extension PetController {
                 addAnger(0, reason: .ignored)
                 flash = (["Kimse ilgilenmiyor… 😒", "Hıh, unutuldum 😤"].randomElement()!, 0xFF8A4A, now + 2.8)
             }
-        } else if boredSince == nil {
+        } else if mood.boredSince == nil {
             ignoredGrump = false
         }
 
@@ -177,7 +177,7 @@ extension PetController {
         if hovering && speed > 25 && speed < 900 { petTime = min(1.5, petTime + dt) } else { petTime = max(0, petTime - dt * 0.8) }
         let petting = petTime > 0.35 && anger > 0.02 && rageStart == nil
         if petting {
-            lastPoke = now
+            mood.lastPoke = now
             soothe(0.3 * dt)
             if now > nextHeart {
                 nextHeart = now + .random(in: 0.25...0.45)
@@ -201,7 +201,7 @@ extension PetController {
         let target = rageStart != nil ? 1 : anger
         state.anger += (target - state.anger) * min(1, dt * 5)
         if state.anger < 0.003 { state.anger = 0 }
-        let busy = state.dragging || state.airborne || sleeping
+        let busy = state.dragging || state.airborne || mood.sleeping
         state.stomping = !busy && rageStart == nil && state.anger > 0.55
 
         guard !busy || rageStart != nil else { return }
