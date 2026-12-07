@@ -100,11 +100,12 @@ cpu() {                                              # cpu <saniye>: tek çekird
     awk -v a=$t0 -v b=$t1 -v s=$1 'BEGIN { printf "%.0f", (b - a) / s * 100 }'
 }
 
-landed() {                                           # landed <adım> <önceki y>: 8 sn içinde zemine (aynı y) iner mi
-    local i r
-    for i in {1..32}; do sleep 0.25; r=($(petrect)); [[ ${r[2]:-} == $2 ]] && break; done
+landed() {                                           # landed <adım>: 8 sn içinde bir ekranın zeminine inip durur mu
+    local i r                                        # (iki ekranda fırlatılan karakter yandaki ekrana geçip onun zeminine iner)
+    for i in {1..32}; do sleep 0.25; dbg; [[ $(fld yerde) == true ]] && break; done
     check_alive "$1" || return
-    if [[ ${r[2]:-} == $2 ]]; then ok "$1 (x ${r[1]})"; else bad "$1: zemine inmedi (y ${r[2]:-?}, beklenen $2)"; fi
+    r=($(petrect))
+    if [[ $(fld yerde) == true ]]; then ok "$1 (x ${r[1]})"; else bad "$1: zemine inmedi (y ${r[2]:-?})"; fi
 }
 
 # --- hazırlık
@@ -151,13 +152,12 @@ log "bilgi  uyurken CPU: %$(cpu 15) (tek çekirdek, 15 sn)"
 $B --mood wake; pause 1
 check_alive "uyku" && ok "uyku ve uyanma"
 
-# fizik: fırlatma ve sürükleme, sonra zemine iniş
-r=($(petrect)); floor=${r[2]}
-$B --mood throw; landed "fırlatma (sağa)" $floor
-$B --mood throwleft; landed "fırlatma (sola)" $floor
+# fizik: fırlatma ve sürükleme, sonra zemine iniş. Tutma noktası karakterin yeri (panel=): iki ekranın sınırında pencereden kayık çizilir
+$B --mood throw; landed "fırlatma (sağa)"
+$B --mood throwleft; landed "fırlatma (sola)"
 r=($(petrect)); g=$(( r[4] / 230.0 ))
-bx=$(( r[1] + r[3] / 2 )); by=$(( r[2] + r[4] - 54 * g )); dx=$(( bx > 600 ? -250 : 250 ))
-$H drag $bx $by $(( bx + dx )) $(( by - 60 )); landed "sürükle-bırak" $floor
+dbg; bx=$(( $(fld panel) + r[3] / 2 )); by=$(( r[2] + r[4] - 54 * g )); dx=$(( bx > 600 ? -250 : 250 ))
+$H drag $bx $by $(( bx + dx )) $(( by - 60 )); landed "sürükle-bırak"
 r2=($(petrect)); (( ${r2[1]:-0} != r[1] )) || bad "sürükle-bırak: pet yerinden oynamadı"
 pause 1
 
@@ -180,7 +180,7 @@ check_alive "hatırlatıcı"
 
 # dosya bırakma: resim (belge Claude'la özetlenir; resimde kendiliğinden iş yok) → bırakma paneli 352×640
 cp docs/art-bible-tuval.png $OUT/birak.png
-r=($(petrect)); bx=$(( r[1] + r[3] / 2 )); by=$(( r[2] + r[4] - 54 * g ))
+r=($(petrect)); dbg; bx=$(( $(fld panel) + r[3] / 2 )); by=$(( r[2] + r[4] - 54 * g ))
 sx=$(( bx > 600 ? bx - 330 : bx + 210 )); sy=$(( by - 40 ))
 $H dragsrc $OUT/birak.png $sx $sy 12 & helper=$!
 sleep 1.5
