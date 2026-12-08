@@ -6,18 +6,18 @@ import XCTest
 final class CompatibilityTests: XCTestCase {
     /// Ayarlardaki sıra ve ağda/ayarlarda saklanan ham değer
     func testCharacterRawValuesAndOrder() {
-        XCTAssertEqual(CharKind.allCases.map(\.rawValue), ["zombie", "blob", "aira", "komiser", "pati", "fox", "haydo", "eduardo", "bidik", "chibi", "coco", "foster", "panter"])
+        XCTAssertEqual(CharKind.allCases.map(\.rawValue), ["zombie", "blob", "aira", "komiser", "pati", "fox", "haydo", "eduardo", "bidik", "chibi", "coco", "foster", "panter", "zamazingo"])
         XCTAssertEqual(CharKind(rawValue: "yok") ?? .fallback, .zombie)
     }
 
     /// Kısayol ayarları tuhaflığın ham değeriyle saklanır
     func testQuirkRawValues() {
-        XCTAssertEqual(Set(kQuirks.keys.map(\.rawValue)), ["adjustSpecs", "bubbleGum", "bubbleSneeze", "butterfly", "caneSwing", "catStretch", "cocoCoconutBonk", "cocoFlamingo", "cocoRuffle", "earDrop", "eggGun", "flapPanic", "flyCatch", "flyKick", "fosterKick", "groom", "groundPeck", "hatTip", "heartCatch", "hornPolish", "howl", "layEgg", "panterHatPolish", "panterSmugSwish", "panterTongueLick", "pounce", "purr", "pushUps", "quickDraw", "ribbonTidy", "salute", "scan", "shyBow", "sirenTest", "sneeze", "snuffle", "split", "starPolish", "tailChase", "tailTuck", "twirl", "yeehaw"])
+        XCTAssertEqual(Set(kQuirks.keys.map(\.rawValue)), ["adjustSpecs", "bubbleGum", "bubbleSneeze", "butterfly", "caneSwing", "catStretch", "cocoCoconutBonk", "cocoFlamingo", "cocoRuffle", "earDrop", "eggGun", "flapPanic", "flyCatch", "flyKick", "fosterKick", "groom", "groundPeck", "hatFix", "hatTip", "heartCatch", "hornPolish", "howl", "layEgg", "lensPeek", "panterHatPolish", "panterSmugSwish", "panterTongueLick", "photoSnap", "pounce", "purr", "pushUps", "quickDraw", "ribbonTidy", "salute", "scan", "shyBow", "sirenTest", "sneeze", "snuffle", "split", "starPolish", "susLook", "tailChase", "tailTuck", "twirl", "yeehaw"])
     }
 
     /// Ziyaret mesajında `act`/`move` olarak gider
     func testVisitActionRawValues() {
-        XCTAssertEqual(Set(VisitAction.allCases.map(\.rawValue)), ["bakaBaka", "bearHug", "bite", "bomb", "boo", "caneSwing", "coconutThrow", "dance", "eggBarrage", "eggToss", "fanCool", "finger", "fist", "flies", "flyKick", "foam", "fosterKick", "freeze", "giantHeart", "gift", "heart", "highFive", "hornBump", "hug", "jelly", "lasso", "nah", "panterHat", "peck", "pie", "pinkify", "poke", "rub", "slap", "snowDive", "sprinkle", "tailTickle", "tantrum", "ticket", "tongueLick", "wave", "yarnRoll"])
+        XCTAssertEqual(Set(VisitAction.allCases.map(\.rawValue)), ["bakaBaka", "bearHug", "bite", "bomb", "boo", "caneSwing", "coconutThrow", "dance", "eggBarrage", "eggToss", "fanCool", "finger", "fist", "flies", "flyKick", "foam", "fosterKick", "freeze", "giantHeart", "gift", "heart", "highFive", "hornBump", "hug", "jelly", "lasso", "magnifyInspect", "nah", "panterHat", "peck", "photoSnap", "pie", "pinkify", "poke", "rub", "slap", "snowDive", "sprinkle", "tailTickle", "tantrum", "ticket", "tongueLick", "wave", "yarnRoll"])
     }
 
     func testHostMarkRawValues() {
