@@ -13,6 +13,9 @@ final class BasketModel: ObservableObject {
     @Published var close: CGFloat = 0
     @Published var closeHover = false
     @Published var spin: CGFloat = 0
+    @Published var juggle = false                   // top sektirme: topun üstünde seri ve rekor
+    @Published var streak = 0
+    @Published var best = 0
 }
 
 /// Potaya göre nokta (1×, çember merkezi, y yukarı) → pota penceresi (y aşağı)
@@ -86,10 +89,14 @@ func drawHoopFront(_ g: GraphicsContext, k: CGFloat, score: Int, swish: CGFloat,
     g.draw(digits, at: sc, anchor: .center)
 
     // kapatma düğmesi: fare yaklaşınca belirir, potanın biraz uzağında
+    drawGameClose(g, at: basketPt(BasketGame.close.x, BasketGame.close.y, k: k), k: k, shown: close, hover: closeHover)
+}
+
+/// Oyunun kapatma düğmesi (`shown` 0…1 ile belirir)
+func drawGameClose(_ g: GraphicsContext, at cp: CGPoint, k: CGFloat, shown close: CGFloat, hover closeHover: Bool) {
     guard close > 0.01 else { return }
     var cg = g
     cg.opacity = Double(close)
-    let cp = basketPt(BasketGame.close.x, BasketGame.close.y, k: k)
     let r = BasketGame.closeR * k * (0.6 + 0.4 * close) * (closeHover ? 1.12 : 1)
     let circle = Path(ellipseIn: CGRect(x: cp.x - r, y: cp.y - r, width: r * 2, height: r * 2))
     var sh = cg
@@ -136,7 +143,35 @@ struct HoopFrontView: View {
     var body: some View { Canvas { g, _ in drawHoopFront(g, k: m.k, score: m.score, swish: m.swish, t: m.t, close: m.close, closeHover: m.closeHover) } }
 }
 
+/// Top penceresine göre nokta (1×, top merkezi, y yukarı) → pencere (y aşağı)
+func ballRigPt(_ x: CGFloat, _ y: CGFloat, k: CGFloat) -> CGPoint {
+    pt((x - BasketGame.ballRig.minX) * k, (BasketGame.ballRig.maxY - y) * k)
+}
+
+/// Top sektirme: topun üstünde seri (büyük) ve rekor (küçük)
+func drawJuggleCounter(_ g: GraphicsContext, k: CGFloat, streak: Int, best: Int) {
+    let c = ballRigPt(BasketGame.juggleCounter.x, BasketGame.juggleCounter.y, k: k)
+    let num = g.resolve(Text("\(streak)").font(.system(size: 20 * k, weight: .heavy, design: .rounded)).foregroundColor(hex(0xFFB547)))
+    let rec = g.resolve(Text("rekor \(best)").font(.system(size: 9.5 * k, weight: .bold, design: .rounded)).foregroundColor(.white.opacity(0.8)))
+    let w = max(num.measure(in: CGSize(width: 200, height: 60)).width, rec.measure(in: CGSize(width: 200, height: 60)).width) + 18 * k
+    let box = Path(roundedRect: CGRect(x: c.x - w / 2, y: c.y - 19 * k, width: w, height: 38 * k), cornerRadius: 10 * k)
+    var sh = g
+    sh.addFilter(.shadow(color: .black.opacity(0.35), radius: 3 * k, x: 0, y: 1.5 * k))
+    sh.fill(box, with: .color(hex(0x1E1A2E, 0.92)))
+    g.stroke(box, with: .color(hex(0xE8572A)), lineWidth: 1.6 * k)
+    g.draw(num, at: pt(c.x, c.y - 5 * k), anchor: .center)
+    g.draw(rec, at: pt(c.x, c.y + 11 * k), anchor: .center)
+}
+
 struct BasketballView: View {
     @ObservedObject var m: BasketModel
-    var body: some View { Canvas { g, size in drawBasketball(g, at: pt(size.width / 2, size.height / 2), k: m.k, spin: m.spin) } }
+    var body: some View {
+        Canvas { g, _ in
+            if m.juggle {
+                drawJuggleCounter(g, k: m.k, streak: m.streak, best: m.best)
+                drawGameClose(g, at: ballRigPt(BasketGame.juggleClose.x, BasketGame.juggleClose.y, k: m.k), k: m.k, shown: m.close, hover: m.closeHover)
+            }
+            drawBasketball(g, at: ballRigPt(0, 0, k: m.k), k: m.k, spin: m.spin)
+        }
+    }
 }

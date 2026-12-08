@@ -1,17 +1,15 @@
 import SwiftUI
 
-// MARK: - Oyunlar: panel ve basketbol (kuralları BasketGame'de; burada pencereler, fare ve görsel tepkiler)
+// MARK: - Oyunlar: panel, basketbol ve top sektirme (kuralları BasketGame'de; burada pencereler, fare ve görsel tepkiler)
 
 extension PetController {
     func openGames() {
-        gamesModel.running = basket.on ? [.basketball] : []
+        gamesModel.running = basket.on ? [basket.game] : []
         gamesModel.onClose = { [weak self] in self?.popups.close(.games) }
         gamesModel.onPick = { [weak self] g in
             guard let self else { return }
             self.popups.close(.games)
-            switch g {
-            case .basketball: self.basket.start(near: self.petFrame)
-            }
+            self.basket.start(g, near: self.petFrame)                 // açık başka oyun kapanır
         }
         popups.open(.games, card: gamesModel) { NSHostingView(rootView: GamesView(m: gamesModel)) }
     }
@@ -50,16 +48,17 @@ extension PetController {
         guard basket.on, basketPanels.count == 3 else { return }
         let k = basket.k, rig = BasketGame.rig, h = basket.hoop
         let rigFrame = NSRect(x: h.x + rig.minX * k, y: h.y + rig.minY * k, width: rig.width * k, height: rig.height * k)
-        let br = (BasketGame.ballR + 5) * k
-        let ballFrame = NSRect(x: basket.ball.x - br, y: basket.ball.y - br, width: br * 2, height: br * 2)
+        let br = BasketGame.ballRig, b = basket.ball
+        let ballFrame = NSRect(x: b.x + br.minX * k, y: b.y + br.minY * k, width: br.width * k, height: br.height * k)
         for (p, f) in zip(basketPanels, [rigFrame, ballFrame, rigFrame]) where p.frame != f { p.setFrame(f, display: false) }
         let m = NSEvent.mouseLocation
         let onClose = basket.hitsClose(m)
         let holdingHoop: Bool = { if case .hoop = basket.held { return true }; return false }()
         let holdingBall: Bool = { if case .ball = basket.held { return true }; return false }()
         // karakter filedeyse üstüne basılınca o tutulsun: ön pencere tıklamayı karakterin penceresine geçirir
-        let front = holdingHoop || onClose || (basket.hitsHoop(m) && !MainActor.assumeIsolated { petPixelHit(m) })
-        let catches = [false, holdingBall || basket.hitsBall(m), front]
+        let juggle = basket.game == .juggle
+        let front = !juggle && (holdingHoop || onClose || (basket.hitsHoop(m) && !MainActor.assumeIsolated { petPixelHit(m) }))
+        let catches = [false, holdingBall || basket.hitsBall(m) || (juggle && onClose), front]
         for (p, c) in zip(basketPanels, catches) where p.ignoresMouseEvents == c { p.ignoresMouseEvents = !c }
         let bm = basketModel
         if bm.k != k { bm.k = k }
@@ -69,6 +68,9 @@ extension PetController {
         if abs(bm.close - basket.closeShown) > 0.001 { bm.close = basket.closeShown }
         if bm.closeHover != onClose { bm.closeHover = onClose }
         if abs(bm.spin - basket.spin) > 0.01 { bm.spin = basket.spin }
+        if bm.juggle != juggle { bm.juggle = juggle }
+        if bm.streak != basket.streak { bm.streak = basket.streak }
+        if bm.best != basket.best { bm.best = basket.best }
     }
 
     func basketMouse(_ phase: Int) {
@@ -113,14 +115,19 @@ extension PetController: BasketHost {
             makeBasketPanels()
             placeBasket()
             let (back, ball, front) = (basketPanels[0], basketPanels[1], basketPanels[2])
+            brainV -= 220; sqV += 1.2
+            if basket.game == .juggle {
+                ball.order(.above, relativeTo: panel.windowNumber)       // sektirilen top karakterin önünde: hep tıklanabilsin
+                infoFlash("Top sektirme! Düşen topa tıkla ⚽️", 0xFF8A3D, now + 2.4)
+                return
+            }
             ball.order(.below, relativeTo: panel.windowNumber)
             back.order(.below, relativeTo: ball.windowNumber)
             front.orderFrontRegardless()
-            brainV -= 220; sqV += 1.2
             infoFlash("Basketbol! Topu potaya at 🏀", 0xFF8A3D, now + 2.4)
-        case .stopped(let hoop, let ball):
+        case .stopped(let points):
             basketPanels.forEach { $0.orderOut(nil) }
-            for p in [pt(hoop.x, hoop.y + 30 * basket.k), ball] {
+            for p in points {
                 burst(.spark, at: p, count: 10, speed: 40...130, life: 0.3...0.6, size: 3...5, colors: [0xFF8A3D, 0xFFB547, 0xFFF3A0], wide: true)
             }
         case .score(let at, let score):
@@ -137,6 +144,24 @@ extension PetController: BasketHost {
             burst(.spark, at: at, count: 8, speed: 40...120, life: 0.3...0.6, size: 3...5, colors: [0xFFFFFF, 0xFFB547], wide: true)
             sqV += 1.5; headV += 120; brainV -= 300
             flash = ("Fileye takıldım! Çıkar beni!", 0xFF8A3D, now + 2.6)
+        case .kick(let at, let count):
+            burst(.spark, at: pt(at.x, at.y - BasketGame.ballR * basket.k), count: 4, speed: 30...90, life: 0.2...0.4, size: 2...3.5,
+                  colors: [0xFFB547, 0xFFF3A0], wide: true)
+            guard outgoing == nil, !state.dragging else { return }
+            beginReaction(look: CGPoint(x: at.x > petFrame.midX ? 0.8 : -0.8, y: -0.6), mouth: 1.1, for: 0.8)   // topu izler
+            if count % 10 == 0 {
+                brainV -= 240; sqV += 1.2
+                infoFlash("\(count)! 🔥", 0xFFB547, now + 1.2)
+            }
+        case .miss(let count, let best, let record):
+            guard outgoing == nil, !state.dragging else { return }
+            if record {
+                brainV -= 300; sqV += 1.6; headV -= 90
+                infoFlash("Yeni rekor: \(count)! 🏆", 0xFFB547, now + 2.4)
+            } else {
+                sqV += 0.8
+                infoFlash("Düştü! \(count) · rekor \(best)", 0xFF8A3D, now + 2)
+            }
         }
     }
 }
