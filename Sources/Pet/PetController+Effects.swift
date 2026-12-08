@@ -58,7 +58,11 @@ extension PetController {
             let host = NSHostingView(rootView: FxView(state: state, clock: fxClock))
             host.frame = NSRect(origin: .zero, size: scr.frame.size)
             host.autoresizingMask = [.width, .height]
-            p.contentView = host
+            let catcher = BasketMouseView(frame: host.frame)            // balon patlatmada balona tıklama (katman yalnız o an tıklama alır)
+            catcher.controller = self
+            catcher.autoresizesSubviews = true
+            catcher.addSubview(host)
+            p.contentView = catcher
             fxHost = host
             host.displayLink(target: self, selector: #selector(fxTick)).add(to: .main, forMode: .common)
         }

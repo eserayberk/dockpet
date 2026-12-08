@@ -3,19 +3,20 @@ import SwiftUI
 // MARK: - Oyunlar paneli (radyal menü › Oyunlar): oyunlar karakter paneli gibi 3 sütunlu ızgarada
 
 enum GameKind: CaseIterable {
-    case basketball, juggle, balloons
+    case basketball, juggle, balloons, typing
 
     var title: String {
         switch self {
         case .basketball: return "Basketbol"
         case .juggle: return "Top sektirme"
         case .balloons: return "Balon patlatma"
+        case .typing: return "Hızlı yazma"
         }
     }
 }
 
 let kGamesCardWidth: CGFloat = 292
-func gamesWindowSize() -> CGSize { CGSize(width: kGamesCardWidth + kCardPad * 2, height: 300) }
+func gamesWindowSize() -> CGSize { CGSize(width: kGamesCardWidth + kCardPad * 2, height: 420) }
 
 final class GamesModel: ObservableObject {
     @Published var shown = false
@@ -103,7 +104,7 @@ struct GameChip: View {
                             arcs.move(to: pt(size.width / 2 - CGFloat(w), y)); arcs.addQuadCurve(to: pt(size.width / 2 + CGFloat(w), y), control: pt(size.width / 2, y - 10))
                         }
                         g.stroke(arcs, with: .color(.white.opacity(0.35)), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [3, 4]))
-                        drawBasketball(g, at: pt(size.width / 2, size.height - 38), k: 0.6, spin: hover ? 1.2 : 0.3)
+                        drawFootball(g, at: pt(size.width / 2, size.height - 38), k: 0.6, spin: hover ? 1.2 : 0.3)
                         var c = g
                         c.translateBy(x: size.width / 2 - ballRigPt(0, 0, k: 0.6).x, y: 4 - ballRigPt(0, BasketGame.juggleCounter.y + 19, k: 0.6).y)
                         drawJuggleCounter(c, k: 0.6, streak: 12, best: 34)
@@ -111,7 +112,26 @@ struct GameChip: View {
                         drawBalloon(g, at: pt(size.width / 2 - 16, 26), r: 13, color: 0xFF5A5F, sway: 0.4)
                         drawBalloon(g, at: pt(size.width / 2 + 18, 18), r: 9, color: 0x5AC8FA, sway: -0.5)
                         drawBalloon(g, at: pt(size.width / 2 + 6, 44), r: 11, color: 0x9BE04A, sway: 0.2)
-                        drawBasketball(g, at: pt(size.width / 2 - 20, size.height - 14), k: 0.42, spin: hover ? 1.2 : 0.3)
+                        // tıklayan imleç
+                        var arrow = g
+                        arrow.translateBy(x: size.width / 2 - 6, y: 52)
+                        var cur = Path()
+                        cur.move(to: .zero); cur.addLine(to: pt(0, 18)); cur.addLine(to: pt(5, 13)); cur.addLine(to: pt(9, 21))
+                        cur.addLine(to: pt(12, 20)); cur.addLine(to: pt(8, 12)); cur.addLine(to: pt(14, 12)); cur.closeSubpath()
+                        arrow.fill(cur, with: .color(.white))
+                        arrow.stroke(cur, with: .color(hex(0x1E1A2E)), lineWidth: 1.2)
+                    case .typing:
+                        // metin: yazılan parlak, kalanı sönük, kırmızı imleç
+                        let f = Font.system(size: 11, weight: .medium, design: .monospaced)
+                        for (i, (done, rest)) in [("Az ", "olsun,"), ("", "öz olsun."), ("", "Söz gümüş")].enumerated() {
+                            let y = 24 + CGFloat(i) * 18
+                            let tx = Text(done).foregroundColor(.white) + Text(rest).foregroundColor(.white.opacity(i == 2 ? 0.18 : 0.38))
+                            g.draw(g.resolve(tx.font(f)), at: pt(10, y), anchor: .leading)
+                            if i == 0 {
+                                let w = g.resolve(Text(done).font(f)).measure(in: CGSize(width: 200, height: 20)).width
+                                g.fill(Path(roundedRect: CGRect(x: 10 + w, y: y - 7, width: 1.8, height: 14), cornerRadius: 0.9), with: .color(hex(0xFF5A4A)))
+                            }
+                        }
                     }
                 }
                 .frame(width: 80, height: 84)

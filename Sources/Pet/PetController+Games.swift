@@ -1,6 +1,7 @@
 import SwiftUI
 
-// MARK: - Oyunlar: panel, basketbol, top sektirme ve balon patlatma (kuralları BasketGame'de; burada pencereler, fare ve görsel tepkiler)
+// MARK: - Oyunlar: panel, top oyunları (BasketGame) ve hızlı yazma (TypeRunner); kuralları onlarda, burada pencereler,
+// fare, klavye ve görsel tepkiler
 
 extension PetController {
     func openGames() {
@@ -9,9 +10,47 @@ extension PetController {
         gamesModel.onPick = { [weak self] g in
             guard let self else { return }
             self.popups.close(.games)
+            if g == .typing { self.basket.stop(); self.openTyping(); return }
             self.basket.start(g, near: self.petFrame)                 // açık başka oyun kapanır
         }
         popups.open(.games, card: gamesModel) { NSHostingView(rootView: GamesView(m: gamesModel)) }
+    }
+
+    /// Hızlı yazma kartı: karakterin tepesinde açılır, klavyeyi o alır (yazılanlar başka uygulamaya gitmez). Kapanınca oyun biter
+    func openTyping() {
+        let keys = TypingKeyView()
+        keys.onKey = { [weak self] e in self?.typingKey(e) }
+        popups.open(.typing, card: typingModel) {
+            let host = NSHostingView(rootView: TypingView(m: typingModel))
+            host.autoresizingMask = [.width, .height]
+            keys.autoresizesSubviews = true
+            keys.addSubview(host)
+            return keys
+        }
+        (popups.window(.typing) as? NSWindow)?.makeFirstResponder(keys)
+        typing.start(now: CACurrentMediaTime())
+    }
+
+    /// Esc kartı kapatır; oyun bittiyse boşluk ya da Enter yeniden başlatır; gerisi harf
+    func typingKey(_ e: NSEvent) {
+        let now = CACurrentMediaTime()
+        if e.keyCode == 53 { popups.close(.typing); return }
+        if typing.over {
+            if [49, 36, 76].contains(e.keyCode) { typing.start(now: now) }
+            return
+        }
+        guard !e.modifierFlags.contains(.command) else { return }
+        // yalnız yazılabilir karakterler: Enter, sekme, silme ve ok tuşları harf sayılmaz
+        let s = (e.characters ?? "").filter { $0.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value != 0x7F && !(0xF700...0xF8FF).contains($0.value) } }
+        if !s.isEmpty { typing.type(s, now: now) }
+    }
+
+    /// Hızlı yazma sürerken karakter yerinde koşar; takipçi hızlandıkça adımları da hızlanır
+    func runInPlace(dt: CGFloat) {
+        guard typing.busy else { return }
+        state.walking = true
+        state.facing = 1
+        state.walkPhase += dt * (6 + CGFloat(typing.cps) * 3)
     }
 
     /// Pota ve topun pencereleri: arkada pano, ortada top, önde file/sayaç/düğme. Karakter penceresi topla ön pencerenin
@@ -56,9 +95,9 @@ extension PetController {
         let holdingHoop: Bool = { if case .hoop = basket.held { return true }; return false }()
         let holdingBall: Bool = { if case .ball = basket.held { return true }; return false }()
         // karakter filedeyse üstüne basılınca o tutulsun: ön pencere tıklamayı karakterin penceresine geçirir
-        let juggle = basket.game == .juggle, hoopless = basket.game != .basketball
+        let juggle = basket.game == .juggle, hoopless = basket.game != .basketball, balloons = basket.game == .balloons
         let front = !hoopless && (holdingHoop || onClose || (basket.hitsHoop(m) && !MainActor.assumeIsolated { petPixelHit(m) }))
-        let catches = [false, holdingBall || basket.hitsBall(m) || (hoopless && onClose), front]
+        let catches = [false, !balloons && (holdingBall || basket.hitsBall(m) || (hoopless && onClose)), front]
         for (p, c) in zip(basketPanels, catches) where p.ignoresMouseEvents == c { p.ignoresMouseEvents = !c }
         let bm = basketModel
         if bm.k != k { bm.k = k }
@@ -70,12 +109,14 @@ extension PetController {
         if abs(bm.spin - basket.spin) > 0.01 { bm.spin = basket.spin }
         if bm.juggle != juggle { bm.juggle = juggle }
         if bm.ballClose != hoopless { bm.ballClose = hoopless }
-        // balonlar ve gösterge tam ekran katmanında
-        if basket.game == .balloons {
+        // balonlar, gösterge ve düğme tam ekran katmanında; katman tıklamayı yalnız onların üstünde alır
+        if balloons {
             if state.balloons != basket.balloons { state.balloons = basket.balloons }
             let hud = basket.balloonHUD
             if state.balloonHUD != hud { state.balloonHUD = hud }
             if !fxShown { showFxLayer() }
+            let fxCatch = basket.balloonIndex(at: m) != nil || onClose || (basket.roundOver && basket.hitsHUD(m))
+            if let fp = fxPanel, fp.ignoresMouseEvents == fxCatch { fp.ignoresMouseEvents = !fxCatch }
         }
         if bm.streak != basket.streak { bm.streak = basket.streak }
         if bm.best != basket.best { bm.best = basket.best }
@@ -124,10 +165,15 @@ extension PetController: BasketHost {
             placeBasket()
             let (back, ball, front) = (basketPanels[0], basketPanels[1], basketPanels[2])
             brainV -= 220; sqV += 1.2
-            if basket.game != .basketball {
+            if basket.game == .balloons {                                  // top yok: balonlar tam ekran katmanında
+                basketPanels.forEach { $0.orderOut(nil) }
+                infoFlash("Balon patlat! Balonlara tıkla, 60 saniye 🎈", 0xFF8A3D, now + 2.6)
+                return
+            }
+            if basket.game == .juggle {
+                back.orderOut(nil); front.orderOut(nil)
                 ball.order(.above, relativeTo: panel.windowNumber)       // top karakterin önünde: hep tıklanabilsin
-                infoFlash(basket.game == .juggle ? "Top sektirme! Düşen topa tıkla ⚽️" : "Balon patlat! Topu balonlara at, 60 saniye 🎈",
-                          0xFF8A3D, now + 2.6)
+                infoFlash("Top sektirme! Düşen topa tıkla ⚽️", 0xFF8A3D, now + 2.6)
                 return
             }
             ball.order(.below, relativeTo: panel.windowNumber)
@@ -138,6 +184,7 @@ extension PetController: BasketHost {
             basketPanels.forEach { $0.orderOut(nil) }
             state.balloons = []
             state.balloonHUD = nil
+            fxPanel?.ignoresMouseEvents = true
             for p in points {
                 burst(.spark, at: p, count: 10, speed: 40...130, life: 0.3...0.6, size: 3...5, colors: [0xFF8A3D, 0xFFB547, 0xFFF3A0], wide: true)
             }
@@ -185,6 +232,24 @@ extension PetController: BasketHost {
                 sqV += 0.8
                 infoFlash("Düştü! \(count) · rekor \(best)", 0xFF8A3D, now + 2)
             }
+        }
+    }
+}
+
+extension PetController: TypeRunnerHost {
+    /// Kart her şeyi yazar; karakter yalnız gövdesiyle tepki verir (balonu kartın arkasında kalırdı)
+    func runnerCue(_ c: TypeRunnerCue, now: CFTimeInterval) {
+        switch c {
+        case .started:
+            brainV -= 200; sqV += 1
+        case .word(let done):
+            headV -= 40
+            if done % 10 == 0 { brainV -= 240; sqV += 1.2 }
+        case .wrong:
+            sqV += 0.4
+        case .over:
+            dizzyUntil = now + 2.4
+            sqV += 2; headV += 150; brainV -= 300
         }
     }
 }

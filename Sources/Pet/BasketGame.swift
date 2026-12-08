@@ -9,7 +9,7 @@ enum BasketCue: Equatable {
     case petStuck(at: CGPoint)                      // karakter potaya atıldı, fileye takıldı
     case kick(at: CGPoint, count: Int)              // top sektirme: düşen topa vuruldu, seri `count`
     case miss(count: Int, best: Int, record: Bool)  // top sektirme: top yere düştü, seri bitti (`record`: yeni rekor)
-    case pop(at: CGPoint, points: Int, color: UInt32)   // balon patlatma: atılan top balonu patlattı
+    case pop(at: CGPoint, points: Int, color: UInt32)   // balon patlatma: tıklanan balon patladı
     case roundOver(score: Int, best: Int, record: Bool) // balon patlatma: süre bitti
 }
 
@@ -20,10 +20,11 @@ struct Balloon: Equatable {
     var p: CGPoint { pt(x0 + sin(age * 1.4 + phase) * r * 0.7, y) }
 }
 
-/// Balon patlatma: ekranın üst ortasındaki gösterge
+/// Balon patlatma: ekranın üst ortasındaki gösterge ve yanındaki kapatma düğmesi (ekran koordinatı)
 struct BalloonHUD: Equatable {
-    let at: CGPoint                                 // ekran koordinatı (ortası)
+    let at: CGPoint
     let time: Int, score: Int, best: Int, over: Bool
+    var closeAt: CGPoint = .zero, close: CGFloat = 0, closeHover = false
 }
 
 /// Basketbolun karakterden istedikleri: ekran, karakterin hâli ve görsel etkiler. `PetController` sağlar
@@ -44,8 +45,9 @@ protocol BasketHost: AnyObject {
 ///   fileye takılır, tutulup çekilince kurtulur.
 /// - Top sektirme: düşen topa tıklayınca top yukarı fırlar, topun neresine vurulduysa öbür yana kayar; yükselen topa
 ///   vurulmaz. Top yere düşene kadar vuruşlar sayılır, en iyi seri saklanır. Seri uzadıkça top daha hızlı düşer.
-/// - Balon patlatma: 60 saniyelik tur. Dock'tan farklı hız ve boyda balonlar yükselir; atılan top değdiği balonu patlatır
-///   (büyük 1, küçük ve hızlı 2 puan). Tutulan top patlatmaz. Süre bitince en iyi tur saklanır; top yeniden atılınca yeni tur.
+/// - Balon patlatma: 60 saniyelik tur. Dock'tan farklı hız ve boyda balonlar yükselir, tıklanan balon patlar (büyük 1,
+///   küçük ve hızlı 2 puan); tur ilerledikçe balonlar sıklaşır ve hızlanır. Süre bitince en iyi tur saklanır; göstergeye
+///   tıklayınca yeni tur. Top yok: tam ekran katmanı tıklamayı yalnız balonun, göstergenin ve düğmenin üstünde alır.
 /// Pota ve top ekran koordinatındadır (Cocoa, y yukarı), ölçüleri 1× boyutta nokta; karakterle birlikte büyür (`k`).
 /// Pencereler ve çizim ev sahibinde (`PetController+Games`).
 final class BasketGame {
@@ -86,7 +88,6 @@ final class BasketGame {
     private(set) var roundOver = false
     private(set) var balloonBest: Int               // balon patlatma: en iyi tur (ayarda saklanır)
     private var nextBalloon: CFTimeInterval = 0
-    private var playerThrew = false                 // balon patlatma: top oyuncunun atışıyla uçuyor (durunca biter)
     var random: (ClosedRange<CGFloat>) -> CGFloat = { .random(in: $0) }
 
     enum Held: Equatable { case hoop(CGVector), ball(CGVector) }
@@ -109,9 +110,30 @@ final class BasketGame {
 
     /// Balon patlatma göstergesi: ekranın üst ortasında; oyun başka ya da kapalıysa nil
     var balloonHUD: BalloonHUD? {
-        guard on, game == .balloons, let h = host else { return nil }
-        let v = h.basketScreen(for: ball).visible
-        return BalloonHUD(at: pt(v.midX, v.maxY - 34 * k), time: Int(timeLeft.rounded(.up)), score: score, best: balloonBest, over: roundOver)
+        guard on, game == .balloons else { return nil }
+        let m = mouseLocation()
+        return BalloonHUD(at: hudCenter, time: Int(timeLeft.rounded(.up)), score: score, best: balloonBest, over: roundOver,
+                          closeAt: closePoint, close: closeShown, closeHover: hitsClose(m))
+    }
+
+    /// Balon patlatmada oyunun yeri `ball`'dur (top çizilmez): ekranı ve göstergeyi o belirler
+    private var hudCenter: CGPoint {
+        let v = host?.basketScreen(for: ball).visible ?? .zero
+        return pt(v.midX, v.maxY - 34)
+    }
+
+    func hitsHUD(_ p: CGPoint) -> Bool {
+        on && game == .balloons && abs(p.x - hudCenter.x) < 160 && abs(p.y - hudCenter.y) < 30
+    }
+
+    /// Tıklanan noktadaki balon (öndeki, yani en son doğan önce)
+    func balloonIndex(at p: CGPoint) -> Int? {
+        guard on, game == .balloons, !roundOver else { return nil }
+        return balloons.indices.reversed().first { i in
+            let b = balloons[i], c = b.p
+            let dx = (p.x - c.x) / b.r, dy = (p.y - c.y) / (b.r * 1.15)
+            return dx * dx + dy * dy < 1.15
+        }
     }
 
     // MARK: Aç / kapat
@@ -119,7 +141,7 @@ final class BasketGame {
     /// `g`'yi açar (açık başka oyun kapanır). Basketbol: pota karakterin geniş tarafında, ekranın ortalarında; top karakterin
     /// yanından zıplayarak çıkar. Top sektirme: top karakterin yanında, havaya atılmış olarak çıkar
     func start(_ g: GameKind = .basketball, near pet: NSRect) {
-        guard !(on && game == g), let h = host else { return }
+        guard g != .typing, !(on && game == g), let h = host else { return }        // hızlı yazma top oyunu değil: TypeRunner
         if on { stop() }
         let scr = h.basketScreen(for: pt(pet.midX, pet.minY))
         let v = scr.visible
@@ -135,10 +157,12 @@ final class BasketGame {
             ball = clampBall(pt(pet.midX + side * 110 * k, pet.minY + kFootPad + 170 * k))
             ballV = CGVector(dx: 0, dy: 260 * k)
         case .balloons:
-            ball = pt(pet.midX + side * 95 * k, v.minY + Self.ballR * k)
-            ballV = CGVector(dx: side * 60 * k, dy: 420 * k)
+            ball = pt(pet.midX, v.minY)                                     // çizilmez: oyunun ekranını belirler
+            ballV = .zero
+        case .typing:
+            break
         }
-        spin = 0; swish = 0; closeShown = 0; petStuck = false; held = nil; prevChest = nil; streak = 0; playerThrew = false
+        spin = 0; swish = 0; closeShown = 0; petStuck = false; held = nil; prevChest = nil; streak = 0
         score = 0; balloons = []; newRound()
         h.basketCue(.started, now: clock())
     }
@@ -151,15 +175,18 @@ final class BasketGame {
         petStuck = false
         streak = 0
         balloons = []
-        host?.basketCue(.stopped(at: game == .basketball ? [pt(hoop.x, hoop.y + 30 * k), ball] : [ball]), now: clock())
+        host?.basketCue(.stopped(at: game == .basketball ? [pt(hoop.x, hoop.y + 30 * k), ball] : game == .juggle ? [ball] : []), now: clock())
     }
 
     // MARK: Fare
 
-    /// Kapatma düğmesinin yeri: basketbolda panonun sağ üstü, top sektirmede yerdeki topun sağ üstü
+    /// Kapatma düğmesinin yeri: basketbolda panonun sağ üstü, top sektirmede yerdeki topun sağ üstü, balonlarda göstergenin sağı
     var closePoint: CGPoint {
-        game == .basketball ? pt(hoop.x + Self.close.x * k, hoop.y + Self.close.y * k)
-            : pt(ball.x + Self.juggleClose.x * k, ball.y + Self.juggleClose.y * k)
+        switch game {
+        case .basketball: return pt(hoop.x + Self.close.x * k, hoop.y + Self.close.y * k)
+        case .balloons: return pt(hudCenter.x + 182, hudCenter.y)
+        case .juggle, .typing: return pt(ball.x + Self.juggleClose.x * k, ball.y + Self.juggleClose.y * k)
+        }
     }
 
     func hitsClose(_ p: CGPoint) -> Bool {
@@ -173,19 +200,30 @@ final class BasketGame {
             || CGRect(x: -26, y: 74, width: 52, height: 30).contains(q)
     }
 
-    func hitsBall(_ p: CGPoint) -> Bool { on && hypot(p.x - ball.x, p.y - ball.y) < (Self.ballR + 5) * k }
+    func hitsBall(_ p: CGPoint) -> Bool { on && game != .balloons && hypot(p.x - ball.x, p.y - ball.y) < (Self.ballR + 5) * k }
 
     /// Basıldı: kapatma düğmesi oyunu bitirir, top ya da pota tutulur. Bir şeye denk geldiyse true
     @discardableResult
     func press(at p: CGPoint) -> Bool {
         if hitsClose(p) { stop(); return true }
+        if game == .balloons {
+            if roundOver {                                                    // süre bitti: göstergeye tıklayınca yeni tur
+                guard hitsHUD(p) else { return false }
+                score = 0; balloons = []; newRound()
+                return true
+            }
+            guard let i = balloonIndex(at: p) else { return false }
+            let b = balloons.remove(at: i)
+            score += b.points
+            host?.basketCue(.pop(at: b.p, points: b.points, color: b.color), now: clock())
+            return true
+        }
         if game == .juggle {
             guard hitsBall(p) else { return false }
             kick(at: p)
             return true
         }
         if hitsBall(p) {
-            if game == .balloons && roundOver { score = 0; newRound() }       // süre bittiyse top yeniden tutulunca yeni tur
             held = .ball(CGVector(dx: ball.x - p.x, dy: ball.y - p.y))
             ballV = .zero
             samples = [(clock(), p)]
@@ -225,7 +263,6 @@ final class BasketGame {
         }
         if ballV == .zero { ballV = CGVector(dx: 0, dy: -1) }                 // havada bırakıldıysa düşsün
         samples = []
-        playerThrew = true
     }
 
     private func newRound() {
@@ -250,10 +287,14 @@ final class BasketGame {
         guard on, host != nil else { return }
         swish = max(0, swish - dt / 0.7)
         let m = mouseLocation()
-        let near = game == .basketball ? held != nil || hitsHoop(m) || hypot(m.x - hoop.x, m.y - (hoop.y + 40 * k)) < 150 * k
-            : ballV == .zero && hypot(m.x - ball.x, m.y - ball.y) < 110 * k            // top sektirmede düğme yalnız top yerdeyken
+        let near: Bool
+        switch game {
+        case .basketball: near = held != nil || hitsHoop(m) || hypot(m.x - hoop.x, m.y - (hoop.y + 40 * k)) < 150 * k
+        case .balloons: near = hypot(m.x - (hudCenter.x + 90), m.y - hudCenter.y) < 200                   // göstergenin yanında
+        case .juggle, .typing: near = ballV == .zero && hypot(m.x - ball.x, m.y - ball.y) < 110 * k       // top yerdeyken
+        }
         closeShown = near ? min(1, closeShown + dt / 0.18) : max(0, closeShown - dt / 0.3)
-        if case .ball = held {} else { moveBall(now: now, dt: dt) }        // pota taşınırken top uçmaya devam eder
+        if case .ball = held {} else if game != .balloons { moveBall(now: now, dt: dt) }    // pota taşınırken top uçmaya devam eder
         if game == .basketball { catchPet(now: now, f: &f) }
         if game == .balloons { moveBalloons(now: now, dt: dt) }
     }
@@ -307,7 +348,7 @@ final class BasketGame {
         spin -= (ball.x - prev.x) / r
     }
 
-    /// Balon patlatma: süre akar, balonlar doğar ve yükselir, atılan topa değen patlar, ekranın tepesinden çıkan kaybolur
+    /// Balon patlatma: süre akar, balonlar doğar ve yükselir (tur ilerledikçe sıklaşır ve hızlanır), tepeden çıkan kaybolur
     private func moveBalloons(now: CFTimeInterval, dt: CGFloat) {
         guard let h = host else { return }
         let v = h.basketScreen(for: ball).visible
@@ -320,33 +361,22 @@ final class BasketGame {
                 if record { balloonBest = score; defaults.set(score, forKey: "balloonBest") }
                 h.basketCue(.roundOver(score: score, best: balloonBest, record: record), now: now)
             } else if now >= nextBalloon {
-                nextBalloon = now + Double(random(0.45...0.95))
+                let ramp = 1 + 0.6 * CGFloat(1 - timeLeft / Self.balloonRound)    // turun sonunda 1,6×
+                nextBalloon = now + Double(random(0.45...0.95) / ramp)
                 let small = random(0...1) < 0.35
                 let r = (small ? 20 : 30) * k
                 let colors: [UInt32] = [0xFF5A5F, 0xFFB547, 0x5AC8FA, 0x9BE04A, 0xC57BFF, 0xFF7CC0]
                 balloons.append(Balloon(x0: random((v.minX + 60 * k)...(v.maxX - 60 * k)), r: r,
-                                        vy: (small ? random(130...180) : random(70...115)) * k, phase: random(0...6.28),
+                                        vy: (small ? random(130...180) : random(70...115)) * k * ramp, phase: random(0...6.28),
                                         color: colors[min(colors.count - 1, Int(random(0...CGFloat(colors.count))))],
                                         points: small ? 2 : 1, y: v.minY - r))
             }
         }
-        if ballV == .zero { playerThrew = false }
-        var left: [Balloon] = []
-        for var b in balloons {
-            b.age += dt
-            b.y += b.vy * dt
-            let p = b.p
-            // yalnız oyuncunun attığı top patlatır: tutulan, yerde duran ya da açılışta zıplayan top puan toplamaz;
-            // Dock'tan yeni çıkan balon da topun boyunu geçene kadar korunur
-            let thrown = held == nil && playerThrew && p.y > v.minY + Self.ballR * 2 * k
-            if thrown && !roundOver && hypot(ball.x - p.x, ball.y - p.y) < Self.ballR * k + b.r * 0.9 {
-                score += b.points
-                h.basketCue(.pop(at: p, points: b.points, color: b.color), now: now)
-                continue
-            }
-            if b.y - b.r * 1.2 < v.maxY { left.append(b) }                    // tepeden çıkan kaybolur (puan götürmez)
+        for i in balloons.indices {
+            balloons[i].age += dt
+            balloons[i].y += balloons[i].vy * dt
         }
-        balloons = left
+        balloons.removeAll { $0.y - $0.r * 1.2 > v.maxY }                    // tepeden çıkan kaybolur (puan götürmez)
     }
 
     /// Top sektirme: top yere değdi, seri biter; en iyi seri saklanır
