@@ -28,7 +28,7 @@ extension PetController: PopupHost {
             visitModel.showRecent = false
             visitModel.showBlocked = false
             visitModel.dropTarget = false
-        case .clipboard, .drop, .chat:
+        case .clipboard, .drop, .chat, .games:
             break
         }
         body.nextSwitch = CACurrentMediaTime() + 2

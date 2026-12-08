@@ -274,6 +274,31 @@ func renderPreviews(to dir: String) {
         savePNG(GifPickerView(p: gp, onPick: { _ in }, onBack: {})
             .padding(16).frame(width: 296).background(Color(white: 0.12)).environment(\.colorScheme, .dark), scale: 2, to: dir, "gif_key_form")
     }
+    do {   // Oyunlar paneli (radyal menü › Oyunlar), basketbol açıkken
+        let gm = GamesModel()
+        gm.shown = true
+        gm.running = [.basketball]
+        savePNG(GamesView(m: gm).frame(height: 230).background(Color(white: 0.82)), scale: 2, to: dir, "games_panel")
+    }
+    do {   // basketbol: üç pencere üst üste (pano · top ya da karakter · file, sayaç, kapatma düğmesi)
+        let rig = BasketGame.rig, rim = basketPt(0, 0, k: 1)
+        let pet = PetState()
+        pet.airborne = true; pet.mouth = 1.15
+        let chest = pt(kWinW / 2, kWinH - kFootPad - svgHeight(BasketGame.chestY))
+        for (name, stuck) in [("basket_swish", false), ("basket_stuck", true)] {
+            savePNG(ZStack(alignment: .topLeading) {
+                Canvas { g, _ in drawHoopBack(g, k: 1) }.frame(width: rig.width, height: rig.height)
+                Canvas { g, _ in if !stuck { drawBasketball(g, at: pt(rim.x + 4, rim.y + 18), k: 1, spin: 0.5) } }.frame(width: rig.width, height: rig.height)
+                if stuck {
+                    Canvas { g, size in renderScene(&g, size: size, t: 1, s: pet) }
+                        .frame(width: kWinW, height: kWinH)
+                        .offset(x: rim.x - chest.x, y: rim.y + 4 - chest.y)
+                }
+                Canvas { g, _ in drawHoopFront(g, k: 1, score: stuck ? 99 : 7, swish: stuck ? 0 : 0.6, t: 1, close: stuck ? 0 : 1, closeHover: false) }
+                    .frame(width: rig.width, height: rig.height)
+            }.frame(width: rig.width, height: rig.height, alignment: .topLeading).background(Color(white: 0.82)), scale: 3, to: dir, name)
+        }
+    }
     gChar = .zombie
     // ziyaret: misafir zombi (isim etiketi + mesaj balonu) ev sahibinin yanında
     for (name, act, kind) in [("visit_guest_nah", VisitAction.nah, CharKind.zombie), ("visit_guest_heart", .heart, .zombie),

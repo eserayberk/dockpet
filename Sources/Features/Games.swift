@@ -1,0 +1,115 @@
+import SwiftUI
+
+// MARK: - Oyunlar paneli (radyal menü › Oyunlar): oyunlar karakter paneli gibi 3 sütunlu ızgarada
+
+enum GameKind: CaseIterable {
+    case basketball
+
+    var title: String {
+        switch self {
+        case .basketball: return "Basketbol"
+        }
+    }
+}
+
+let kGamesCardWidth: CGFloat = 292
+func gamesWindowSize() -> CGSize { CGSize(width: kGamesCardWidth + kCardPad * 2, height: 300) }
+
+final class GamesModel: ObservableObject {
+    @Published var shown = false
+    @Published var tailX: CGFloat = 0
+    @Published var running: Set<GameKind> = []
+    var onPick: (GameKind) -> Void = { _ in }
+    var onClose: () -> Void = {}
+}
+
+struct GamesView: View {
+    @ObservedObject var m: GamesModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            card
+            Tail()
+                .fill(hex(0x1E1A2E))
+                .frame(width: 20, height: 10)
+                .offset(x: m.tailX, y: -1)
+        }
+        .padding(kCardPad)
+        .frame(width: gamesWindowSize().width)
+        .frame(maxHeight: .infinity)
+        .environment(\.colorScheme, .dark)
+        .scaleEffect(m.shown ? 1 : 0.5, anchor: UnitPoint(x: 0.5 + m.tailX / gamesWindowSize().width, y: 1))
+        .opacity(m.shown ? 1 : 0)
+        .animation(.spring(response: 0.36, dampingFraction: 0.72), value: m.shown)
+    }
+
+    var card: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "gamecontroller.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(zGreen)
+                Text("Oyunlar")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 4)
+                CloseButton(action: m.onClose)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(GameKind.allCases, id: \.self) { g in GameChip(kind: g, running: m.running.contains(g)) { m.onPick(g) } }
+            }
+        }
+        .padding(14)
+        .frame(width: kGamesCardWidth)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(LinearGradient(colors: [hex(0x2F2949), hex(0x1E1A2E)], startPoint: .top, endPoint: .bottom))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [zGreen.opacity(0.55), zGreen.opacity(0.12)],
+                                             startPoint: .top, endPoint: .bottom), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.45), radius: 12, x: 0, y: 5)
+    }
+}
+
+/// Oyun kartı: karakter kartı (`CharChip`) gibi; açık olan oyun yeşil çerçeveli
+struct GameChip: View {
+    let kind: GameKind
+    let running: Bool
+    let action: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Canvas { g, size in
+                    switch kind {
+                    case .basketball:
+                        let k: CGFloat = 0.42
+                        var h = g
+                        h.translateBy(x: size.width / 2 - basketPt(0, 0, k: k).x, y: 4)
+                        drawHoopBack(h, k: k)
+                        drawHoopFront(h, k: k, score: 0, swish: 0, t: 0, close: 0, closeHover: false)
+                        drawBasketball(g, at: pt(size.width / 2 + 22, size.height - 12), k: 0.75, spin: hover ? 1.2 : 0.3)
+                    }
+                }
+                .frame(width: 80, height: 84)
+                .allowsHitTesting(false)
+                Text(kind.title)
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(running ? zGreen : .white.opacity(0.75))
+            }
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(running ? 0.09 : (hover ? 0.06 : 0.035))))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(running ? zGreen.opacity(0.8) : .clear, lineWidth: 1.5))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(PressStyle())
+        .onHover { hover = $0 }
+    }
+}

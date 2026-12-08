@@ -1,0 +1,142 @@
+import SwiftUI
+
+// MARK: - Basketbol: pota ve top çizimi
+// Pota iki pencerede çizilir: arkada pano ve çemberin arka yarısı, önde çemberin ön yarısı, file, sayaç ve kapatma düğmesi.
+// Top ve karakter ikisinin arasından geçer: top filenin içinden düşer, potaya atılan karakter fileye takılmış görünür.
+
+/// Pota pencerelerinin ve topun çizdiği değerler (ev sahibi her kare yalnız değişeni yazar)
+final class BasketModel: ObservableObject {
+    @Published var k: CGFloat = 1
+    @Published var score = 0
+    @Published var swish: CGFloat = 0
+    @Published var t: Double = 0                    // file sallanırken saat
+    @Published var close: CGFloat = 0
+    @Published var closeHover = false
+    @Published var spin: CGFloat = 0
+}
+
+/// Potaya göre nokta (1×, çember merkezi, y yukarı) → pota penceresi (y aşağı)
+func basketPt(_ x: CGFloat, _ y: CGFloat, k: CGFloat) -> CGPoint {
+    pt((x - BasketGame.rig.minX) * k, (BasketGame.rig.maxY - y) * k)
+}
+
+private let kRimColor: UInt32 = 0xFF6A1A, kRimDeep: UInt32 = 0xB8400E, kBoardEdge: UInt32 = 0xE8572A
+
+/// Pano ve çemberin arka yarısı
+func drawHoopBack(_ g: GraphicsContext, k: CGFloat) {
+    let b = BasketGame.board
+    let tl = basketPt(b.minX, b.maxY, k: k)
+    let board = Path(roundedRect: CGRect(x: tl.x, y: tl.y, width: b.width * k, height: b.height * k), cornerRadius: 7 * k)
+    var sh = g
+    sh.addFilter(.shadow(color: .black.opacity(0.35), radius: 6 * k, x: 0, y: 3 * k))
+    sh.fill(board, with: .linearGradient(Gradient(colors: [hex(0xFFFFFF, 0.95), hex(0xDCE6F2, 0.92)]),
+                                         startPoint: tl, endPoint: pt(tl.x, tl.y + b.height * k)))
+    g.stroke(board, with: .color(hex(kBoardEdge)), lineWidth: 4 * k)
+    let sq = basketPt(-20, 34, k: k)
+    g.stroke(Path(roundedRect: CGRect(x: sq.x, y: sq.y, width: 40 * k, height: 28 * k), cornerRadius: 2 * k),
+             with: .color(hex(kBoardEdge)), lineWidth: 3 * k)
+    g.fill(ellipse(tl.x + 16 * k, tl.y + 10 * k, 10 * k, 4 * k, rot: -20), with: .color(.white.opacity(0.7)))
+    // çemberi panoya bağlayan kulak
+    let c = basketPt(0, 0, k: k)
+    g.fill(Path(roundedRect: CGRect(x: c.x - 9 * k, y: c.y - 9 * k, width: 18 * k, height: 9 * k), cornerRadius: 2 * k), with: .color(hex(kRimDeep)))
+    var back = Path()
+    back.addArc(center: .zero, radius: 1, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+    g.stroke(back.applying(CGAffineTransform(scaleX: BasketGame.rimR * k, y: 7 * k).concatenating(CGAffineTransform(translationX: c.x, y: c.y))),
+             with: .color(hex(kRimDeep)), style: StrokeStyle(lineWidth: 4.5 * k, lineCap: .round))
+}
+
+/// File (sallanır), çemberin ön yarısı, sayaç ve kapatma düğmesi
+func drawHoopFront(_ g: GraphicsContext, k: CGFloat, score: Int, swish: CGFloat, t: Double, close: CGFloat, closeHover: Bool) {
+    let c = basketPt(0, 0, k: k)
+    let R = BasketGame.rimR * k, D = BasketGame.netDepth * k, bottom = 22 * k
+    // file: çemberden aşağı daralan iplikler ve çapraz düğümler; top geçince aşağı uzayıp dalgalanır
+    let wob = swish * CGFloat(sin(t * 26))
+    let depth = D * (1 + 0.22 * swish)
+    func node(_ u: CGFloat, _ v: CGFloat) -> CGPoint {                 // u: -1…1 (soldan sağa), v: 0 çember … 1 alt
+        let u = max(-1, min(1, u)), w = R + (bottom - R) * v
+        return pt(c.x + u * w + wob * 5 * k * v, c.y + 5 * k * sqrt(max(0, 1 - u * u)) * (1 - v) + depth * v)
+    }
+    var net = Path()
+    let cols = 6, rows = 4
+    for i in 0...cols {
+        let u = -1 + 2 * CGFloat(i) / CGFloat(cols)
+        net.move(to: node(u, 0))
+        for j in 1...rows { net.addLine(to: node(u + (j % 2 == 0 ? 0 : 1 / CGFloat(cols)), CGFloat(j) / CGFloat(rows))) }
+    }
+    for j in 1..<rows {
+        let v = CGFloat(j) / CGFloat(rows)
+        net.move(to: node(-1, v))
+        for i in 1...cols { net.addLine(to: node(-1 + 2 * CGFloat(i) / CGFloat(cols), v)) }
+    }
+    g.stroke(net, with: .color(hex(0x8A97A8, 0.9)), style: StrokeStyle(lineWidth: 2.6 * k, lineCap: .round, lineJoin: .round))
+    g.stroke(net, with: .color(.white.opacity(0.95)), style: StrokeStyle(lineWidth: 1.5 * k, lineCap: .round, lineJoin: .round))
+    var front = Path()
+    front.addArc(center: .zero, radius: 1, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: false)
+    let rim = front.applying(CGAffineTransform(scaleX: R, y: 7 * k).concatenating(CGAffineTransform(translationX: c.x, y: c.y)))
+    g.stroke(rim, with: .color(hex(kRimDeep)), style: StrokeStyle(lineWidth: 6.5 * k, lineCap: .round))
+    g.stroke(rim, with: .color(hex(kRimColor)), style: StrokeStyle(lineWidth: 4 * k, lineCap: .round))
+
+    // sayaç: panonun üstünde iki hane (99'dan sonra 00)
+    let sc = basketPt(BasketGame.counter.x, BasketGame.counter.y, k: k)
+    let box = Path(roundedRect: CGRect(x: sc.x - 25 * k, y: sc.y - 14 * k, width: 50 * k, height: 28 * k), cornerRadius: 7 * k)
+    g.fill(box, with: .color(hex(0x1E1A2E, 0.94)))
+    g.stroke(box, with: .color(hex(kBoardEdge)), lineWidth: 2 * k)
+    let digits = g.resolve(Text(String(format: "%02d", score))
+        .font(.system(size: 19 * k, weight: .heavy, design: .monospaced)).foregroundColor(hex(0xFFB547)))
+    g.draw(digits, at: sc, anchor: .center)
+
+    // kapatma düğmesi: fare yaklaşınca belirir, potanın biraz uzağında
+    guard close > 0.01 else { return }
+    var cg = g
+    cg.opacity = Double(close)
+    let cp = basketPt(BasketGame.close.x, BasketGame.close.y, k: k)
+    let r = BasketGame.closeR * k * (0.6 + 0.4 * close) * (closeHover ? 1.12 : 1)
+    let circle = Path(ellipseIn: CGRect(x: cp.x - r, y: cp.y - r, width: r * 2, height: r * 2))
+    var sh = cg
+    sh.addFilter(.shadow(color: .black.opacity(0.4), radius: 3 * k, x: 0, y: 1.5 * k))
+    sh.fill(circle, with: .color(hex(closeHover ? 0xE5484D : 0x2B2545)))
+    cg.stroke(circle, with: .color(.white.opacity(closeHover ? 0.9 : 0.35)), lineWidth: 1.2 * k)
+    var x = Path()
+    x.move(to: pt(cp.x - r * 0.38, cp.y - r * 0.38)); x.addLine(to: pt(cp.x + r * 0.38, cp.y + r * 0.38))
+    x.move(to: pt(cp.x + r * 0.38, cp.y - r * 0.38)); x.addLine(to: pt(cp.x - r * 0.38, cp.y + r * 0.38))
+    cg.stroke(x, with: .color(.white), style: StrokeStyle(lineWidth: 2.2 * k, lineCap: .round))
+}
+
+/// Top: `c` merkezli, `spin` kadar dönmüş
+func drawBasketball(_ g: GraphicsContext, at c: CGPoint, k: CGFloat, spin: CGFloat) {
+    let r = BasketGame.ballR * k
+    let disc = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
+    var sh = g
+    sh.addFilter(.shadow(color: .black.opacity(0.3), radius: 3 * k, x: 0, y: 2 * k))
+    sh.fill(disc, with: .radialGradient(Gradient(colors: [hex(0xFFA25A), hex(0xE8661E), hex(0xB8480E)]),
+                                         center: pt(c.x - r * 0.35, c.y - r * 0.4), startRadius: 0, endRadius: r * 1.5))
+    var seams = g
+    seams.clip(to: disc)
+    seams.translateBy(x: c.x, y: c.y)
+    seams.rotate(by: .radians(Double(spin)))
+    var p = Path()
+    p.move(to: pt(-r, 0)); p.addLine(to: pt(r, 0))
+    p.move(to: pt(0, -r)); p.addLine(to: pt(0, r))
+    p.addEllipse(in: CGRect(x: -r * 2.2, y: -r * 0.95, width: r * 1.9, height: r * 1.9))     // yan dikişler: kenardan taşan daireler (kırpılır)
+    p.addEllipse(in: CGRect(x: r * 0.3, y: -r * 0.95, width: r * 1.9, height: r * 1.9))
+    seams.stroke(p, with: .color(hex(0x5A2410, 0.85)), lineWidth: 1.6 * k)
+    g.stroke(disc, with: .color(hex(0x8A3208)), lineWidth: 1.4 * k)
+    g.fill(ellipse(c.x - r * 0.4, c.y - r * 0.45, r * 0.32, r * 0.18, rot: -30), with: .color(.white.opacity(0.45)))
+}
+
+// MARK: Pencerelerin görünümleri
+
+struct HoopBackView: View {
+    @ObservedObject var m: BasketModel
+    var body: some View { Canvas { g, _ in drawHoopBack(g, k: m.k) } }
+}
+
+struct HoopFrontView: View {
+    @ObservedObject var m: BasketModel
+    var body: some View { Canvas { g, _ in drawHoopFront(g, k: m.k, score: m.score, swish: m.swish, t: m.t, close: m.close, closeHover: m.closeHover) } }
+}
+
+struct BasketballView: View {
+    @ObservedObject var m: BasketModel
+    var body: some View { Canvas { g, size in drawBasketball(g, at: pt(size.width / 2, size.height / 2), k: m.k, spin: m.spin) } }
+}
