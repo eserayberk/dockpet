@@ -28,6 +28,8 @@ extension PetController: PopupHost {
             visitModel.showRecent = false
             visitModel.showBlocked = false
             visitModel.dropTarget = false
+        case .typing:
+            typing.stop()
         case .clipboard, .drop, .chat, .games:
             break
         }

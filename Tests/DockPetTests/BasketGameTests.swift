@@ -286,42 +286,43 @@ final class BasketGameTests: XCTestCase {
         startBalloons()
         XCTAssertFalse(game.balloons.isEmpty, "balonlar doğdu")
         XCTAssertTrue(game.balloons.allSatisfy { $0.vy > 0 })
+        XCTAssertFalse(game.hitsBall(game.ball), "balon patlatmada top yok")
         run(16)
         XCTAssertEqual(game.score, 0, "kaçan balon puan götürmez, getirmez")
         XCTAssertTrue(game.balloons.allSatisfy { $0.y - $0.r * 1.2 < 975 }, "tepeden çıkan kaybolur")
         XCTAssertTrue(game.busy, "tur sürerken tam hız")
     }
 
-    func testThrownBallPopsTheBalloonItTouches() {
+    func testClickPopsTheBalloonUnderTheCursor() {
         startBalloons()
         let b = game.balloons[0]
-        drop(at: CGPoint(x: b.p.x, y: b.p.y + 220))
-        run(0.6)
-        let pops = host.cues.compactMap { c -> (Int, UInt32)? in if case .pop(_, let n, let col) = c { return (n, col) }; return nil }
-        XCTAssertEqual(pops.first?.0, b.points, "ilk patlayan: topun düştüğü balon")
-        XCTAssertEqual(pops.first?.1, b.color)
-        XCTAssertEqual(game.score, pops.map(\.0).reduce(0, +), "patlayan her balon puanını verir")
+        XCTAssertNotNil(game.balloonIndex(at: b.p))
+        XCTAssertTrue(game.press(at: CGPoint(x: b.p.x + b.r * 0.5, y: b.p.y + b.r * 0.5)))
+        XCTAssertEqual(game.score, b.points)
+        XCTAssertEqual(host.cues.last, .pop(at: b.p, points: b.points, color: b.color))
+        XCTAssertFalse(game.balloons.contains(b), "patlayan balon gitti")
     }
 
-    func testRestingBallDoesNotCollectBalloonsFromTheDock() {
-        startBalloons()
-        run(BasketGame.balloonRound)
-        XCTAssertEqual(game.score, 0, "yerde duran top balon patlatmaz")
-    }
-
-    func testHeldBallDoesNotPop() {
+    func testClickBesideABalloonDoesNothing() {
         startBalloons()
         let b = game.balloons[0]
-        XCTAssertTrue(game.press(at: game.ball))
-        for _ in 0..<30 { game.drag(to: game.balloons.first(where: { $0.x0 == b.x0 })?.p ?? b.p); run(1.0 / 60) }
-        XCTAssertEqual(game.score, 0, "tutarak değil, atarak patlatılır")
+        XCTAssertFalse(game.press(at: CGPoint(x: b.p.x + b.r * 1.6, y: b.p.y)), "tıklama alttaki uygulamaya geçer")
+        XCTAssertEqual(game.score, 0)
     }
 
-    func testRoundEndsAfterSixtySecondsKeepsTheRecordAndRestartsOnThrow() {
+    func testBalloonsGetFasterAsTheRoundGoesOn() {
         startBalloons()
-        let b = game.balloons[0]
-        drop(at: CGPoint(x: b.p.x, y: b.p.y + 220))
-        run(0.6)
+        game.random = { ($0.lowerBound + $0.upperBound) / 2 }
+        run(1.5)
+        let early = game.balloons.last!.vy
+        run(BasketGame.balloonRound - 6)
+        let late = game.balloons.last!.vy
+        XCTAssertGreaterThan(late, early * 1.4, "turun sonunda balonlar ~1,6× hızlı")
+    }
+
+    func testRoundEndsAfterSixtySecondsKeepsTheRecordAndRestartsFromTheBoard() {
+        startBalloons()
+        game.press(at: game.balloons[0].p)
         let score = game.score
         XCTAssertGreaterThan(score, 0)
         run(BasketGame.balloonRound)
@@ -332,9 +333,23 @@ final class BasketGameTests: XCTestCase {
         let n = game.balloons.count
         run(3)
         XCTAssertLessThanOrEqual(game.balloons.count, n, "süre bitince yeni balon doğmaz")
-        XCTAssertTrue(game.press(at: game.ball))
-        XCTAssertFalse(game.roundOver, "top yeniden tutulunca yeni tur")
+        if let b = game.balloons.first { XCTAssertNil(game.balloonIndex(at: b.p), "süre bitince balon patlamaz") }
+        let board = game.balloonHUD!.at
+        XCTAssertTrue(game.press(at: board), "göstergeye tıklayınca yeni tur")
+        XCTAssertFalse(game.roundOver)
         XCTAssertEqual(game.score, 0)
         XCTAssertEqual(game.timeLeft, BasketGame.balloonRound)
+    }
+
+    func testBalloonCloseButtonBesideTheBoard() {
+        startBalloons()
+        let close = game.closePoint
+        XCTAssertEqual(close.y, game.balloonHUD!.at.y)
+        mouse = close
+        run(0.3)
+        XCTAssertEqual(game.balloonHUD?.closeHover, true)
+        XCTAssertTrue(game.press(at: close))
+        XCTAssertFalse(game.on)
+        XCTAssertTrue(game.balloons.isEmpty)
     }
 }

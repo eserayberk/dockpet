@@ -168,7 +168,7 @@ func drawBalloon(_ g: GraphicsContext, at c: CGPoint, r: CGFloat, color: UInt32,
 func drawBalloonHUD(_ g: GraphicsContext, at c: CGPoint, _ h: BalloonHUD) {
     let main = h.over ? "Süre bitti! 🎈 \(h.score)  ·  rekor \(h.best)" : "⏱ \(h.time)   🎈 \(h.score)   rekor \(h.best)"
     let top = g.resolve(Text(main).font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundColor(hex(0xFFB547)))
-    let sub = g.resolve(Text("Topu at, yeni tur başlasın").font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundColor(.white.opacity(0.75)))
+    let sub = g.resolve(Text("Tıkla, yeni tur başlasın").font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundColor(.white.opacity(0.75)))
     let ts = top.measure(in: CGSize(width: 600, height: 60)), ss = sub.measure(in: CGSize(width: 600, height: 60))
     let w = max(ts.width, h.over ? ss.width : 0) + 32, hh: CGFloat = h.over ? 58 : 38
     let box = Path(roundedRect: CGRect(x: c.x - w / 2, y: c.y - hh / 2, width: w, height: hh), cornerRadius: hh / 2.4)
@@ -178,6 +178,42 @@ func drawBalloonHUD(_ g: GraphicsContext, at c: CGPoint, _ h: BalloonHUD) {
     g.stroke(box, with: .color(hex(0xE8572A)), lineWidth: 1.6)
     g.draw(top, at: pt(c.x, c.y - (h.over ? 9 : 0)), anchor: .center)
     if h.over { g.draw(sub, at: pt(c.x, c.y + 15), anchor: .center) }
+    drawGameClose(g, at: pt(c.x + h.closeAt.x - h.at.x, c.y - (h.closeAt.y - h.at.y)), k: 1, shown: h.close, hover: h.closeHover)
+}
+
+/// Futbol topu (top sektirme): beyaz, ortada koyu beşgen, kenarlarda yarım beşgenler; `spin` kadar dönmüş
+func drawFootball(_ g: GraphicsContext, at c: CGPoint, k: CGFloat, spin: CGFloat) {
+    let r = BasketGame.ballR * k
+    let disc = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
+    var sh = g
+    sh.addFilter(.shadow(color: .black.opacity(0.3), radius: 3 * k, x: 0, y: 2 * k))
+    sh.fill(disc, with: .radialGradient(Gradient(colors: [hex(0xFFFFFF), hex(0xF2F2F6), hex(0xC9CAD6)]),
+                                         center: pt(c.x - r * 0.35, c.y - r * 0.4), startRadius: 0, endRadius: r * 1.5))
+    var p = g
+    p.clip(to: disc)
+    p.translateBy(x: c.x, y: c.y)
+    p.rotate(by: .radians(Double(spin)))
+    func pentagon(_ center: CGPoint, _ size: CGFloat, _ turn: CGFloat) -> Path {
+        var q = Path()
+        for i in 0..<5 {
+            let a = turn + CGFloat(i) * 2 * .pi / 5 - .pi / 2
+            let v = pt(center.x + cos(a) * size, center.y + sin(a) * size)
+            if i == 0 { q.move(to: v) } else { q.addLine(to: v) }
+        }
+        q.closeSubpath()
+        return q
+    }
+    let dark = hex(0x2B2545), mid = r * 0.36
+    var seams = Path()
+    for i in 0..<5 {                                                         // ortadaki beşgenin köşelerinden kenara dikişler
+        let a = CGFloat(i) * 2 * .pi / 5 - .pi / 2
+        seams.move(to: pt(cos(a) * mid, sin(a) * mid)); seams.addLine(to: pt(cos(a) * r * 0.78, sin(a) * r * 0.78))
+        p.fill(pentagon(pt(cos(a + .pi / 5) * r * 1.02, sin(a + .pi / 5) * r * 1.02), r * 0.34, a + .pi / 5), with: .color(dark))
+    }
+    p.stroke(seams, with: .color(dark.opacity(0.55)), lineWidth: 1.4 * k)
+    p.fill(pentagon(.zero, mid, 0), with: .color(dark))
+    g.stroke(disc, with: .color(hex(0x8A8DA3)), lineWidth: 1.4 * k)
+    g.fill(ellipse(c.x - r * 0.42, c.y - r * 0.5, r * 0.3, r * 0.16, rot: -30), with: .color(.white.opacity(0.8)))
 }
 
 /// Top penceresine göre nokta (1×, top merkezi, y yukarı) → pencere (y aşağı)
@@ -208,7 +244,8 @@ struct BasketballView: View {
             if m.ballClose {
                 drawGameClose(g, at: ballRigPt(BasketGame.juggleClose.x, BasketGame.juggleClose.y, k: m.k), k: m.k, shown: m.close, hover: m.closeHover)
             }
-            drawBasketball(g, at: ballRigPt(0, 0, k: m.k), k: m.k, spin: m.spin)
+            if m.juggle { drawFootball(g, at: ballRigPt(0, 0, k: m.k), k: m.k, spin: m.spin) }
+            else { drawBasketball(g, at: ballRigPt(0, 0, k: m.k), k: m.k, spin: m.spin) }
         }
     }
 }

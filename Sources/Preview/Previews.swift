@@ -278,7 +278,7 @@ func renderPreviews(to dir: String) {
         let gm = GamesModel()
         gm.shown = true
         gm.running = [.basketball]
-        savePNG(GamesView(m: gm).frame(height: 230).background(Color(white: 0.82)), scale: 2, to: dir, "games_panel")
+        savePNG(GamesView(m: gm).frame(height: 360).background(Color(white: 0.82)), scale: 2, to: dir, "games_panel")
     }
     do {   // top sektirme: top penceresi (seri ve rekor, top yerdeyken kapatma düğmesi)
         let m = BasketModel()
@@ -293,9 +293,28 @@ func renderPreviews(to dir: String) {
                                                                        (400, 110, 30, 0xC57BFF, -0.2), (460, 210, 20, 0xFFB547, 0.5)]
             savePNG(Canvas { g, _ in
                 for (x, y, r, c, sw) in bs { drawBalloon(g, at: pt(x, y), r: r, color: c, sway: sw) }
-                drawBalloonHUD(g, at: pt(w / 2, 34), BalloonHUD(at: .zero, time: 42, score: over ? 23 : 17, best: 30, over: over))
-                drawBasketball(g, at: pt(250, 250), k: 1, spin: 0.4)
+                drawBalloonHUD(g, at: pt(w / 2, 34), BalloonHUD(at: .zero, time: 42, score: over ? 23 : 17, best: 30, over: over,
+                                                                closeAt: pt(182, 0), close: 1, closeHover: false))
             }.frame(width: w, height: h).background(Color(white: 0.82)), scale: 2, to: dir, name)
+        }
+    }
+    do {   // hızlı yazma kartı: 23 sn hayatta kalmış, öndeki kelimenin iki harfi yazılmış; ve oyun bitince
+        for (name, over) in [("typing_runner", false), ("typing_over", true)] {
+            let defaults = UserDefaults(suiteName: "dockpet-render")!
+            defaults.removePersistentDomain(forName: "dockpet-render")
+            let r = TypeRunner(defaults: defaults)
+            var n = 0
+            r.random = { c in n += 1; return (n * 7) % c }
+            r.start(now: 0)
+            for i in 0..<(23 * 60) {
+                r.update(now: Double(i) / 60, dt: 1.0 / 60)
+                if let f = r.queue.first, f.x < 0.45 { r.type(f.text, now: 0) }
+            }
+            if over { while !r.over { r.update(now: 99, dt: 1.0 / 60) } } else { r.type(String(r.queue[0].text.prefix(2)), now: 0) }
+            let m = TypingModel(runner: r)
+            m.shown = true
+            savePNG(TypingView(m: m).frame(height: 230).background(Color(white: 0.82)), scale: 2, to: dir, name)
+            defaults.removePersistentDomain(forName: "dockpet-render")
         }
     }
     do {   // basketbol: üç pencere üst üste (pano · top ya da karakter · file, sayaç, kapatma düğmesi)

@@ -92,6 +92,8 @@ final class PetController: NSObject {
     let gamesModel = GamesModel()
     let basket = BasketGame()
     let basketModel = BasketModel()
+    let typing = TypeRunner()
+    lazy var typingModel = TypingModel(runner: typing)
     var basketPanels: [NSPanel] = []
     // klavye kısayolları
     var keyMonitor: Any?
@@ -248,6 +250,7 @@ final class PetController: NSObject {
         reminders.host = self
         bombGame.host = self
         basket.host = self
+        typing.host = self
         settings.onRemToggle = { [weak self] k in
             guard let self else { return }
             self.reminders.toggle(k)

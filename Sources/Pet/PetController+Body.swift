@@ -26,7 +26,7 @@ extension PetController: PetBodyHost {
     var leanTilt: CGFloat { windows.leanTilt }
     var walkBlocked: Bool {
         windows.game != nil || mood.sleeping || outgoing != nil || guest != nil || bombGame.holding || state.act != nil || temper.anger >= 0.55
-            || temper.rageStart != nil || menuIsOpen || settingsIsOpen || dropIsOpen || chatIsOpen || dropModel.busy != nil
+            || temper.rageStart != nil || menuIsOpen || settingsIsOpen || dropIsOpen || chatIsOpen || dropModel.busy != nil || typing.busy
     }
 
     func bodyCue(_ c: BodyCue, now: CFTimeInterval) {

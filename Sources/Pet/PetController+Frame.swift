@@ -68,6 +68,8 @@ extension PetController {
         visits.update(now: now, dt: dt, f: &f)
         bombGame.update(now: now, dt: dt)
         basket.update(now: now, dt: dt, f: &f)
+        typing.update(now: now, dt: dt)
+        runInPlace(dt: dt)
         updateHostEscape(dt: dt, frame: &f)
         updateReactions(now: now, dt: dt)
         updateMouth(now: now, dt: dt)
