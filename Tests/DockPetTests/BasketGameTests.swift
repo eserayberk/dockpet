@@ -81,6 +81,19 @@ final class BasketGameTests: XCTestCase {
         XCTAssertEqual(game.ballV, .zero, "2 sn'de durur")
     }
 
+    func testBallKeepsFlyingWhileTheHoopIsDragged() {
+        run(2)
+        drop(at: CGPoint(x: game.hoop.x - 400, y: game.hoop.y + 200))
+        run(0.1)
+        let y = game.ball.y
+        let grip = CGPoint(x: game.hoop.x, y: game.hoop.y + 40)
+        XCTAssertTrue(game.press(at: grip))
+        game.drag(to: CGPoint(x: grip.x + 100, y: grip.y))
+        run(0.2)
+        XCTAssertLessThan(game.ball.y, y - 20, "pota tutulurken top düşmeye devam eder")
+        game.release(at: CGPoint(x: grip.x + 100, y: grip.y))
+    }
+
     func testCounterWrapsFrom99To00() {
         for _ in 0..<100 {
             run(1.5)

@@ -156,7 +156,7 @@ final class BasketGame {
         let m = mouseLocation()
         let near = held != nil || hitsHoop(m) || hypot(m.x - hoop.x, m.y - (hoop.y + 40 * k)) < 150 * k
         closeShown = near ? min(1, closeShown + dt / 0.18) : max(0, closeShown - dt / 0.3)
-        if held == nil { moveBall(now: now, dt: dt) }
+        if case .ball = held {} else { moveBall(now: now, dt: dt) }        // pota taşınırken top uçmaya devam eder
         catchPet(now: now, f: &f)
     }
 
