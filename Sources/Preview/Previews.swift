@@ -288,7 +288,7 @@ func renderPreviews(to dir: String) {
         for (name, stuck) in [("basket_swish", false), ("basket_stuck", true)] {
             savePNG(ZStack(alignment: .topLeading) {
                 Canvas { g, _ in drawHoopBack(g, k: 1) }.frame(width: rig.width, height: rig.height)
-                Canvas { g, _ in if !stuck { drawBasketball(g, at: pt(rim.x + 4, rim.y + 18), k: 1, spin: 0.5) } }.frame(width: rig.width, height: rig.height)
+                Canvas { g, _ in if !stuck { drawBasketball(g, at: pt(rim.x + 3, rim.y + 26), k: 1, spin: 0.5) } }.frame(width: rig.width, height: rig.height)
                 if stuck {
                     Canvas { g, size in renderScene(&g, size: size, t: 1, s: pet) }
                         .frame(width: kWinW, height: kWinH)

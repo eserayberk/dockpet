@@ -92,7 +92,7 @@ struct GameChip: View {
                         h.translateBy(x: size.width / 2 - basketPt(0, 0, k: k).x, y: 4)
                         drawHoopBack(h, k: k)
                         drawHoopFront(h, k: k, score: 0, swish: 0, t: 0, close: 0, closeHover: false)
-                        drawBasketball(g, at: pt(size.width / 2 + 22, size.height - 12), k: 0.75, spin: hover ? 1.2 : 0.3)
+                        drawBasketball(g, at: pt(size.width / 2 + 22, size.height - 14), k: 0.45, spin: hover ? 1.2 : 0.3)
                     }
                 }
                 .frame(width: 80, height: 84)

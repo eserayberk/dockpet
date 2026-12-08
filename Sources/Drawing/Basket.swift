@@ -48,7 +48,7 @@ func drawHoopBack(_ g: GraphicsContext, k: CGFloat) {
 /// File (sallanır), çemberin ön yarısı, sayaç ve kapatma düğmesi
 func drawHoopFront(_ g: GraphicsContext, k: CGFloat, score: Int, swish: CGFloat, t: Double, close: CGFloat, closeHover: Bool) {
     let c = basketPt(0, 0, k: k)
-    let R = BasketGame.rimR * k, D = BasketGame.netDepth * k, bottom = 22 * k
+    let R = BasketGame.rimR * k, D = BasketGame.netDepth * k, bottom = 30 * k
     // file: çemberden aşağı daralan iplikler ve çapraz düğümler; top geçince aşağı uzayıp dalgalanır
     let wob = swish * CGFloat(sin(t * 26))
     let depth = D * (1 + 0.22 * swish)

@@ -31,7 +31,7 @@ final class BasketGame {
     var mouseLocation: () -> NSPoint = { NSEvent.mouseLocation }
 
     // ölçüler (1×, pt): çember merkezi `hoop`, pano çemberin arkasında
-    static let rimR: CGFloat = 36, netDepth: CGFloat = 46, ballR: CGFloat = 13
+    static let rimR: CGFloat = 36, netDepth: CGFloat = 46, ballR: CGFloat = 26
     static let board = CGRect(x: -56, y: -8, width: 112, height: 76)
     static let counter = CGPoint(x: 0, y: 88)
     static let close = CGPoint(x: 88, y: 98), closeR: CGFloat = 12
@@ -71,8 +71,8 @@ final class BasketGame {
         let side: CGFloat = pet.midX < v.midX ? 1 : -1
         on = true
         hoop = clampHoop(pt(pet.midX + side * 260 * k, v.minY + v.height * 0.42))
-        ball = pt(pet.midX + side * 70 * k, v.minY + Self.ballR * k)
-        ballV = CGVector(dx: side * 60 * k, dy: 520 * k)
+        ball = pt(pet.midX + side * 95 * k, v.minY + Self.ballR * k)
+        ballV = CGVector(dx: side * 60 * k, dy: 420 * k)
         spin = 0; swish = 0; closeShown = 0; petStuck = false; held = nil; prevChest = nil
         h.basketCue(.started, now: clock())
     }
@@ -178,8 +178,8 @@ final class BasketGame {
             ball = pt(c.x + n.dx * minD, c.y + n.dy * minD)
             let vn = ballV.dx * n.dx + ballV.dy * n.dy
             if vn < 0 {
-                ballV.dx -= 1.55 * vn * n.dx
-                ballV.dy -= 1.55 * vn * n.dy
+                ballV.dx -= 1.35 * vn * n.dx                                // çember enerjiyi yutar: top çoğu kez içeri yuvarlanır
+                ballV.dy -= 1.35 * vn * n.dy
                 if -vn > 220 * k { h.basketCue(.rim(at: c), now: now) }
             }
         }
@@ -193,14 +193,14 @@ final class BasketGame {
         }
         // ekran kenarları, tavan, zemin (Dock'un üstü)
         let lo = scr.frame.minX + r, hi = scr.frame.maxX - r
-        if ball.x < lo && ballV.dx < 0 { ball.x = lo; ballV.dx = -ballV.dx * 0.75 }
-        if ball.x > hi && ballV.dx > 0 { ball.x = hi; ballV.dx = -ballV.dx * 0.75 }
+        if ball.x < lo && ballV.dx < 0 { ball.x = lo; ballV.dx = -ballV.dx * 0.5 }
+        if ball.x > hi && ballV.dx > 0 { ball.x = hi; ballV.dx = -ballV.dx * 0.5 }
         let top = scr.visible.maxY - r, floor = scr.visible.minY + r
-        if ball.y > top && ballV.dy > 0 { ball.y = top; ballV.dy = -ballV.dy * 0.6 }
+        if ball.y > top && ballV.dy > 0 { ball.y = top; ballV.dy = -ballV.dy * 0.4 }
         if ball.y <= floor {
             ball.y = floor
-            if ballV.dy < 0 { ballV.dy = -ballV.dy * 0.7 }
-            if ballV.dy < 90 * k { ballV.dy = 0 }
+            if ballV.dy < 0 { ballV.dy = -ballV.dy * 0.5 }                     // ağır top: her sekişte hızının yarısını kaybeder
+            if ballV.dy < 150 * k { ballV.dy = 0 }
             ballV.dx *= pow(0.25, dt)                                          // yerde yuvarlanırken yavaşlar
             if abs(ballV.dx) < 6 && ballV.dy == 0 { ballV = .zero }
         }

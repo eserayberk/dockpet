@@ -65,6 +65,22 @@ final class BasketGameTests: XCTestCase {
         XCTAssertTrue(host.cues.contains { if case .rim = $0 { return true }; return false })
     }
 
+    func testBallBouncesLowAndSettlesQuickly() {
+        run(2)
+        let floor = 80 + BasketGame.ballR, h: CGFloat = 300
+        drop(at: CGPoint(x: game.hoop.x - 400, y: floor + h))
+        var bounced = false, apex: CGFloat = 0
+        for _ in 0..<120 {
+            let vy = game.ballV.dy
+            run(1.0 / 60)
+            if vy < 0 && game.ballV.dy >= 0 { bounced = true }
+            if bounced { apex = max(apex, game.ball.y - floor) }
+        }
+        XCTAssertTrue(bounced)
+        XCTAssertLessThan(apex, h * 0.25, "ağır top: ilk sekişte düştüğü yüksekliğin dörtte birini geçmez")
+        XCTAssertEqual(game.ballV, .zero, "2 sn'de durur")
+    }
+
     func testCounterWrapsFrom99To00() {
         for _ in 0..<100 {
             run(1.5)
