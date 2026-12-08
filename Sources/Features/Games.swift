@@ -3,12 +3,13 @@ import SwiftUI
 // MARK: - Oyunlar paneli (radyal menü › Oyunlar): oyunlar karakter paneli gibi 3 sütunlu ızgarada
 
 enum GameKind: CaseIterable {
-    case basketball, juggle
+    case basketball, juggle, balloons
 
     var title: String {
         switch self {
         case .basketball: return "Basketbol"
         case .juggle: return "Top sektirme"
+        case .balloons: return "Balon patlatma"
         }
     }
 }
@@ -106,6 +107,11 @@ struct GameChip: View {
                         var c = g
                         c.translateBy(x: size.width / 2 - ballRigPt(0, 0, k: 0.6).x, y: 4 - ballRigPt(0, BasketGame.juggleCounter.y + 19, k: 0.6).y)
                         drawJuggleCounter(c, k: 0.6, streak: 12, best: 34)
+                    case .balloons:
+                        drawBalloon(g, at: pt(size.width / 2 - 16, 26), r: 13, color: 0xFF5A5F, sway: 0.4)
+                        drawBalloon(g, at: pt(size.width / 2 + 18, 18), r: 9, color: 0x5AC8FA, sway: -0.5)
+                        drawBalloon(g, at: pt(size.width / 2 + 6, 44), r: 11, color: 0x9BE04A, sway: 0.2)
+                        drawBasketball(g, at: pt(size.width / 2 - 20, size.height - 14), k: 0.42, spin: hover ? 1.2 : 0.3)
                     }
                 }
                 .frame(width: 80, height: 84)

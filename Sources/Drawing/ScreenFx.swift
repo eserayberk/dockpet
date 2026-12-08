@@ -52,6 +52,8 @@ func drawScreenFx(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetSta
                 center: pt(size.width / 2, size.height / 2), startRadius: 0, endRadius: r * 0.72))
         }
     }
+    for b in s.balloons { drawBalloon(g, at: pt(b.p.x - o.x, size.height - (b.p.y - o.y)), r: b.r, color: b.color, sway: sin(b.age * 1.4 + b.phase)) }
+    if let h = s.balloonHUD { drawBalloonHUD(g, at: pt(h.at.x - o.x, size.height - (h.at.y - o.y)), h) }
     if let gd = s.guest { drawGuest(&g, size: size, t: t, gd: gd, o: o) }
     if s.bodyInFx {
         // sürüklenen karakter: pet penceresinin yerinde ama kenarsız (pencere gövdesiz çizer, parçacıklar onun üstünde kalır)

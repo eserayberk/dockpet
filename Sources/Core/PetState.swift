@@ -75,6 +75,8 @@ final class PetState {
     var tickleSide: CGFloat = 1
     var guest: GuestDraw?          // başka Mac'ten gelen misafir zombi (tam ekran katmanında)
     var wideOrigin: CGPoint = .zero // tam ekran katmanının ekran konumu
+    var balloons: [Balloon] = []    // balon patlatma: yükselen balonlar (tam ekran katmanında)
+    var balloonHUD: BalloonHUD?     // balon patlatma: süre, sayı, rekor
     var gesture: PetGesture?       // sinirliyken çektiği el hareketi
     var gestureP: CGFloat = 0      // 0 … 1 ilerleme
     var gestureSide: CGFloat = 1   // hangi el (imlecin olduğu taraf)

@@ -286,6 +286,18 @@ func renderPreviews(to dir: String) {
         let r = BasketGame.ballRig
         savePNG(BasketballView(m: m).frame(width: r.width, height: r.height).background(Color(white: 0.82)), scale: 3, to: dir, "juggle_ball")
     }
+    do {   // balon patlatma: tam ekran katmanındaki balonlar ve gösterge (tur sürerken ve bitince)
+        for (name, over) in [("balloons", false), ("balloons_over", true)] {
+            let w: CGFloat = 520, h: CGFloat = 300
+            let bs: [(CGFloat, CGFloat, CGFloat, UInt32, CGFloat)] = [(90, 150, 30, 0xFF5A5F, 0.3), (190, 90, 20, 0x5AC8FA, -0.6), (300, 170, 30, 0x9BE04A, 0.8),
+                                                                       (400, 110, 30, 0xC57BFF, -0.2), (460, 210, 20, 0xFFB547, 0.5)]
+            savePNG(Canvas { g, _ in
+                for (x, y, r, c, sw) in bs { drawBalloon(g, at: pt(x, y), r: r, color: c, sway: sw) }
+                drawBalloonHUD(g, at: pt(w / 2, 34), BalloonHUD(at: .zero, time: 42, score: over ? 23 : 17, best: 30, over: over))
+                drawBasketball(g, at: pt(250, 250), k: 1, spin: 0.4)
+            }.frame(width: w, height: h).background(Color(white: 0.82)), scale: 2, to: dir, name)
+        }
+    }
     do {   // basketbol: üç pencere üst üste (pano · top ya da karakter · file, sayaç, kapatma düğmesi)
         let rig = BasketGame.rig, rim = basketPt(0, 0, k: 1)
         let pet = PetState()
