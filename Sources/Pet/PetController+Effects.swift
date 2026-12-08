@@ -99,7 +99,8 @@ extension PetController {
         let spilling = state.particles.contains { !$0.wide && !fitsPetWindow($0, state) }
         if spilling { showFxLayer() }
         if fxShown {
-            if state.fx.isEmpty && state.guest == nil && !spilling && !state.particles.contains(where: \.wide) && !state.bodyInFx {
+            if state.fx.isEmpty && state.guest == nil && !spilling && !state.particles.contains(where: \.wide) && !state.bodyInFx
+                && state.balloons.isEmpty && state.balloonHUD == nil {
                 if let i = fxIdleSince { if now - i > 0.5 { hideFxLayer() } } else { fxIdleSince = now }
             } else {
                 fxIdleSince = nil

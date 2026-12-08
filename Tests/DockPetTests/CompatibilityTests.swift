@@ -38,7 +38,7 @@ final class CompatibilityTests: XCTestCase {
                 keys.insert(String(text[Range(m.range(at: 1), in: text)!]))
             }
         }
-        XCTAssertEqual(keys, ["autoStartOff", "character", "claudeModel", "clipOff", "drawsBackground", "effectsOff", "hotkeys", "hotkeysOff", "juggleBest", "klipyCustomer", "klipyKey", "moodOff", "petSize", "petX", "reactOff", "rem.\\(k.rawValue).min", "rem.\\(k.rawValue).on", "rem.water.count.", "rudeOff", "settingsTab", "visitBlocked", "visitManual", "visitRecent", "visitorsOff", "voiceOn", "walkMode", "windowPush", "windowsOn"])
+        XCTAssertEqual(keys, ["autoStartOff", "balloonBest", "character", "claudeModel", "clipOff", "drawsBackground", "effectsOff", "hotkeys", "hotkeysOff", "juggleBest", "klipyCustomer", "klipyKey", "moodOff", "petSize", "petX", "reactOff", "rem.\\(k.rawValue).min", "rem.\\(k.rawValue).on", "rem.water.count.", "rudeOff", "settingsTab", "visitBlocked", "visitManual", "visitRecent", "visitorsOff", "voiceOn", "walkMode", "windowPush", "windowsOn"])
     }
 
     /// Mesaj biçimi (v1): alan adları eski sürümlerle aynı kalmalı

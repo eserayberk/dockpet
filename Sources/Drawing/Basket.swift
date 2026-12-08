@@ -14,6 +14,7 @@ final class BasketModel: ObservableObject {
     @Published var closeHover = false
     @Published var spin: CGFloat = 0
     @Published var juggle = false                   // top sektirme: topun üstünde seri ve rekor
+    @Published var ballClose = false                // top sektirme, balon patlatma: kapatma düğmesi topun yanında
     @Published var streak = 0
     @Published var best = 0
 }
@@ -143,6 +144,42 @@ struct HoopFrontView: View {
     var body: some View { Canvas { g, _ in drawHoopFront(g, k: m.k, score: m.score, swish: m.swish, t: m.t, close: m.close, closeHover: m.closeHover) } }
 }
 
+/// Balon (`c` merkezli, tam ekran katmanında): parlak gövde, düğüm ve salınan ip
+func drawBalloon(_ g: GraphicsContext, at c: CGPoint, r: CGFloat, color: UInt32, sway: CGFloat) {
+    var rope = Path()
+    let knot = pt(c.x, c.y + r * 1.15)
+    rope.move(to: knot)
+    rope.addCurve(to: pt(c.x - sway * r * 0.3, c.y + r * 3.1), control1: pt(c.x + sway * r * 0.5, c.y + r * 1.8),
+                  control2: pt(c.x - sway * r * 0.6, c.y + r * 2.4))
+    g.stroke(rope, with: .color(.white.opacity(0.75)), style: StrokeStyle(lineWidth: max(1, r * 0.06), lineCap: .round))
+    let body = ellipse(c.x, c.y, r, r * 1.15)
+    var sh = g
+    sh.addFilter(.shadow(color: .black.opacity(0.25), radius: r * 0.15, x: 0, y: r * 0.08))
+    sh.fill(body, with: .radialGradient(Gradient(colors: [hex(0xFFFFFF, 0.9), hex(color), hex(color).opacity(0.85)]),
+                                        center: pt(c.x - r * 0.4, c.y - r * 0.5), startRadius: 0, endRadius: r * 2))
+    var tie = Path()
+    tie.move(to: pt(c.x - r * 0.14, knot.y + r * 0.12)); tie.addLine(to: pt(c.x + r * 0.14, knot.y + r * 0.12)); tie.addLine(to: pt(c.x, knot.y - r * 0.06))
+    tie.closeSubpath()
+    g.fill(tie, with: .color(hex(color)))
+    g.fill(ellipse(c.x - r * 0.38, c.y - r * 0.45, r * 0.2, r * 0.32, rot: 25), with: .color(.white.opacity(0.55)))
+}
+
+/// Balon patlatma göstergesi: süre, sayı, rekor; süre bitince sonuç ve yeni tur ipucu
+func drawBalloonHUD(_ g: GraphicsContext, at c: CGPoint, _ h: BalloonHUD) {
+    let main = h.over ? "Süre bitti! 🎈 \(h.score)  ·  rekor \(h.best)" : "⏱ \(h.time)   🎈 \(h.score)   rekor \(h.best)"
+    let top = g.resolve(Text(main).font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundColor(hex(0xFFB547)))
+    let sub = g.resolve(Text("Topu at, yeni tur başlasın").font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundColor(.white.opacity(0.75)))
+    let ts = top.measure(in: CGSize(width: 600, height: 60)), ss = sub.measure(in: CGSize(width: 600, height: 60))
+    let w = max(ts.width, h.over ? ss.width : 0) + 32, hh: CGFloat = h.over ? 58 : 38
+    let box = Path(roundedRect: CGRect(x: c.x - w / 2, y: c.y - hh / 2, width: w, height: hh), cornerRadius: hh / 2.4)
+    var sh = g
+    sh.addFilter(.shadow(color: .black.opacity(0.35), radius: 6, x: 0, y: 3))
+    sh.fill(box, with: .color(hex(0x1E1A2E, 0.92)))
+    g.stroke(box, with: .color(hex(0xE8572A)), lineWidth: 1.6)
+    g.draw(top, at: pt(c.x, c.y - (h.over ? 9 : 0)), anchor: .center)
+    if h.over { g.draw(sub, at: pt(c.x, c.y + 15), anchor: .center) }
+}
+
 /// Top penceresine göre nokta (1×, top merkezi, y yukarı) → pencere (y aşağı)
 func ballRigPt(_ x: CGFloat, _ y: CGFloat, k: CGFloat) -> CGPoint {
     pt((x - BasketGame.ballRig.minX) * k, (BasketGame.ballRig.maxY - y) * k)
@@ -167,8 +204,8 @@ struct BasketballView: View {
     @ObservedObject var m: BasketModel
     var body: some View {
         Canvas { g, _ in
-            if m.juggle {
-                drawJuggleCounter(g, k: m.k, streak: m.streak, best: m.best)
+            if m.juggle { drawJuggleCounter(g, k: m.k, streak: m.streak, best: m.best) }
+            if m.ballClose {
                 drawGameClose(g, at: ballRigPt(BasketGame.juggleClose.x, BasketGame.juggleClose.y, k: m.k), k: m.k, shown: m.close, hover: m.closeHover)
             }
             drawBasketball(g, at: ballRigPt(0, 0, k: m.k), k: m.k, spin: m.spin)

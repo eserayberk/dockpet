@@ -272,4 +272,69 @@ final class BasketGameTests: XCTestCase {
         XCTAssertTrue(game.press(at: game.closePoint))
         XCTAssertFalse(game.on)
     }
+
+    // MARK: Balon patlatma
+
+    private func startBalloons() {
+        var i = 0                                                           // sırayla dönen değerler: balonlar ayrı yerlerde doğar
+        game.random = { r in i += 1; return r.lowerBound + (r.upperBound - r.lowerBound) * [0.15, 0.85, 0.5, 0.3, 0.7][i % 5] }
+        game.start(.balloons, near: pet)
+        run(2)
+    }
+
+    func testBalloonsRiseFromTheDockAndLeaveFromTheTopWithoutCost() {
+        startBalloons()
+        XCTAssertFalse(game.balloons.isEmpty, "balonlar doğdu")
+        XCTAssertTrue(game.balloons.allSatisfy { $0.vy > 0 })
+        run(16)
+        XCTAssertEqual(game.score, 0, "kaçan balon puan götürmez, getirmez")
+        XCTAssertTrue(game.balloons.allSatisfy { $0.y - $0.r * 1.2 < 975 }, "tepeden çıkan kaybolur")
+        XCTAssertTrue(game.busy, "tur sürerken tam hız")
+    }
+
+    func testThrownBallPopsTheBalloonItTouches() {
+        startBalloons()
+        let b = game.balloons[0]
+        drop(at: CGPoint(x: b.p.x, y: b.p.y + 220))
+        run(0.6)
+        let pops = host.cues.compactMap { c -> (Int, UInt32)? in if case .pop(_, let n, let col) = c { return (n, col) }; return nil }
+        XCTAssertEqual(pops.first?.0, b.points, "ilk patlayan: topun düştüğü balon")
+        XCTAssertEqual(pops.first?.1, b.color)
+        XCTAssertEqual(game.score, pops.map(\.0).reduce(0, +), "patlayan her balon puanını verir")
+    }
+
+    func testRestingBallDoesNotCollectBalloonsFromTheDock() {
+        startBalloons()
+        run(BasketGame.balloonRound)
+        XCTAssertEqual(game.score, 0, "yerde duran top balon patlatmaz")
+    }
+
+    func testHeldBallDoesNotPop() {
+        startBalloons()
+        let b = game.balloons[0]
+        XCTAssertTrue(game.press(at: game.ball))
+        for _ in 0..<30 { game.drag(to: game.balloons.first(where: { $0.x0 == b.x0 })?.p ?? b.p); run(1.0 / 60) }
+        XCTAssertEqual(game.score, 0, "tutarak değil, atarak patlatılır")
+    }
+
+    func testRoundEndsAfterSixtySecondsKeepsTheRecordAndRestartsOnThrow() {
+        startBalloons()
+        let b = game.balloons[0]
+        drop(at: CGPoint(x: b.p.x, y: b.p.y + 220))
+        run(0.6)
+        let score = game.score
+        XCTAssertGreaterThan(score, 0)
+        run(BasketGame.balloonRound)
+        XCTAssertTrue(game.roundOver)
+        XCTAssertEqual(game.balloonHUD?.over, true)
+        XCTAssertTrue(host.cues.contains(.roundOver(score: score, best: score, record: true)))
+        XCTAssertEqual(BasketGame(defaults: defaults).balloonBest, score, "rekor ayarda saklanır")
+        let n = game.balloons.count
+        run(3)
+        XCTAssertLessThanOrEqual(game.balloons.count, n, "süre bitince yeni balon doğmaz")
+        XCTAssertTrue(game.press(at: game.ball))
+        XCTAssertFalse(game.roundOver, "top yeniden tutulunca yeni tur")
+        XCTAssertEqual(game.score, 0)
+        XCTAssertEqual(game.timeLeft, BasketGame.balloonRound)
+    }
 }

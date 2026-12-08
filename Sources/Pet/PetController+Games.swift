@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Oyunlar: panel, basketbol ve top sektirme (kuralları BasketGame'de; burada pencereler, fare ve görsel tepkiler)
+// MARK: - Oyunlar: panel, basketbol, top sektirme ve balon patlatma (kuralları BasketGame'de; burada pencereler, fare ve görsel tepkiler)
 
 extension PetController {
     func openGames() {
@@ -56,9 +56,9 @@ extension PetController {
         let holdingHoop: Bool = { if case .hoop = basket.held { return true }; return false }()
         let holdingBall: Bool = { if case .ball = basket.held { return true }; return false }()
         // karakter filedeyse üstüne basılınca o tutulsun: ön pencere tıklamayı karakterin penceresine geçirir
-        let juggle = basket.game == .juggle
-        let front = !juggle && (holdingHoop || onClose || (basket.hitsHoop(m) && !MainActor.assumeIsolated { petPixelHit(m) }))
-        let catches = [false, holdingBall || basket.hitsBall(m) || (juggle && onClose), front]
+        let juggle = basket.game == .juggle, hoopless = basket.game != .basketball
+        let front = !hoopless && (holdingHoop || onClose || (basket.hitsHoop(m) && !MainActor.assumeIsolated { petPixelHit(m) }))
+        let catches = [false, holdingBall || basket.hitsBall(m) || (hoopless && onClose), front]
         for (p, c) in zip(basketPanels, catches) where p.ignoresMouseEvents == c { p.ignoresMouseEvents = !c }
         let bm = basketModel
         if bm.k != k { bm.k = k }
@@ -69,6 +69,14 @@ extension PetController {
         if bm.closeHover != onClose { bm.closeHover = onClose }
         if abs(bm.spin - basket.spin) > 0.01 { bm.spin = basket.spin }
         if bm.juggle != juggle { bm.juggle = juggle }
+        if bm.ballClose != hoopless { bm.ballClose = hoopless }
+        // balonlar ve gösterge tam ekran katmanında
+        if basket.game == .balloons {
+            if state.balloons != basket.balloons { state.balloons = basket.balloons }
+            let hud = basket.balloonHUD
+            if state.balloonHUD != hud { state.balloonHUD = hud }
+            if !fxShown { showFxLayer() }
+        }
         if bm.streak != basket.streak { bm.streak = basket.streak }
         if bm.best != basket.best { bm.best = basket.best }
     }
@@ -116,9 +124,10 @@ extension PetController: BasketHost {
             placeBasket()
             let (back, ball, front) = (basketPanels[0], basketPanels[1], basketPanels[2])
             brainV -= 220; sqV += 1.2
-            if basket.game == .juggle {
-                ball.order(.above, relativeTo: panel.windowNumber)       // sektirilen top karakterin önünde: hep tıklanabilsin
-                infoFlash("Top sektirme! Düşen topa tıkla ⚽️", 0xFF8A3D, now + 2.4)
+            if basket.game != .basketball {
+                ball.order(.above, relativeTo: panel.windowNumber)       // top karakterin önünde: hep tıklanabilsin
+                infoFlash(basket.game == .juggle ? "Top sektirme! Düşen topa tıkla ⚽️" : "Balon patlat! Topu balonlara at, 60 saniye 🎈",
+                          0xFF8A3D, now + 2.6)
                 return
             }
             ball.order(.below, relativeTo: panel.windowNumber)
@@ -127,6 +136,8 @@ extension PetController: BasketHost {
             infoFlash("Basketbol! Topu potaya at 🏀", 0xFF8A3D, now + 2.4)
         case .stopped(let points):
             basketPanels.forEach { $0.orderOut(nil) }
+            state.balloons = []
+            state.balloonHUD = nil
             for p in points {
                 burst(.spark, at: p, count: 10, speed: 40...130, life: 0.3...0.6, size: 3...5, colors: [0xFF8A3D, 0xFFB547, 0xFFF3A0], wide: true)
             }
@@ -152,6 +163,18 @@ extension PetController: BasketHost {
             if count % 10 == 0 {
                 brainV -= 240; sqV += 1.2
                 infoFlash("\(count)! 🔥", 0xFFB547, now + 1.2)
+            }
+        case .pop(let at, let points, let color):
+            burst(.spark, at: at, count: 12, speed: 80...220, life: 0.25...0.5, size: 3...6, colors: [color, 0xFFFFFF, 0xFFF3A0], wide: true)
+            wideGlyph("+\(points)", at: at, color: 0xFFB547, size: 16 * basket.k, v: CGVector(dx: 0, dy: 60), life: 0.8)
+            if outgoing == nil && !state.dragging && points > 1 { brainV -= 120; sqV += 0.5 }
+        case .roundOver(let score, let best, let record):
+            guard outgoing == nil, !state.dragging else { return }
+            if record {
+                brainV -= 300; sqV += 1.6; headV -= 90
+                infoFlash("Yeni rekor: \(score) balon! 🏆", 0xFFB547, now + 2.6)
+            } else {
+                infoFlash("Süre bitti! \(score) · rekor \(best)", 0xFF8A3D, now + 2.4)
             }
         case .miss(let count, let best, let record):
             guard outgoing == nil, !state.dragging else { return }
