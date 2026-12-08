@@ -280,6 +280,12 @@ func renderPreviews(to dir: String) {
         gm.running = [.basketball]
         savePNG(GamesView(m: gm).frame(height: 230).background(Color(white: 0.82)), scale: 2, to: dir, "games_panel")
     }
+    do {   // top sektirme: top penceresi (seri ve rekor, top yerdeyken kapatma düğmesi)
+        let m = BasketModel()
+        m.juggle = true; m.streak = 12; m.best = 34; m.close = 1; m.spin = 0.6
+        let r = BasketGame.ballRig
+        savePNG(BasketballView(m: m).frame(width: r.width, height: r.height).background(Color(white: 0.82)), scale: 3, to: dir, "juggle_ball")
+    }
     do {   // basketbol: üç pencere üst üste (pano · top ya da karakter · file, sayaç, kapatma düğmesi)
         let rig = BasketGame.rig, rim = basketPt(0, 0, k: 1)
         let pet = PetState()

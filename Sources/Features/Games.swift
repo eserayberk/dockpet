@@ -3,11 +3,12 @@ import SwiftUI
 // MARK: - Oyunlar paneli (radyal menü › Oyunlar): oyunlar karakter paneli gibi 3 sütunlu ızgarada
 
 enum GameKind: CaseIterable {
-    case basketball
+    case basketball, juggle
 
     var title: String {
         switch self {
         case .basketball: return "Basketbol"
+        case .juggle: return "Top sektirme"
         }
     }
 }
@@ -93,6 +94,18 @@ struct GameChip: View {
                         drawHoopBack(h, k: k)
                         drawHoopFront(h, k: k, score: 0, swish: 0, t: 0, close: 0, closeHover: false)
                         drawBasketball(g, at: pt(size.width / 2 + 22, size.height - 14), k: 0.45, spin: hover ? 1.2 : 0.3)
+                    case .juggle:
+                        // havadaki top, altında sektirme yayları, üstünde seri
+                        var arcs = Path()
+                        for (i, w) in [22, 14].enumerated() {
+                            let y = size.height - 6 - CGFloat(i) * 8
+                            arcs.move(to: pt(size.width / 2 - CGFloat(w), y)); arcs.addQuadCurve(to: pt(size.width / 2 + CGFloat(w), y), control: pt(size.width / 2, y - 10))
+                        }
+                        g.stroke(arcs, with: .color(.white.opacity(0.35)), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [3, 4]))
+                        drawBasketball(g, at: pt(size.width / 2, size.height - 38), k: 0.6, spin: hover ? 1.2 : 0.3)
+                        var c = g
+                        c.translateBy(x: size.width / 2 - ballRigPt(0, 0, k: 0.6).x, y: 4 - ballRigPt(0, BasketGame.juggleCounter.y + 19, k: 0.6).y)
+                        drawJuggleCounter(c, k: 0.6, streak: 12, best: 34)
                     }
                 }
                 .frame(width: 80, height: 84)

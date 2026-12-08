@@ -13,7 +13,7 @@ final class BasketGameTests: XCTestCase {
         func basketHoldsPet() { holds += 1 }
         func basketCue(_ c: BasketCue, now: CFTimeInterval) { cues.append(c) }
     }
-    private var host: Host!, game: BasketGame!
+    private var host: Host!, game: BasketGame!, defaults: UserDefaults!
     private var t: CFTimeInterval = 1000
     private var mouse = CGPoint(x: 1500, y: 900)
     private var pet = NSRect(x: 280, y: 56, width: 240, height: 230)       // ayaklar Dock'un üstünde (80 − kFootPad)
@@ -21,11 +21,14 @@ final class BasketGameTests: XCTestCase {
     override func setUp() {
         gSize = 1
         host = Host()
-        game = BasketGame(clock: { [unowned self] in t })
+        defaults = UserDefaults(suiteName: "BasketGameTests")
+        game = BasketGame(clock: { [unowned self] in t }, defaults: defaults)
         game.host = host
         game.mouseLocation = { [unowned self] in mouse }
         game.start(near: pet)
     }
+
+    override func tearDown() { UserDefaults().removePersistentDomain(forName: "BasketGameTests") }
 
     private func run(_ seconds: Double) {
         for _ in 0..<Int((seconds * 60).rounded()) { t += 1.0 / 60; game.update(now: t, dt: 1.0 / 60, f: &pet) }
@@ -183,5 +186,90 @@ final class BasketGameTests: XCTestCase {
         XCTAssertFalse(game.busy, "top yerde durdu, fare uzakta")
         XCTAssertTrue(game.press(at: game.ball))
         XCTAssertTrue(game.busy)
+    }
+
+    // MARK: Top sektirme
+
+    /// Top sektirmeyi açar; top düşmeye başlayana kadar bekler
+    private func startJuggle() {
+        game.start(.juggle, near: pet)
+        while game.ballV.dy >= 0 { run(1.0 / 60) }
+    }
+
+    func testStartingAnotherGameClosesTheOpenOne() {
+        game.start(.juggle, near: pet)
+        XCTAssertEqual(game.game, .juggle)
+        XCTAssertTrue(host.cues.contains { if case .stopped = $0 { return true }; return false }, "basketbol kapandı")
+        XCTAssertFalse(game.hitsHoop(game.hoop), "top sektirmede pota yok")
+        let n = host.cues.count
+        game.start(.juggle, near: pet)
+        XCTAssertEqual(host.cues.count, n, "açık oyunu yeniden seçmek bir şey yapmaz")
+    }
+
+    func testKickSendsTheFallingBallUpAndCountsTheStreak() {
+        startJuggle()
+        XCTAssertTrue(game.press(at: game.ball))
+        XCTAssertGreaterThan(game.ballV.dy, 900)
+        XCTAssertEqual(game.streak, 1)
+        XCTAssertTrue(host.cues.contains(.kick(at: game.ball, count: 1)))
+    }
+
+    func testRisingBallCannotBeKicked() {
+        startJuggle()
+        game.press(at: game.ball)
+        run(0.05)
+        XCTAssertTrue(game.press(at: game.ball), "tıklama topa denk geldi")
+        XCTAssertEqual(game.streak, 1, "yükselen topa vurulmaz: zamanlama beceri")
+    }
+
+    func testHitOnTheLeftSendsTheBallRight() {
+        startJuggle()
+        game.press(at: CGPoint(x: game.ball.x - BasketGame.ballR * 0.8, y: game.ball.y))
+        XCTAssertGreaterThan(game.ballV.dx, 250)
+        run(1.2)
+        game.press(at: CGPoint(x: game.ball.x + BasketGame.ballR * 0.8, y: game.ball.y))
+        XCTAssertLessThan(game.ballV.dx, -200)
+    }
+
+    func testBallHittingTheFloorEndsTheStreakAndKeepsTheRecord() {
+        startJuggle()
+        game.press(at: game.ball)
+        run(0.6)
+        while game.ballV.dy >= 0 { run(1.0 / 60) }
+        game.press(at: game.ball)
+        XCTAssertEqual(game.streak, 2)
+        run(3)
+        XCTAssertEqual(game.streak, 0)
+        XCTAssertEqual(game.best, 2)
+        XCTAssertTrue(host.cues.contains(.miss(count: 2, best: 2, record: true)))
+        XCTAssertEqual(BasketGame(defaults: defaults).best, 2, "rekor ayarda saklanır")
+        game.press(at: game.ball)                                          // yerdeki topa vurulur, yeni seri başlar
+        run(3)
+        XCTAssertTrue(host.cues.contains(.miss(count: 1, best: 2, record: false)))
+        XCTAssertEqual(game.best, 2)
+    }
+
+    func testLongerStreakMakesTheBallFallFaster() {
+        startJuggle()
+        game.press(at: game.ball)
+        run(0.2)
+        let slow = game.ballV.dy
+        for _ in 0..<29 { while game.ballV.dy >= 0 { run(1.0 / 60) }; game.press(at: game.ball) }
+        XCTAssertEqual(game.streak, 30)
+        run(0.2)
+        XCTAssertLessThan(game.ballV.dy, slow - 50, "30 vuruşta top daha hızlı yavaşlar ve düşer")
+    }
+
+    func testJuggleCloseButtonOnlyWhileTheBallRests() {
+        startJuggle()
+        mouse = game.ball
+        run(0.3)
+        XCTAssertEqual(game.closeShown, 0, "top havadayken düğme yok")
+        run(3)
+        mouse = game.closePoint
+        run(0.3)
+        XCTAssertEqual(game.closeShown, 1)
+        XCTAssertTrue(game.press(at: game.closePoint))
+        XCTAssertFalse(game.on)
     }
 }

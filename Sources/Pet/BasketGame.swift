@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// Basketbol oyununun görünür anları (görseli `BasketHost.basketCue` çizer)
+/// Top oyunlarının görünür anları (görseli `BasketHost.basketCue` çizer)
 enum BasketCue: Equatable {
-    case started                                    // pota ve top çıktı
-    case stopped(hoop: CGPoint, ball: CGPoint)      // kapatıldı: ikisi de kaybolur
+    case started                                    // oyun açıldı: top (basketbolda pota da) çıktı
+    case stopped(at: [CGPoint])                     // kapatıldı: bu noktalardaki pota ve top kaybolur
     case score(at: CGPoint, score: Int)             // top filenin içinden geçti, sayaç arttı (99'dan sonra 00)
     case rim(at: CGPoint)                           // top çembere sertçe çarptı
     case petStuck(at: CGPoint)                      // karakter potaya atıldı, fileye takıldı
+    case kick(at: CGPoint, count: Int)              // top sektirme: düşen topa vuruldu, seri `count`
+    case miss(count: Int, best: Int, record: Bool)  // top sektirme: top yere düştü, seri bitti (`record`: yeni rekor)
 }
 
 /// Basketbolun karakterden istedikleri: ekran, karakterin hâli ve görsel etkiler. `PetController` sağlar
@@ -22,12 +24,17 @@ protocol BasketHost: AnyObject {
     func basketCue(_ c: BasketCue, now: CFTimeInterval)
 }
 
-/// Basketbol: taşınabilir pota, atılabilen top, sayaç. Pota ve top ekran koordinatındadır (Cocoa, y yukarı), ölçüleri
-/// 1× boyutta nokta; karakterle birlikte büyür (`k`). Top filenin içinden geçer ve sayı olur; karakter potaya atılırsa
-/// fileye takılır, tutulup çekilince kurtulur. Pencereler ve çizim ev sahibinde (`PetController+Basket`).
+/// Top oyunları (radyal menü › Oyunlar), aynı anda biri açık:
+/// - Basketbol: taşınabilir pota, atılabilen top, sayaç. Top filenin içinden geçer ve sayı olur; karakter potaya atılırsa
+///   fileye takılır, tutulup çekilince kurtulur.
+/// - Top sektirme: düşen topa tıklayınca top yukarı fırlar, topun neresine vurulduysa öbür yana kayar; yükselen topa
+///   vurulmaz. Top yere düşene kadar vuruşlar sayılır, en iyi seri saklanır. Seri uzadıkça top daha hızlı düşer.
+/// Pota ve top ekran koordinatındadır (Cocoa, y yukarı), ölçüleri 1× boyutta nokta; karakterle birlikte büyür (`k`).
+/// Pencereler ve çizim ev sahibinde (`PetController+Games`).
 final class BasketGame {
     weak var host: BasketHost?
     private let clock: () -> CFTimeInterval
+    private let defaults: UserDefaults
     var mouseLocation: () -> NSPoint = { NSEvent.mouseLocation }
 
     // ölçüler (1×, pt): çember merkezi `hoop`, pano çemberin arkasında
@@ -37,10 +44,14 @@ final class BasketGame {
     static let close = CGPoint(x: 88, y: 98), closeR: CGFloat = 12
     /// Pota pencereleri: çemberin etrafındaki kutu (sayaç ve kapatma düğmesi dahil)
     static let rig = CGRect(x: -112, y: -60, width: 224, height: 176)
+    /// Top penceresi: topun etrafındaki kutu (top sektirmede üstünde seri sayacı, yanında kapatma düğmesi)
+    static let ballRig = CGRect(x: -72, y: -36, width: 144, height: 130)
+    static let juggleCounter = CGPoint(x: 0, y: 56), juggleClose = CGPoint(x: 50, y: 40)
     /// Karakterin fileye takılan yeri (SVG y): göğüs
     static let chestY: CGFloat = 520
 
     private(set) var on = false
+    private(set) var game: GameKind = .basketball
     private(set) var hoop = CGPoint.zero
     private(set) var ball = CGPoint.zero
     private(set) var ballV = CGVector.zero
@@ -50,12 +61,18 @@ final class BasketGame {
     private(set) var closeShown: CGFloat = 0        // kapatma düğmesi (0 → 1): fare potaya yaklaşınca
     private(set) var petStuck = false
     private var prevChest: CGPoint?
+    private(set) var streak = 0                     // top sektirme: bu serideki vuruş
+    private(set) var best: Int                      // top sektirme: en iyi seri (ayarda saklanır)
 
     enum Held: Equatable { case hoop(CGVector), ball(CGVector) }
     private(set) var held: Held?
     private var samples: [(t: CFTimeInterval, p: CGPoint)] = []
 
-    init(clock: @escaping () -> CFTimeInterval = CACurrentMediaTime) { self.clock = clock }
+    init(clock: @escaping () -> CFTimeInterval = CACurrentMediaTime, defaults: UserDefaults = .standard) {
+        self.clock = clock
+        self.defaults = defaults
+        best = defaults.integer(forKey: "juggleBest")
+    }
 
     var k: CGFloat { max(0.5, gSize) }
     /// Kare hızı: top uçuyor, bir şey tutuluyor, file sallanıyor ya da düğme beliriyor
@@ -63,17 +80,26 @@ final class BasketGame {
 
     // MARK: Aç / kapat
 
-    /// Pota karakterin geniş tarafında, ekranın ortalarında; top karakterin yanından zıplayarak çıkar
-    func start(near pet: NSRect) {
-        guard !on, let h = host else { return }
+    /// `g`'yi açar (açık başka oyun kapanır). Basketbol: pota karakterin geniş tarafında, ekranın ortalarında; top karakterin
+    /// yanından zıplayarak çıkar. Top sektirme: top karakterin yanında, havaya atılmış olarak çıkar
+    func start(_ g: GameKind = .basketball, near pet: NSRect) {
+        guard !(on && game == g), let h = host else { return }
+        if on { stop() }
         let scr = h.basketScreen(for: pt(pet.midX, pet.minY))
         let v = scr.visible
         let side: CGFloat = pet.midX < v.midX ? 1 : -1
         on = true
-        hoop = clampHoop(pt(pet.midX + side * 260 * k, v.minY + v.height * 0.42))
-        ball = pt(pet.midX + side * 95 * k, v.minY + Self.ballR * k)
-        ballV = CGVector(dx: side * 60 * k, dy: 420 * k)
-        spin = 0; swish = 0; closeShown = 0; petStuck = false; held = nil; prevChest = nil
+        game = g
+        switch g {
+        case .basketball:
+            hoop = clampHoop(pt(pet.midX + side * 260 * k, v.minY + v.height * 0.42))
+            ball = pt(pet.midX + side * 95 * k, v.minY + Self.ballR * k)
+            ballV = CGVector(dx: side * 60 * k, dy: 420 * k)
+        case .juggle:
+            ball = clampBall(pt(pet.midX + side * 110 * k, pet.minY + kFootPad + 170 * k))
+            ballV = CGVector(dx: 0, dy: 260 * k)
+        }
+        spin = 0; swish = 0; closeShown = 0; petStuck = false; held = nil; prevChest = nil; streak = 0
         h.basketCue(.started, now: clock())
     }
 
@@ -83,17 +109,24 @@ final class BasketGame {
         on = false
         held = nil
         petStuck = false
-        host?.basketCue(.stopped(hoop: hoop, ball: ball), now: clock())
+        streak = 0
+        host?.basketCue(.stopped(at: game == .basketball ? [pt(hoop.x, hoop.y + 30 * k), ball] : [ball]), now: clock())
     }
 
     // MARK: Fare
 
+    /// Kapatma düğmesinin yeri: basketbolda panonun sağ üstü, top sektirmede yerdeki topun sağ üstü
+    var closePoint: CGPoint {
+        game == .basketball ? pt(hoop.x + Self.close.x * k, hoop.y + Self.close.y * k)
+            : pt(ball.x + Self.juggleClose.x * k, ball.y + Self.juggleClose.y * k)
+    }
+
     func hitsClose(_ p: CGPoint) -> Bool {
-        on && closeShown > 0.5 && hypot(p.x - (hoop.x + Self.close.x * k), p.y - (hoop.y + Self.close.y * k)) < (Self.closeR + 4) * k
+        on && closeShown > 0.5 && hypot(p.x - closePoint.x, p.y - closePoint.y) < (Self.closeR + 4) * k
     }
 
     func hitsHoop(_ p: CGPoint) -> Bool {
-        guard on else { return false }
+        guard on, game == .basketball else { return false }
         let q = CGPoint(x: (p.x - hoop.x) / k, y: (p.y - hoop.y) / k)
         return Self.board.contains(q) || CGRect(x: -Self.rimR - 4, y: -Self.netDepth, width: (Self.rimR + 4) * 2, height: Self.netDepth + 10).contains(q)
             || CGRect(x: -26, y: 74, width: 52, height: 30).contains(q)
@@ -105,6 +138,11 @@ final class BasketGame {
     @discardableResult
     func press(at p: CGPoint) -> Bool {
         if hitsClose(p) { stop(); return true }
+        if game == .juggle {
+            guard hitsBall(p) else { return false }
+            kick(at: p)
+            return true
+        }
         if hitsBall(p) {
             held = .ball(CGVector(dx: ball.x - p.x, dy: ball.y - p.y))
             ballV = .zero
@@ -147,6 +185,15 @@ final class BasketGame {
         samples = []
     }
 
+    /// Top sektirme: düşen (ya da yerde duran) topa vuruş. Topun solundan vurulursa sağa, sağından vurulursa sola gider
+    private func kick(at p: CGPoint) {
+        guard ballV.dy < 150 * k else { return }                              // yükselen topa vurulmaz: zamanlama beceridir
+        let side = max(-1, min(1, (ball.x - p.x) / (Self.ballR * k)))
+        ballV = CGVector(dx: side * 420 * k + ballV.dx * 0.25, dy: 980 * k)
+        streak += 1
+        host?.basketCue(.kick(at: ball, count: streak), now: clock())
+    }
+
     // MARK: Her kare
 
     /// Top uçar ve seker, sayı sayılır, düğme belirir; karakter potadan düşerse fileye takılır (`f`: karakterin çerçevesi)
@@ -154,10 +201,11 @@ final class BasketGame {
         guard on, host != nil else { return }
         swish = max(0, swish - dt / 0.7)
         let m = mouseLocation()
-        let near = held != nil || hitsHoop(m) || hypot(m.x - hoop.x, m.y - (hoop.y + 40 * k)) < 150 * k
+        let near = game == .basketball ? held != nil || hitsHoop(m) || hypot(m.x - hoop.x, m.y - (hoop.y + 40 * k)) < 150 * k
+            : ballV == .zero && hypot(m.x - ball.x, m.y - ball.y) < 110 * k            // top sektirmede düğme yalnız top yerdeyken
         closeShown = near ? min(1, closeShown + dt / 0.18) : max(0, closeShown - dt / 0.3)
         if case .ball = held {} else { moveBall(now: now, dt: dt) }        // pota taşınırken top uçmaya devam eder
-        catchPet(now: now, f: &f)
+        if game == .basketball { catchPet(now: now, f: &f) }
     }
 
     private func moveBall(now: CFTimeInterval, dt: CGFloat) {
@@ -165,12 +213,13 @@ final class BasketGame {
         let r = Self.ballR * k
         let scr = h.basketScreen(for: ball)
         let prev = ball
-        ballV.dy -= 1700 * k * dt
+        let heavier = game == .juggle ? 1 + CGFloat(min(streak, 40)) * 0.015 : 1   // seri uzadıkça top hızlanır (en çok 1,6×)
+        ballV.dy -= 1700 * k * heavier * dt
         ballV.dx *= pow(0.9, dt)
         ball.x += ballV.dx * dt
         ball.y += ballV.dy * dt
         // çemberin iki ucu: top onlardan seker
-        for side in [-1, 1] as [CGFloat] {
+        for side in (game == .basketball ? [-1, 1] : []) as [CGFloat] {
             let c = pt(hoop.x + side * Self.rimR * k, hoop.y)
             let dx = ball.x - c.x, dy = ball.y - c.y, d = max(0.01, hypot(dx, dy)), minD = r + 3 * k
             guard d < minD else { continue }
@@ -184,7 +233,7 @@ final class BasketGame {
             }
         }
         // sayı: top çemberin içinden aşağı geçti
-        if prev.y > hoop.y && ball.y <= hoop.y && ballV.dy < 0 && abs(ball.x - hoop.x) < (Self.rimR - Self.ballR * 0.5) * k {
+        if game == .basketball && prev.y > hoop.y && ball.y <= hoop.y && ballV.dy < 0 && abs(ball.x - hoop.x) < (Self.rimR - Self.ballR * 0.5) * k {
             score = (score + 1) % 100
             swish = 1
             ballV.dx *= 0.3                                                    // file topu yavaşlatır
@@ -199,12 +248,21 @@ final class BasketGame {
         if ball.y > top && ballV.dy > 0 { ball.y = top; ballV.dy = -ballV.dy * 0.4 }
         if ball.y <= floor {
             ball.y = floor
+            if ballV.dy < 0 && streak > 0 { missed(now: now) }
             if ballV.dy < 0 { ballV.dy = -ballV.dy * 0.5 }                     // ağır top: her sekişte hızının yarısını kaybeder
             if ballV.dy < 150 * k { ballV.dy = 0 }
             ballV.dx *= pow(0.25, dt)                                          // yerde yuvarlanırken yavaşlar
             if abs(ballV.dx) < 6 && ballV.dy == 0 { ballV = .zero }
         }
         spin -= (ball.x - prev.x) / r
+    }
+
+    /// Top sektirme: top yere değdi, seri biter; en iyi seri saklanır
+    private func missed(now: CFTimeInterval) {
+        let n = streak, record = n > best
+        streak = 0
+        if record { best = n; defaults.set(n, forKey: "juggleBest") }
+        host?.basketCue(.miss(count: n, best: best, record: record), now: now)
     }
 
     private func catchPet(now: CFTimeInterval, f: inout NSRect) {
