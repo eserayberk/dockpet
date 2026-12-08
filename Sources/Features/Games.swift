@@ -121,18 +121,16 @@ struct GameChip: View {
                         arrow.fill(cur, with: .color(.white))
                         arrow.stroke(cur, with: .color(hex(0x1E1A2E)), lineWidth: 1.2)
                     case .typing:
-                        // akan kelimeler
-                        for (i, (w, y)) in [("kedi", 22.0), ("balon", 46.0), ("hız", 70.0)].enumerated() {
-                            let t = g.resolve(Text(w).font(.system(size: 12, weight: .heavy, design: .rounded))
-                                .foregroundColor(i == 1 ? hex(0x9BE04A) : .white.opacity(0.8)))
-                            let x = size.width / 2 + CGFloat(i % 2 == 0 ? 8 : -6)
-                            let ts = t.measure(in: CGSize(width: 100, height: 30))
-                            g.fill(Path(roundedRect: CGRect(x: x - ts.width / 2 - 6, y: y - 9, width: ts.width + 12, height: 18), cornerRadius: 9),
-                                   with: .color(hex(0x3A3456)))
-                            g.draw(t, at: pt(x, y), anchor: .center)
-                            var speed = Path()
-                            speed.move(to: pt(x + ts.width / 2 + 10, y)); speed.addLine(to: pt(x + ts.width / 2 + 22, y))
-                            g.stroke(speed, with: .color(.white.opacity(0.35)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        // metin: yazılan parlak, kalanı sönük, kırmızı imleç
+                        let f = Font.system(size: 11, weight: .medium, design: .monospaced)
+                        for (i, (done, rest)) in [("Az ", "olsun,"), ("", "öz olsun."), ("", "Söz gümüş")].enumerated() {
+                            let y = 24 + CGFloat(i) * 18
+                            let tx = Text(done).foregroundColor(.white) + Text(rest).foregroundColor(.white.opacity(i == 2 ? 0.18 : 0.38))
+                            g.draw(g.resolve(tx.font(f)), at: pt(10, y), anchor: .leading)
+                            if i == 0 {
+                                let w = g.resolve(Text(done).font(f)).measure(in: CGSize(width: 200, height: 20)).width
+                                g.fill(Path(roundedRect: CGRect(x: 10 + w, y: y - 7, width: 1.8, height: 14), cornerRadius: 0.9), with: .color(hex(0xFF5A4A)))
+                            }
                         }
                     }
                 }

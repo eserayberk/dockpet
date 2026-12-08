@@ -39,15 +39,18 @@ extension PetController {
             if [49, 36, 76].contains(e.keyCode) { typing.start(now: now) }
             return
         }
-        typing.type(e.characters ?? "", now: now)
+        guard !e.modifierFlags.contains(.command) else { return }
+        // yalnız yazılabilir karakterler: Enter, sekme, silme ve ok tuşları harf sayılmaz
+        let s = (e.characters ?? "").filter { $0.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value != 0x7F && !(0xF700...0xF8FF).contains($0.value) } }
+        if !s.isEmpty { typing.type(s, now: now) }
     }
 
-    /// Hızlı yazma sürerken karakter yerinde koşar, gözü kelimelerin geldiği yanda; tempo arttıkça adımları hızlanır
+    /// Hızlı yazma sürerken karakter yerinde koşar; takipçi hızlandıkça adımları da hızlanır
     func runInPlace(dt: CGFloat) {
         guard typing.busy else { return }
         state.walking = true
         state.facing = 1
-        state.walkPhase += dt * (10 + typing.speed * 40)
+        state.walkPhase += dt * (6 + CGFloat(typing.cps) * 3)
     }
 
     /// Pota ve topun pencereleri: arkada pano, ortada top, önde file/sayaç/düğme. Karakter penceresi topla ön pencerenin

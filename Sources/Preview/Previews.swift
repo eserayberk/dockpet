@@ -306,14 +306,14 @@ func renderPreviews(to dir: String) {
             var n = 0
             r.random = { c in n += 1; return (n * 7) % c }
             r.start(now: 0)
-            for i in 0..<(23 * 60) {
+            for i in 0..<(23 * 60) {                                        // takipçinin ~9 harf önünde yaz
                 r.update(now: Double(i) / 60, dt: 1.0 / 60)
-                if let f = r.queue.first, f.x < 0.45 { r.type(f.text, now: 0) }
+                while Double(r.pos) - r.pacer < 9 { r.type(String(r.text[r.pos]), now: 0) }
             }
-            if over { while !r.over { r.update(now: 99, dt: 1.0 / 60) } } else { r.type(String(r.queue[0].text.prefix(2)), now: 0) }
+            if over { while !r.over { r.update(now: 99, dt: 1.0 / 60) } }
             let m = TypingModel(runner: r)
             m.shown = true
-            savePNG(TypingView(m: m).frame(height: 230).background(Color(white: 0.82)), scale: 2, to: dir, name)
+            savePNG(TypingView(m: m).frame(height: 320).background(Color(white: 0.82)), scale: 2, to: dir, name)
             defaults.removePersistentDomain(forName: "dockpet-render")
         }
     }

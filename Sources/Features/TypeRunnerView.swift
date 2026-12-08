@@ -1,9 +1,9 @@
 import SwiftUI
 
-// MARK: - Hızlı yazma kartı (Oyunlar › Hızlı yazma): kelimeler sağdan karaktere doğru akar
+// MARK: - Hızlı yazma kartı (Oyunlar › Hızlı yazma): WPM testi gibi metin; takipçi arkadan gelir
 
-let kTypingCardWidth: CGFloat = 360
-func typingWindowSize() -> CGSize { CGSize(width: kTypingCardWidth + kCardPad * 2, height: 260) }
+let kTypingCardWidth: CGFloat = 470
+func typingWindowSize() -> CGSize { CGSize(width: kTypingCardWidth + kCardPad * 2, height: 330) }
 
 final class TypingModel: ObservableObject {
     @Published var shown = false
@@ -23,7 +23,7 @@ struct TypingView: View {
             Spacer(minLength: 0)
             card
             Tail()
-                .fill(hex(0x1E1A2E))
+                .fill(hex(0x17151F))
                 .frame(width: 20, height: 10)
                 .offset(x: m.tailX, y: -1)
         }
@@ -39,94 +39,96 @@ struct TypingView: View {
     var card: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60, paused: gRenderingPreviews)) { tl in
             let r = m.runner, now = CACurrentMediaTime(), t = gRenderingPreviews ? 1 : tl.date.timeIntervalSinceReferenceDate   // --render: saat sabit
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Image(systemName: "keyboard.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(zGreen)
-                    Text("Hızlı yazma").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            let wrong = now - r.wrongAt < 0.25
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                    Image(systemName: "keyboard.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.55))
+                    Text("Hızlı yazma").font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.85))
                     Spacer(minLength: 4)
-                    Text("⏱ \(typingSeconds(r.elapsed)) sn")
-                        .font(.system(size: 15, weight: .heavy, design: .rounded).monospacedDigit()).foregroundStyle(hex(0xFFB547))
-                    Text("rekor \(typingSeconds(r.best))")
-                        .font(.system(size: 10.5, weight: .bold, design: .rounded).monospacedDigit()).foregroundStyle(.white.opacity(0.55))
+                    stat("\(typingSeconds(r.elapsed)) sn", hex(0xFFB547))
+                    stat("\(r.wpm) wpm", .white.opacity(0.8))
+                    stat("rekor \(typingSeconds(r.best))", .white.opacity(0.4))
                 }
-                Canvas { g, size in drawTypingTrack(g, size: size, r: r, t: t, wrong: now - r.wrongAt < 0.25) }
-                    .frame(height: 96)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.04)))
-                Text(r.over ? "Boşluk ya da Enter: yeniden · Esc: çık" : "\(r.done) kelime · yanlış harf yazılmaz · Esc: çık")
+                Canvas { g, size in drawTypingText(g, size: size, r: r, t: t, wrong: wrong) }
+                    .frame(height: 168)
+                Text(r.over ? "Boşluk ya da Enter: yeniden · Esc: çık"
+                            : r.pos == 0 ? "Yazmaya başla: takipçi arkandan geliyor · Esc: çık" : "Yanlış harf yazılmaz · Esc: çık")
                     .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(.white.opacity(0.4))
             }
-            .padding(14)
+            .padding(16)
             .frame(width: kTypingCardWidth)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(LinearGradient(colors: [hex(0x2F2949), hex(0x1E1A2E)], startPoint: .top, endPoint: .bottom))
+                ZStack {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous).fill(hex(0x17151F))
+                    // tehlike ışıltısı: takipçi yaklaştıkça üstten kızarır, uzaktayken hafif yeşil
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(LinearGradient(stops: [.init(color: hex(0xE5484D, 0.05 + 0.4 * Double(r.danger)), location: 0),
+                                                     .init(color: hex(0x3FB950, 0.14 * Double(1 - r.danger)), location: 0.5),
+                                                     .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                }
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(LinearGradient(colors: [(now - r.wrongAt < 0.25 ? hex(0xE5484D) : zGreen).opacity(0.7), zGreen.opacity(0.12)],
-                                                 startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    .strokeBorder((wrong ? hex(0xE5484D) : .white).opacity(wrong ? 0.8 : 0.08), lineWidth: 1)
             )
             .shadow(color: .black.opacity(0.45), radius: 12, x: 0, y: 5)
         }
     }
+
+    func stat(_ s: String, _ c: Color) -> some View {
+        Text(s).font(.system(size: 12.5, weight: .bold, design: .rounded).monospacedDigit()).foregroundStyle(c)
+    }
 }
 
-/// Yol: solda koşan karakter, sağdan akan kelimeler (öndekinin yazılan harfleri yeşil); kelime yaklaştıkça yol kızarır
-func drawTypingTrack(_ g: GraphicsContext, size: CGSize, r: TypeRunner, t: Double, wrong: Bool) {
-    let runnerW: CGFloat = 58, left = runnerW + 6, right = size.width - 8
-    let danger = 1 - min(1, (r.queue.first?.x ?? 1) / 0.35)
-    if danger > 0 {
-        g.fill(Path(roundedRect: CGRect(x: 0, y: 0, width: left + (right - left) * 0.3, height: size.height), cornerRadius: 12),
-               with: .linearGradient(Gradient(colors: [hex(0xE5484D, 0.35 * Double(danger)), hex(0xE5484D, 0)]),
-                                     startPoint: .zero, endPoint: pt(left + (right - left) * 0.3, 0)))
-    }
-    var lane = Path()
-    lane.move(to: pt(left, size.height - 14)); lane.addLine(to: pt(right, size.height - 14))
-    g.stroke(lane, with: .color(.white.opacity(0.15)), style: StrokeStyle(lineWidth: 2, dash: [6, 6], dashPhase: CGFloat(t * 80 * (1 + Double(r.speed) * 4))))
-    // koşan karakter (küçük); oyun bitince sersemlemiş
-    var pg = g
-    pg.translateBy(x: runnerW / 2 - kWinW * 0.3 / 2, y: size.height - kWinH * 0.3)
-    pg.scaleBy(x: 0.3, y: 0.3)
-    let s = PetState()
-    s.noGlow = true
-    s.walking = !r.over
-    s.walkPhase = CGFloat(t * 14)
-    s.facing = 1
-    s.look = CGPoint(x: 0.8, y: 0)
-    s.dizzy = r.over ? 1 : 0
-    s.mouth = r.over ? 1.3 : 1.05
-    let saved = gSize
-    gSize = 1
-    renderScene(&pg, size: CGSize(width: kWinW, height: kWinH), t: t, s: s)
-    gSize = saved
-    // kelimeler: öndeki büyük ve parlak
-    for (i, w) in r.queue.enumerated().reversed() {
-        let front = i == 0
-        let x = left + w.x * (right - left)
-        let typed = front ? r.typed : 0
+/// Metin: yazılanlar parlak, kalanı sönük, aşağıdaki satırlar giderek kaybolur; imleç kırmızı çubuk. Takipçi metnin altında
+/// parlayan kırmızı bir çizgidir. İmlecin satırı ikinci satırda durur (üstte yazılan bir satır)
+func drawTypingText(_ g: GraphicsContext, size: CGSize, r: TypeRunner, t: Double, wrong: Bool) {
+    let font = Font.system(size: 19, weight: .medium, design: .monospaced)
+    let charW = g.resolve(Text("M").font(font)).measure(in: CGSize(width: 100, height: 100)).width
+    let lineH: CGFloat = 34
+    let lines = typingWrap(r.text, cols: max(10, Int(size.width / charW) - 1))
+    let cur = lines.firstIndex { $0.contains(r.pos) } ?? max(0, lines.count - 1)
+    let first = max(0, cur - 1), pacer = Int(floor(r.pacer))
+    for (row, li) in (first..<min(lines.count, first + 5)).enumerated() {
+        let range = lines[li]
+        let y = CGFloat(row) * lineH + lineH / 2
+        let fade = row <= 2 ? 1.0 : (row == 3 ? 0.45 : 0.18)
         var text = Text("")
-        for (j, ch) in w.text.enumerated() {
-            text = text + Text(String(ch)).foregroundColor(j < typed ? hex(0x9BE04A) : (front ? .white : .white.opacity(0.55)))
+        for i in range {
+            let c: Color = i < r.pos ? .white : .white.opacity(0.38)
+            text = text + Text(String(r.text[i])).foregroundColor(c)
         }
-        let rt = g.resolve(text.font(.system(size: front ? 19 : 15, weight: .heavy, design: .rounded)))
-        let ts = rt.measure(in: CGSize(width: 400, height: 40))
-        let c = pt(min(right - ts.width / 2 - 10, max(left + ts.width / 2 + 10, x + ts.width / 2)), size.height / 2 - 6)
-        let pill = Path(roundedRect: CGRect(x: c.x - ts.width / 2 - 10, y: c.y - ts.height / 2 - 4, width: ts.width + 20, height: ts.height + 8),
-                        cornerRadius: (ts.height + 8) / 2)
-        g.fill(pill, with: .color(front ? (wrong ? hex(0xE5484D, 0.55) : hex(0x3A3456)) : hex(0x2B2545, 0.8)))
-        if front { g.stroke(pill, with: .color(hex(0xFFB547, 0.8)), lineWidth: 1.5) }
-        g.draw(rt, at: c, anchor: .center)
+        var lg = g
+        lg.opacity = fade
+        lg.draw(lg.resolve(text.font(font)), at: pt(0, y), anchor: .leading)
+        // takipçi: metnin altında kırmızı, parlayan çizgi
+        if range.contains(pacer) || (pacer >= range.upperBound && li == lines.count - 1) {
+            let x = CGFloat(pacer - range.lowerBound) * charW
+            var glow = g
+            glow.addFilter(.blur(radius: 4))
+            glow.fill(Path(CGRect(x: x - 2, y: y + 13, width: charW + 4, height: 4)), with: .color(hex(0xE5484D, 0.9)))
+            g.fill(Path(roundedRect: CGRect(x: x, y: y + 13, width: charW, height: 2.5), cornerRadius: 1.2), with: .color(hex(0xFF6B5E)))
+        }
+        // imleç: kırmızı çubuk; yanlış harfte titrer
+        if li == cur {
+            let x = CGFloat(r.pos - range.lowerBound) * charW + (wrong ? CGFloat(sin(t * 60)) * 2 : 0)
+            let bar = Path(roundedRect: CGRect(x: x - 1, y: y - 13, width: 2.6, height: 26), cornerRadius: 1.3)
+            var glow = g
+            glow.addFilter(.blur(radius: 5))
+            glow.fill(bar, with: .color(hex(0xFF5A4A, 0.9)))
+            g.fill(bar, with: .color(hex(0xFF5A4A)))
+        }
     }
     if r.over {
-        g.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 12), with: .color(hex(0x1E1A2E, 0.72)))
+        g.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 12), with: .color(hex(0x17151F, 0.8)))
         let rec = r.best <= r.elapsed + 0.001
-        let msg = g.resolve(Text(rec ? "Yeni rekor! 🏆" : "Yakalandın!").font(.system(size: 20, weight: .heavy, design: .rounded))
-            .foregroundColor(hex(0xFFB547)))
-        let sub = g.resolve(Text("\(typingSeconds(r.elapsed)) sn · \(r.done) kelime").font(.system(size: 12.5, weight: .bold, design: .rounded))
-            .foregroundColor(.white.opacity(0.85)))
-        g.draw(msg, at: pt(size.width / 2 + 20, size.height / 2 - 12), anchor: .center)
-        g.draw(sub, at: pt(size.width / 2 + 20, size.height / 2 + 14), anchor: .center)
+        let msg = g.resolve(Text(rec ? "Yeni rekor! 🏆" : "Yakalandın!").font(.system(size: 24, weight: .heavy, design: .rounded))
+            .foregroundColor(hex(rec ? 0xFFB547 : 0xFF6B5E)))
+        let sub = g.resolve(Text("\(typingSeconds(r.elapsed)) sn · \(r.wpm) wpm · \(r.done) kelime")
+            .font(.system(size: 13.5, weight: .bold, design: .rounded)).foregroundColor(.white.opacity(0.85)))
+        g.draw(msg, at: pt(size.width / 2, size.height / 2 - 14), anchor: .center)
+        g.draw(sub, at: pt(size.width / 2, size.height / 2 + 16), anchor: .center)
     }
 }
 
