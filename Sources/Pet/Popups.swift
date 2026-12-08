@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Karakterin tepesinde açılan kartlı paneller. Sıra: karaktere tıklanınca kapanma sırası (aynı anda yalnız biri açık olur)
 enum PopupKind: CaseIterable {
-    case settings, clipboard, drop, chat, visit
+    case settings, clipboard, drop, chat, visit, games
 
     /// Pencerenin genişliği ve en fazla yüksekliği (kart + iki yanda gölge payı)
     var size: CGSize {
@@ -13,6 +13,7 @@ enum PopupKind: CaseIterable {
         case .drop: return dropWindowSize()
         case .chat: return chatWindowSize()
         case .visit: return visitWindowSize()
+        case .games: return gamesWindowSize()
         }
     }
 }
@@ -27,6 +28,7 @@ extension ClipModel: PopupCard {}
 extension DropModel: PopupCard {}
 extension ChatModel: PopupCard {}
 extension VisitModel: PopupCard {}
+extension GamesModel: PopupCard {}
 
 /// Panelin penceresi (uygulamada KeyPanel; testlerde sahte)
 protocol PopupWindow: AnyObject {

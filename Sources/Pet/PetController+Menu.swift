@@ -65,6 +65,7 @@ extension PetController {
         case .settings: openSettings()
         case .chat: openChat()
         case .visit: openVisit()
+        case .games: openGames()
         }
     }
 }

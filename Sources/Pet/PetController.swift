@@ -88,6 +88,11 @@ final class PetController: NSObject {
     // ziyaret: gidiş, gelen misafir, son gelenler, engellenenler
     let visits = VisitSession()
     let bombGame = BombGame()
+    // oyunlar paneli ve basketbol (pota, top: üç pencere)
+    let gamesModel = GamesModel()
+    let basket = BasketGame()
+    let basketModel = BasketModel()
+    var basketPanels: [NSPanel] = []
     // klavye kısayolları
     var keyMonitor: Any?
     var lastHotkeyAt: CFTimeInterval = 0
@@ -242,6 +247,7 @@ final class PetController: NSObject {
                                                             suspensionBehavior: .deliverImmediately)
         reminders.host = self
         bombGame.host = self
+        basket.host = self
         settings.onRemToggle = { [weak self] k in
             guard let self else { return }
             self.reminders.toggle(k)

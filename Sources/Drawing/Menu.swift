@@ -1,8 +1,8 @@
 import SwiftUI
 
-// MARK: - Radyal menü (şimdilik tek buton: Ayarlar)
+// MARK: - Radyal menü: sor, ziyaret, oyunlar, ayarlar
 
-enum MenuAction { case chat, visit, settings }
+enum MenuAction { case chat, visit, games, settings }
 
 struct RadialItem {
     let icon: String
@@ -13,6 +13,7 @@ struct RadialItem {
 var kMenuItems: [RadialItem] {
     [.init(icon: "bubble.left.fill", label: gChar.askLabel, action: .chat),
      .init(icon: "figure.walk.departure", label: "Ziyarete git", action: .visit),
+     .init(icon: "gamecontroller.fill", label: "Oyunlar", action: .games),
      .init(icon: "gearshape.fill", label: "Ayarlar", action: .settings)]
 }
 let kMenuButton: CGFloat = 21

@@ -67,6 +67,7 @@ extension PetController {
         temper.update(now: now, dt: dt, f: f)
         visits.update(now: now, dt: dt, f: &f)
         bombGame.update(now: now, dt: dt)
+        basket.update(now: now, dt: dt, f: &f)
         updateHostEscape(dt: dt, frame: &f)
         updateReactions(now: now, dt: dt)
         updateMouth(now: now, dt: dt)
@@ -123,6 +124,7 @@ extension PetController {
         }
 
         body.commit(f)
+        placeBasket()
         popups.follow()
         // giriş bekleniyorsa durumu 3 sn'de bir yokla
         if (chatIsOpen || settingsIsOpen) && claude.status == .loggedOut && now - lastStatusPoll > 3 {

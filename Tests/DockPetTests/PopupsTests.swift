@@ -151,8 +151,8 @@ final class PopupsTests: XCTestCase {
         XCTAssertEqual(cards[.chat]!.shown, true)
         // hepsini sırayla aç: her seferinde yalnız sonuncusu açık
         for k in PopupKind.allCases { open(k) }
-        XCTAssertEqual(popups.current, .visit)
-        XCTAssertEqual(host.closed, [.settings, .chat, .settings, .clipboard, .drop, .chat])
+        XCTAssertEqual(popups.current, PopupKind.allCases.last)
+        XCTAssertEqual(host.closed, [.settings, .chat] + PopupKind.allCases.dropLast(), "açık olan (sohbet), sonra sırayla sonuncudan öncekiler")
         XCTAssertEqual(clicks.count, 1, "tek izleyici: açık olanınki")
     }
 

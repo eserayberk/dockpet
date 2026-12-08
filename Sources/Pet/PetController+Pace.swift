@@ -9,7 +9,7 @@ extension PetController {
     func pace(now: CFTimeInterval) {
         guard panel.isVisible else { return }
         let old = pacer.pace
-        let p = pacer.update(state, moving: outgoing != nil || windows.game != nil, chewing: chompStart != nil, now: now)
+        let p = pacer.update(state, moving: outgoing != nil || windows.game != nil || basket.busy, chewing: chompStart != nil, now: now)
         if p != old { displayLink?.preferredFrameRateRange = p.range }
         pacer.t = Date().timeIntervalSinceReferenceDate                 // tıklama testleri (brainHit, maske) de bu saati kullanır
     }
