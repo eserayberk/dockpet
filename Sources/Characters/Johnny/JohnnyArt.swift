@@ -21,9 +21,9 @@ enum JohnnyArt {
     static let comb: UInt32 = 0xE5484D, combDeep: UInt32 = 0xA32A2F
     static let glow: UInt32 = 0x3D7BFF                                      // saturated electric blue aura (§4.4)
     // Shapes (SVG units, feet centre 455/792). Paired parts are defined on the right and mirrored around x = 455.
-    static let body = svgPath("M292 472 Q350 446 410 452 L500 452 Q560 446 618 472 Q672 492 662 540 L548 606 L362 606 L248 540 Q238 492 292 472 Z")   // V chest 248-662 = 414, waist 362-548
+    static let body = svgPath("M270 466 Q345 436 410 446 L500 446 Q565 436 640 466 Q716 490 704 544 Q662 590 522 624 L388 624 Q248 590 206 544 Q194 490 270 466 Z")   // huge V chest 194-716, tiny waist 388-522
     static let neck = Path(roundedRect: CGRect(x: 418, y: 420, width: 74, height: 60), cornerRadius: 22)
-    static let shorts = svgPath("M452 585 L548 585 Q560 620 564 664 L466 670 Q458 632 452 600 Z")
+    static let shorts = svgPath("M455 606 L524 606 Q538 632 546 668 L466 672 Q458 640 455 616 Z")   // jeans from the tiny waist
     static let calf = Path(roundedRect: CGRect(x: 484, y: 650, width: 54, height: 100), cornerRadius: 26)
     static let shoe = svgPath("M462 792 L462 760 Q464 734 494 732 L566 732 Q614 738 616 774 L616 792 Z")   // base 294-616 = 322
     static let soleStrip = Path(CGRect(x: 462, y: 778, width: 154, height: 14))
@@ -130,7 +130,7 @@ func drawJohnny(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
     var combHand: GraphicsContext? = nil
     var bursts: [(CGPoint, CGFloat)] = []
     for side in [-1, 1] as [CGFloat] {
-        let shoulder = pt(455 + side * 185, 480)
+        let shoulder = pt(455 + side * 215, 482)
         var angle: CGFloat = 4 + step * side * 14 + CGFloat(sin(t * 2.3)) * 3
         var reach: CGFloat = 1
         var bulge: CGFloat = 0
@@ -165,7 +165,7 @@ func drawJohnny(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         fill(limb, A.arm, A.skinTop, A.skinBottom)
         var biceps = Path(); biceps.move(to: pt(-30, 30)); biceps.addQuadCurve(to: pt(-26, 110), control: pt(10, 70))
         limb.stroke(biceps, with: .color(hex(A.skinLine, 0.55)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
-        fill(limb, Path(roundedRect: CGRect(x: -52, y: -38, width: 104, height: 82), cornerRadius: 30), A.shirtTop, A.shirtBottom)   // T-shirt sleeve
+        fill(limb, Path(roundedRect: CGRect(x: -48, y: -32, width: 96, height: 66), cornerRadius: 26), A.shirtTop, A.shirtBottom)   // tight T-shirt sleeve
         let combHold = !panic && side > 0 && combUp > 0.3
         let chopOpen = (side < 0 ? k1 : k2) > 0.3 || k3 > 0.3
         let fisted = s.rage > 0.05 || (s.stomping && side > 0) || flexUp > 0.3 || combHold
@@ -347,5 +347,5 @@ extension CharFX {
                   dust: 0xA07A62, sigh: 0xF6E2CC, mouthY: 450, brain: pt(460, 190), brainX: 300...620,
                   brainYs: 95...265, zY: 200, eyes: [pt(393, 361), pt(517, 361)], mouth: pt(455, 450), steamX: (335, 575),
                   steamY: 300...360, top: 94, hand: .johnny,
-                  hugRest: pt(628, 472), hugPivot: pt(640, 480), hugHand: pt(640, 680))
+                  hugRest: pt(652, 474), hugPivot: pt(670, 482), hugHand: pt(670, 682))
 }

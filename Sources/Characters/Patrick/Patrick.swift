@@ -9,7 +9,7 @@ extension CharacterDef {
         burst: [0xFF5E78, 0x8CCF3F, 0xE055C8],
         fx: .patrick, draw: drawPatrick,
         brainHit: .rect(CGRect(x: 295, y: 85, width: 320, height: 165)),   // başının üstündeki denizanası
-        punchReach: 88, highFivePalm: pt(335, 395),
+        punchReach: 88, highFivePalm: pt(318, 385),
         quirks: [Quirk(act: .patrickThink, title: "Düşünmeye çalış", duration: 5, tick: PetController.tickPatrickThink),
             Quirk(act: .patrickIceCream, title: "Dondurma", duration: 5.5, tick: PetController.tickPatrickIceCream),
             Quirk(act: .patrickDrum, title: "Göbek davulu", duration: 4, tick: PetController.tickPatrickDrum)],

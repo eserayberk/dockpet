@@ -26,8 +26,9 @@ enum PerryArt {
     static let tailShape = ellipse(455, 738, 238, 42)                        // flat paddle tail behind the legs, out on both sides
     static let leg = svgPath("M462 690 L565 690 Q582 722 572 760 L462 760 Z")
     static let foot = svgPath("M457 792 L457 768 Q462 744 515 744 Q585 742 618 774 Q626 792 612 792 Z")   // flat base 298-612
-    static let upperBill = svgPath("M335 405 Q335 372 385 370 L525 370 Q575 372 575 405 Q575 440 545 447 L365 447 Q335 440 335 405 Z")
-    static let lowerBill = svgPath("M356 445 L554 445 Q562 480 522 490 L388 490 Q348 480 356 445 Z")
+    // Duck bill seen from the front: one wide, flat upper bill; the smaller lower bill (jaw) drops under it
+    static let upperBill = svgPath("M314 404 Q314 360 380 356 L530 356 Q596 360 596 404 Q596 446 552 452 L358 452 Q314 446 314 404 Z")
+    static let lowerBill = svgPath("M366 448 L544 448 Q548 474 516 480 L394 480 Q362 474 366 448 Z")
     static let crown = svgPath("M368 230 Q366 160 378 132 Q390 114 425 122 Q455 134 485 122 Q520 114 532 132 Q544 160 542 230 Z")   // fedora: pinched top
     static let brim = ellipse(455, 228, 168, 24)
     // The arm hangs in its own space: origin at the shoulder, tip at (0, armLength).
@@ -113,7 +114,9 @@ func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     let heat = angerTintAlpha(380, anger: s.anger, rage: s.rage)
     var tint = g
     tint.clip(to: A.body)
-    tint.fill(Path(CGRect(x: 250, y: 200, width: 410, height: 300)), with: .color(hex(0xFF423E, Double(heat))))
+    tint.fill(Path(CGRect(x: 250, y: 200, width: 410, height: 360)),                 // face reddens, fading out below the bill
+              with: .linearGradient(Gradient(colors: [hex(0xFF423E, Double(heat)), hex(0xFF423E, Double(heat)), hex(0xFF423E, 0)]),
+                                    startPoint: pt(455, 200), endPoint: pt(455, 560)))
 
     // Arms: the angle is measured from hanging down (0) to straight up (180)
     var hands: [(GraphicsContext, PetGesture)] = []
@@ -188,7 +191,7 @@ func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     let chirpBlink: CGFloat = s.act == .perryChatter ? smooth01(seg(p, 0.86, 0.9)) * (1 - smooth01(seg(p, 0.93, 0.97))) : 0
     let lk = pt(s.look.x * (1 - fo), min(1, s.look.y * (1 - fo) + wLook * 1.1))
     for side in [-1, 1] as [CGFloat] {
-        let x = 455 + side * 72, y: CGFloat = 320
+        let x = 455 + side * 70, y: CGFloat = 310                                  // big eyes high on the head
         if s.eyesRest || sleep > 0.5 {
             var lid = Path(); lid.move(to: pt(x - 30, y)); lid.addQuadCurve(to: pt(x + 30, y), control: pt(x, y + 24))
             head.stroke(lid, with: .color(hex(A.deep)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
@@ -198,7 +201,7 @@ func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
             let open: CGFloat = panic ? 1 : max(0.09, blink * lids)
             let big: CGFloat = panic ? 1.3 : 1
             eye.scale(1, open, around: pt(x, y))
-            let white = ellipse(x, y, 38 * big, 40 * big)
+            let white = ellipse(x, y, 45 * big, 47 * big)
             eye.fill(white, with: .color(hex(A.sclera)))
             eye.stroke(white, with: .color(hex(A.deep)), lineWidth: 8)
             let pupil = pt(x + lk.x * 12 + side * 7 * (1 - fo), y + 3 + lk.y * 12)   // pet mode: pupils drift apart
@@ -208,8 +211,8 @@ func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         var brow = head
         brow.opacity = Double(min(1, max(fo, s.anger * 1.6, s.rage, panic ? 1 : 0)))   // brows only when he means business
         brow.translateBy(x: 0, y: s.anger * 14 + fo * 10 - (panic ? 12 : 0))
-        brow.rotate(-side * (s.anger * 16 + fo * 12), around: pt(x, y - 52))
-        brow.stroke(line(x - 30, y - 52, x + 30, y - 52), with: .color(hex(A.deep)), style: StrokeStyle(lineWidth: 13, lineCap: .round))
+        brow.rotate(-side * (s.anger * 16 + fo * 12), around: pt(x, y - 58))
+        brow.stroke(line(x - 32, y - 58, x + 32, y - 58), with: .color(hex(A.deep)), style: StrokeStyle(lineWidth: 13, lineCap: .round))
     }
 
     // Bill = mouth. The upper bill's bottom edge stays flat and the lower bill drops (§6).
@@ -222,7 +225,7 @@ func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     if gap > 40 { head.fill(ellipse(455, 445 + gap * 0.78, 48, gap * 0.2), with: .color(hex(A.tongue))) }
     var lower = head
     lower.translateBy(x: 0, y: gap)
-    fill(lower, A.lowerBill, A.bill, A.billLow)
+    fill(lower, A.lowerBill, A.billLow, 0xD06A00)                              // the jaw is a shade darker
     lower.stroke(A.lowerBill, with: .color(hex(A.billLine)), lineWidth: 8)
     fill(head, A.upperBill, A.bill, A.billLow)
     head.stroke(A.upperBill, with: .color(hex(A.billLine)), lineWidth: 8)
@@ -272,7 +275,7 @@ extension HandPal {
 extension CharFX {
     static let perry = CharFX(motes: [0x3FCFBE, 0xFFB347, 0xA06A35, 0x6CF2FF], accent: 0x10D6C2, drool: [0x9FD4FF, 0x3FA9F5],
                   dust: 0x7FB5AD, sigh: 0xD2F5EF, mouthY: 455, brain: pt(455, 180), brainX: 290...620,
-                  brainYs: 110...256, zY: 230, eyes: [pt(383, 320), pt(527, 320)], mouth: pt(455, 455), steamX: (280, 630),
+                  brainYs: 110...256, zY: 230, eyes: [pt(385, 310), pt(525, 310)], mouth: pt(455, 455), steamX: (280, 630),
                   steamY: 262...320, top: 116, hand: .perry,
                   hugRest: pt(600, 470), hugPivot: pt(615, 490), hugHand: pt(615, 660))
 }

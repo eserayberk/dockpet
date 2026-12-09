@@ -9,7 +9,7 @@ extension CharacterDef {
         burst: [0x3D7BFF, 0xF0B986, 0xFFFFFF],
         fx: .johnny, draw: drawJohnny,
         brainHit: .rect(CGRect(x: 290, y: 88, width: 344, height: 216)),   // kabarık saç
-        highFivePalm: pt(424, 358),
+        highFivePalm: pt(454, 360),
         quirks: [Quirk(act: .johnnyComb, title: "Saç tarama", duration: 5, tick: PetController.tickJohnnyComb),
             Quirk(act: .johnnyFlex, title: "Kas gösterisi", duration: 4.5, tick: PetController.tickJohnnyFlex),
             Quirk(act: .johnnyKarate, title: "Hu! Ha!", duration: 4, tick: PetController.tickJohnnyKarate)],

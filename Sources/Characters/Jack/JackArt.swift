@@ -45,7 +45,7 @@ enum JackArt {
     static let drawnGuard = ellipse(0, 54, 28, 9)
     static let bladeShape = svgPath("M-13 60 L13 60 L14 280 Q8 306 -1 322 Q-13 298 -13 280 Z")
     // Head
-    static let face = ellipse(455, 360, 150, 160)
+    static let face = svgPath("M305 345 Q300 214 455 200 Q610 214 605 345 Q602 428 548 484 Q500 526 455 528 Q410 526 362 484 Q308 428 305 345 Z")   // long face, pointed chin
     static let ear = ellipse(603, 380, 24, 34)
     // Clickable object: hair cap + topknot bun (top y 92)
     static let hairCap = svgPath("M296 362 Q284 212 455 184 Q626 212 614 362 Q596 300 542 276 Q455 252 368 276 Q314 300 296 362 Z")
@@ -179,10 +179,9 @@ func drawJack(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     g.fill(ellipse(355, 528, 24, 14, rot: -25), with: .color(.white.opacity(0.55)))
     var belt = g
     belt.clip(to: A.body)
-    fill(belt, Path(CGRect(x: 290, y: 590, width: 330, height: 44)), A.beltTop, A.belt)
-    fill(g, ellipse(415, 645, 12, 26, rot: 20), A.beltLight, A.belt)
-    fill(g, ellipse(436, 647, 12, 26, rot: -14), A.beltLight, A.belt)
-    fill(g, ellipse(425, 612, 26, 20), A.beltKnotTop, A.beltLight)
+    fill(belt, Path(CGRect(x: 290, y: 592, width: 330, height: 40)), A.giBottom, 0xB89A66)   // plain sash, same cloth
+    belt.stroke(line(290, 592, 620, 592), with: .color(hex(A.giEdge)), lineWidth: 8)
+    belt.stroke(line(290, 632, 620, 632), with: .color(hex(A.giEdge)), lineWidth: 8)
     var sword = g
     sword.translateBy(x: A.swordOrigin.x, y: A.swordOrigin.y); sword.rotate(by: .degrees(28))
     fill(sword, A.sheathShape, A.sheathTop, A.sheath)
@@ -284,7 +283,6 @@ func drawJack(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
     head.fill(ellipse(390, 304, 22, 12, rot: -20), with: .color(.white.opacity(0.5)))
     let heat = angerTintAlpha(420, anger: s.anger, rage: s.rage)
     head.fill(A.face, with: .color(hex(0xFF423E, Double(heat))))
-    for side in [-1, 1] as [CGFloat] { head.fill(ellipse(455 + side * 85, 442, 24, 12), with: .color(hex(A.cheek, 0.4))) }
 
     // Eyes
     let blink = min(1, abs(CGFloat(t.truncatingRemainder(dividingBy: 4.3)) - 0.08) / 0.08)
@@ -300,17 +298,18 @@ func drawJack(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) 
             let open: CGFloat = panic ? 1 : max(0.09, blink * (1 - max(s.squint, s.yawn) * 0.87 - s.bored * 0.5))
             let big: CGFloat = panic ? 1.3 : 1
             eye.scale(1, open, around: pt(x, y))
-            let white = ellipse(x, y, 32 * big, 34 * big)
+            let white = ellipse(x, y, 34 * big, 24 * big)                       // narrow eyes
             eye.fill(white, with: .color(hex(A.ivory)))
             eye.stroke(white, with: .color(hex(A.skinLine)), lineWidth: 8)
             let pupil = pt(x + look.x * 11, y + 3 + look.y * 11)
-            eye.fill(ellipse(pupil.x, pupil.y, 20, 22), with: .color(hex(A.navy)))
-            eye.fill(ellipse(pupil.x - 7, pupil.y - 8, 6, 7), with: .color(.white))
+            var iris = eye; iris.clip(to: white)
+            iris.fill(ellipse(pupil.x, pupil.y, 20, 21), with: .color(hex(A.navy)))
+            iris.fill(ellipse(pupil.x - 7, pupil.y - 7, 5, 5), with: .color(.white))
         }
         var brow = head
         brow.translateBy(x: 0, y: s.anger * 14 - (panic ? 12 : 0))
-        brow.rotate(-side * s.anger * 14, around: pt(x, y - 52))
-        brow.stroke(line(x - 34, y - 52, x + 34, y - 52), with: .color(hex(A.navy)), style: StrokeStyle(lineWidth: 16, lineCap: .round))
+        brow.rotate(-side * (6 + s.anger * 14), around: pt(x, y - 40))                // heavy brows, a little stern
+        brow.stroke(line(x - 38, y - 40, x + 36, y - 40), with: .color(hex(A.navy)), style: StrokeStyle(lineWidth: 20, lineCap: .round))
     }
     var nose = Path(); nose.move(to: pt(450, 408)); nose.addQuadCurve(to: pt(448, 430), control: pt(466, 424))
     head.stroke(nose, with: .color(hex(A.skinLine)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
