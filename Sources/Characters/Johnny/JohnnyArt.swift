@@ -238,16 +238,16 @@ func drawJohnny(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
                 var w = Path(); w.move(to: pt(x - 28, 346)); w.addQuadCurve(to: pt(x + 28, 346), control: pt(x, 324))
                 head.stroke(w, with: .color(hex(A.skinLine)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
             } else {
-                head.fill(ellipse(x, 340, 22, 18), with: .color(.white))
-                head.stroke(ellipse(x, 340, 22, 18), with: .color(hex(A.skinLine)), lineWidth: 8)
-                head.fill(ellipse(x + s.look.x * 6, 342, 11, 12), with: .color(hex(A.eyeDeep)))
+                head.fill(ellipse(x, 338, 30, 26), with: .color(.white))
+                head.stroke(ellipse(x, 338, 30, 26), with: .color(hex(A.skinLine)), lineWidth: 8)
+                head.fill(ellipse(x + s.look.x * 6, 340, 20, 20), with: .color(hex(A.eyeDeep)))   // §3: ≥ 40
             }
         } else if panic {
             let white = ellipse(x, 362, 36, 40)
             head.fill(white, with: .color(.white))
             head.stroke(white, with: .color(hex(A.skinLine)), lineWidth: 8)
             let pupil = pt(x + s.look.x * 12 + CGFloat(sin(t * 30)) * 2, 364 + s.look.y * 12)
-            head.fill(ellipse(pupil.x, pupil.y, 18, 20), with: .color(hex(A.eyeDeep)))
+            head.fill(ellipse(pupil.x, pupil.y, 20, 21), with: .color(hex(A.eyeDeep)))   // §3: ≥ 40
             head.fill(ellipse(pupil.x - 6, pupil.y - 7, 6, 7), with: .color(.white))
         }
     }
