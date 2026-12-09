@@ -26,6 +26,15 @@ Kural dili:
 | Kendi gözü ve ağzı olan, kafası ayrı dönen karakter | `drawAira`, `airaHead`, `enum AiraArt` |
 | Küçük koordinatta çizip büyütme | `drawKomiser`, `KomiserArt.k`, `komiserPt()` |
 
+### Var olan bir karakterden uyarlama
+
+Karakter bir çizgi filmden, oyundan ya da başka bir eserden uyarlanıyorsa (Samurai Jack, Johnny Bravo gibi) hedef, orijinaline benzemesidir. Orijinalin oranları, renkleri ve boyama stili bu belgenin stil kurallarından önce gelir:
+
+- **Serbest:** kafanın boya oranı (3. bölüm, "Kafa/yüz bölgesi"), ifade şekillerinin boyu (3. bölüm, "İfade taşıyan şekil"), siyah ya da beyaz dolgular ve ana renk (4. bölüm, madde 2), düz boyama ve sert gölge (4. bölüm, madde 3). Saç, tişört, gözlük siyah; kimono beyaz olabilir.
+- **Yine zorunlu:** siyah kontur yok (siyah *dolgu* serbest, parça kenarları koyu tonla çizilir), doygun ışıltı ve açık parçaların koyu kenarı (4. bölüm, madde 4–5; açık ve koyu masaüstünde okunsun), önden çizim, ve `--audit`'in ölçtüğü her şey: ayak ortası, boy, taban, pencere, tıklanan obje, yüz çapaları, sarılma, `highFivePalm`.
+- **Kaynak:** orijinalin bir görselini önizlemenin yanına koyup karşılaştır; hafızadan çizme (saç rengi, kıyafet gibi ayrıntılar hafızada kolayca karışır).
+- Çizim dosyasının başına "uyarlama" diye yaz ve neyin orijinalden alındığını bir satırda anlat.
+
 ## 2. Üretim sırası
 
 1. **Kavram.** Tek cümlelik kimlik, tıklanan objenin ne olduğu (3. bölüm, "beyin") ve palet rolleri.
@@ -49,9 +58,9 @@ Koordinatlar SVG birimindedir: **ayakların ortası x = 455, zemin y = 792**, y 
 | Genişlik | ≤ 760 birim | Ekran kenarında ve yan yana duruşta sığsın |
 | Pencere | Her pozda (el hareketi, zıplama, ezilme, tuhaflık dahil) çizim ışıltısıyla birlikte x −319…1229, y −537…947 içinde | Karakter penceresi bu kadar; dışı kesilir. Tutulup sallanırken gövde tam ekran katmanında çizilir, orada sınır yok. |
 | Taban | Düz, en az 250 birim geniş | Dar ya da sivri taban sallanıyormuş gibi durur |
-| Kafa/yüz bölgesi | Boyun en az %45'i | Dock üstünde ifade okunsun |
+| Kafa/yüz bölgesi | Boyun en az %45'i (uyarlamada orijinalin oranı, 1. bölüm) | Dock üstünde ifade okunsun |
 | Çizgi kalınlığı | En az 8 birim (1×'te ~1,2 pt) | İnce çizgi 1×'te kaybolur |
-| İfade taşıyan şekil | En az 40 birim (göz bebeği, ağız, kaş) | 0,5×'te bile okunsun |
+| İfade taşıyan şekil | En az 40 birim (göz bebeği, ağız, kaş; uyarlamada orijinalin ölçüsü) | 0,5×'te bile okunsun |
 | Tıklanan obje ("beyin") | Görünür, ayrı renkli; tıklama alanı (`brainHit`) en az 300 × 120 birim ve objenin üstünde. Çizilen obje daha küçük olabilir | Pano geçmişini açar; alan küçükse tıklanmaz |
 | Simetri | Kollar, gözler, kulaklar x = 455'e göre aynalı | Tüm hareketler iki tarafı aynı açıyla oynatır |
 | Adlar | Palet ve şekiller tek `enum <Ad>Art`'ta; diğer üst düzey adlar karakterin adını taşır (2. bölüm) | Bütün karakterler tek ad alanında: kısa ya da genel adlar çakışır |
@@ -68,7 +77,7 @@ Tuval şablonu (zombinin ölçüleriyle). Kesikli çizgiler kodun eskiden sabit 
 
 Duvar kâğıdını bilemeyiz: açık, koyu ya da desenli olabilir. Aşağıdaki kurallar #13'teki görsel incelemede gerçekten yaşanmış sorunlardan çıktı.
 
-**Zorunlu:**
+**Zorunlu** (uyarlamada madde 2 ve 3 serbest, 1. bölüm):
 1. **Siyah kontur yok.** Parçalar ton farkıyla ayrılır. Ayrıntı çizgisi aynı rengin koyusudur, siyah ya da gri değil.
 2. **Ana renk doygun ve orta açıklıkta.** Neredeyse beyaz, neredeyse siyah ya da gri bir gövde bazı zeminlerde kaybolur.
 3. **Hacim.** Her büyük parça iki duraklı doğrusal gradyanla (üst açık → alt koyu) boyanır. Parlamalar sol üstten, %50–85 opaklıkta küçük beyaz elipslerdir.
@@ -285,7 +294,7 @@ Neyin değiştiğini görmek için tabanla karşılaştır: `scripts/check.sh` b
 - [ ] Ayak ortası (455, 792); boy 650–720 birim; taban düz ve ≥ 250 birim; her poz ışıltısıyla pencerenin içinde (x −319…1229, y −537…947).
 - [ ] Önden çizim; kollar, gözler x = 455'e göre aynalı.
 - [ ] Palet ve şekiller tek `enum <Ad>Art`'ta; diğer üst düzey adlar karakterin adını taşıyor (2. bölüm).
-- [ ] Siyah kontur yok; çizgiler ≥ 8, ifade şekilleri ≥ 40 birim.
+- [ ] Siyah kontur yok; çizgiler ≥ 8, ifade şekilleri ≥ 40 birim (uyarlamada orijinalin ölçüsü).
 - [ ] Işıltı doygun; açık parçaların koyu kenarı var; yüz koyu zeminde de okunuyor; yer gölgesi yumuşak.
 - [ ] Tıklanan objenin tıklama alanı (`brainHit`) ≥ 300 × 120 birim ve objenin üstünde.
 - [ ] Ağız 0,4 / 1 / 1,3 hâllerinde okunuyor; 1,3 çığlık gibi.

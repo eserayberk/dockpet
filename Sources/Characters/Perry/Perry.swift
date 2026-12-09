@@ -9,7 +9,7 @@ extension CharacterDef {
         burst: [0x10D6C2, 0xF7941D, 0xFFFFFF],
         fx: .perry, draw: drawPerry,
         brainHit: .rect(CGRect(x: 280, y: 100, width: 350, height: 160)),   // fötr şapka
-        highFivePalm: pt(352, 350),
+        highFivePalm: pt(297, 330),
         quirks: [Quirk(act: .perryAgent, title: "Ajan moduna geç", duration: 4, tick: PetController.tickPerryAgent),
             Quirk(act: .perryChatter, title: "Krrrr", duration: 3, tick: PetController.tickPerryChatter),
             Quirk(act: .perryWatch, title: "Saat çağrısı", duration: 5, tick: PetController.tickPerryWatch)],

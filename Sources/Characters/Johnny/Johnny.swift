@@ -5,7 +5,7 @@ extension CharacterDef {
     static let johnny = CharacterDef(
         title: "Johnny Bravo", askLabel: "Johnny Bravo'ya sor", genitive: "Johnny Bravo'nun", dative: "Johnny Bravo'ya",
         jokeWord: "saç",
-        persona: "Sen Johnny Bravo'sun: macOS Dock'unun üstünde yaşayan, kabarık saçlı, güneş gözlüklü, kaslı, kendini beğenmiş ama iyi kalpli bir masaüstü asistanı. Havalı ve abartılı konuşur, arada 'Hey bebeğim!' dersin ama yardım etmeyi ihmal etmezsin.",
+        persona: "Sen Johnny Bravo'sun: macOS Dock'unun üstünde yaşayan, sarı kabarık saçlı, güneş gözlüklü, kaslı, kendini beğenmiş ama iyi kalpli bir masaüstü asistanı. Havalı ve abartılı konuşur, arada 'Hey bebeğim!' dersin ama yardım etmeyi ihmal etmezsin.",
         burst: [0x3D7BFF, 0xF0B986, 0xFFFFFF],
         fx: .johnny, draw: drawJohnny,
         brainHit: .rect(CGRect(x: 290, y: 88, width: 344, height: 216)),   // kabarık saç
@@ -34,7 +34,7 @@ extension PetController {
         actLook = p > 0.12 && p < 0.72 ? pt(0.3, -0.8) : pt(0, 0)
         for i in 0..<3 where once(i, p > 0.25 + CGFloat(i) * 0.16) {            // üç tarak darbesi: saç yaylanır, parlar
             brainV -= 130
-            burst(.spark, at: world(392, 150), count: 4, speed: 30...80, life: 0.3...0.6, size: 2.5...4.5, colors: [0xFFFFFF, 0x7FA2FF])
+            burst(.spark, at: world(392, 150), count: 4, speed: 30...80, life: 0.3...0.6, size: 2.5...4.5, colors: [0xFFFFFF, 0xFFEA4A])
         }
         if once(3, p > 0.74) { flash = ("Bu saç kendiliğinden olmuyor bebeğim. 😎", 0x3D7BFF, now + 2.2) }
     }
@@ -95,7 +95,7 @@ extension PetController {
         if gu.once(193, at > 0.4) { wideGlyph("Biraz stil lazım!", at: petWorld(gs, 455, 140), color: 0x3D7BFF, size: 13 * max(0.6, gSize), v: CGVector(dx: 0, dy: 40), life: 1) }
         if outgoing == nil && at > hit && at < 3.3 { state.mark = max(state.mark, 0.9) }
         guard gu.once(194, at >= hit) else { return }
-        burst(.spark, at: hostHead, count: 7, speed: 40...110, life: 0.3...0.6, size: 3...5, colors: [0xFFFFFF, 0x7FA2FF, 0x3D7BFF])
+        burst(.spark, at: hostHead, count: 7, speed: 40...110, life: 0.3...0.6, size: 3...5, colors: [0xFFFFFF, 0xFFEA4A, 0xF2CC12])
         guard outgoing == nil, !state.dragging else { return }
         state.markKind = .pompadour; state.mark = 1
         state.tilt = -gu.dir * 9; headV += 60
@@ -110,7 +110,7 @@ extension HostMark {
     static let pompadour = HostMark("pompadour")
 }
 
-/// başında kalan küçük, parlak lacivert kabarık saç
+/// başında kalan küçük, parlak sarı kabarık saç
 func paintPompadourMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: MarkAnchors) {
     let top = a.top, u = max(a.span, 120)
     var hg = g
@@ -121,10 +121,10 @@ func paintPompadourMark(_ g: GraphicsContext, _ t: Double, _ s: PetState, _ a: M
     q.addQuadCurve(to: pt(u * 0.36, -u * 0.22), control: pt(u * 0.3, -u * 0.5))
     q.addQuadCurve(to: pt(u * 0.3, 0), control: pt(u * 0.24, -u * 0.1))
     q.closeSubpath()
-    hg.fill(q, with: grad(q, [(0, 0x34417A), (1, 0x1A1F38)]))
-    hg.stroke(q, with: .color(hex(0x10142A)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
+    hg.fill(q, with: grad(q, [(0, 0xFFEA4A), (1, 0xF2CC12)]))
+    hg.stroke(q, with: .color(hex(0xB89200)), style: StrokeStyle(lineWidth: 8, lineJoin: .round))
     var sheen = Path(); sheen.move(to: pt(-u * 0.2, -u * 0.06)); sheen.addQuadCurve(to: pt(u * 0.02, -u * 0.34), control: pt(-u * 0.22, -u * 0.28))
-    hg.stroke(sheen, with: .color(hex(0x7FA2FF, 0.85)), style: StrokeStyle(lineWidth: 9, lineCap: .round))
+    hg.stroke(sheen, with: .color(hex(0xFFFBD0, 0.9)), style: StrokeStyle(lineWidth: 9, lineCap: .round))
 }
 
 // MARK: Önizlemeler (DockPet --render; art bible 11)

@@ -2,9 +2,9 @@ import SwiftUI
 
 // MARK: - Patrick
 
-// Patrick: a chubby coral-pink starfish in lime swim shorts with purple flowers, dot eyes and thick plum brows;
-// his pet jellyfish floats over his head point. Drawn by the artist; palette, eyes, brows and shorts brought to the
-// character's look by the orchestrator.
+// Patrick Star, uyarlama (art bible §1): pink star with a tall head point, long arm points, small skin spots, a belly
+// button, lime shorts with purple splotches, big white eyes with small black pupils and thin wavy brows; his pet
+// jellyfish floats over his head point (the clickable object).
 // Quirks: patrickThink (5 s; 0-15 % fist to chin and eyes up, 15-65 % strain, squint, blush, steam, jellyfish wobbles,
 // 65-75 % blank stare with open mouth, 75-100 % happy grin and hop), patrickIceCream (5.5 s; 0-15 % cone comes up,
 // 15-55 % three licks, 55-75 % brain freeze: wide eyes, shiver, brows up, 75-100 % cone down, happy sigh),
@@ -12,17 +12,17 @@ import SwiftUI
 // 85-100 % proud grin).
 enum PatrickArt {
     // Palette (§4): saturated coral-pink skin, darker coral for detail lines, never black or grey.
-    static let skinTop: UInt32 = 0xFFA3A0, main: UInt32 = 0xFF8A8A, skinBottom: UInt32 = 0xE86A72
-    static let shade: UInt32 = 0xC24A55, deep: UInt32 = 0x8A2E3C
-    static let belly: UInt32 = 0xFFC4BE
-    static let trunksTop: UInt32 = 0xA6E35A, trunksBottom: UInt32 = 0x6FAE2A, trunksLine: UInt32 = 0x4F8A1A
-    static let flower: UInt32 = 0x8E4FC9, flowerMid: UInt32 = 0xD9B8F5     // purple flowers on the lime shorts
-    static let pupil: UInt32 = 0x4A2240, sclera: UInt32 = 0xFFF8EC, scleraShade: UInt32 = 0xF2E2CC
+    static let skinTop: UInt32 = 0xFFB6C3, main: UInt32 = 0xF9A0B2, skinBottom: UInt32 = 0xEE8AA0
+    static let shade: UInt32 = 0xD0607A, deep: UInt32 = 0x9A3B55, spot: UInt32 = 0xE0708A
+    static let belly: UInt32 = 0xFFC4CF
+    static let trunksTop: UInt32 = 0xDDF05E, trunksBottom: UInt32 = 0xBFD634, trunksLine: UInt32 = 0x93A824
+    static let flower: UInt32 = 0xA98AD6, flowerMid: UInt32 = 0x8C68C4     // purple splotches on the lime shorts
+    static let pupil: UInt32 = 0x1C1418, sclera: UInt32 = 0xFFFFFF, scleraShade: UInt32 = 0xF2EEF0
     static let mouthTop: UInt32 = 0xA3283A, mouthBottom: UInt32 = 0x6E1626, tongue: UInt32 = 0xFF6B6B
     static let jellyTop: UInt32 = 0xF48BE0, jellyBottom: UInt32 = 0xB8329F, tentacle: UInt32 = 0xC24BB3, jellyRim: UInt32 = 0xFFB8EF
     static let coneTop: UInt32 = 0xE8A85A, coneBottom: UInt32 = 0xB8742A, coneLine: UInt32 = 0x8A5218
     static let scoopTop: UInt32 = 0xFF9FC8, scoopBottom: UInt32 = 0xE0609A
-    static let glow: UInt32 = 0xFF5E78                                   // saturated coral-pink aura (§4.4)
+    static let glow: UInt32 = 0xFF5E8E                                   // saturated pink aura (§4.4)
     // Shapes in SVG units: feet centre (455, 792). Height: jellyfish top 95 → 697.
     // Body: the star without its side points; top hidden under the head so a bouncing head never shows a double tip.
     static let body = smoothClosed([pt(455, 350), pt(548, 392), pt(604, 472), pt(642, 568), pt(648, 650), pt(612, 706),
@@ -34,8 +34,8 @@ enum PatrickArt {
     // (tip 534-628, both feet 282-628 across).
     static let leg = svgPath("M462 684 L630 664 Q650 726 624 772 Q610 792 580 792 Q550 792 536 776 Q500 736 462 716 Z")
     // Arm in arm space: origin at the shoulder, hanging down (+y), rounded star point tip at (0, armLength).
-    static let armLength: CGFloat = 140
-    static let arm = svgPath("M-60 -30 Q0 -70 60 -30 Q50 46 34 100 Q22 140 0 142 Q-22 140 -34 100 Q-50 46 -60 -30 Z")   // thick star point
+    static let armLength: CGFloat = 175
+    static let arm = svgPath("M-64 -30 Q0 -74 64 -30 Q54 60 36 126 Q24 174 0 177 Q-24 174 -36 126 Q-54 60 -64 -30 Z")   // long, thick star point
     // Clickable object: jellyfish bell 234 x 121 with a scalloped rim and four short tentacles.
     static let bell = svgPath("M340 200 Q338 95 455 95 Q572 95 570 200 Q548 214 526 202 Q492 216 455 203 Q418 216 384 202 Q362 214 340 200 Z")
     static let rim = svgPath("M340 200 Q362 214 384 202 Q418 216 455 203 Q492 216 526 202 Q548 214 570 200")
@@ -112,7 +112,7 @@ func drawPatrick(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
         var cuff = leg
         cuff.clip(to: A.leg)
         fill(cuff, Path(CGRect(x: 440, y: 600, width: 220, height: 124)), A.trunksTop, A.trunksBottom)
-        patrickFlower(cuff, pt(580, 696))
+        patrickFlower(cuff, pt(588, 700))
         cuff.stroke(line(440, 722, 660, 718), with: .color(hex(A.trunksLine)), lineWidth: 10)
     }
     // 5. Body: belly patch and the trunks' waist band
@@ -120,7 +120,12 @@ func drawPatrick(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     var trunk = g
     trunk.clip(to: A.body)
     fill(trunk, Path(CGRect(x: 250, y: 612, width: 410, height: 120)), A.trunksTop, A.trunksBottom)
-    for c in [pt(330, 668), pt(455, 650), pt(580, 668), pt(400, 704), pt(510, 704)] { patrickFlower(trunk, c) }
+    for c in [pt(350, 676), pt(560, 650)] { patrickFlower(trunk, c) }
+    var navel = Path(); navel.move(to: pt(440, 588)); navel.addQuadCurve(to: pt(470, 588), control: pt(455, 604))   // belly button
+    g.stroke(navel, with: .color(hex(A.shade)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+    for (x, y) in [(330, 520), (590, 560), (372, 600), (545, 500)] as [(CGFloat, CGFloat)] {          // small skin spots
+        g.fill(ellipse(x, y, 6, 6), with: .color(hex(A.spot)))
+    }
     trunk.stroke(line(250, 616, 660, 616), with: .color(hex(A.trunksLine)), lineWidth: 12)
 
     // 6. Arms (side star points) rotate at the shoulder; angle from hanging down, star rest pose ~30°
@@ -199,6 +204,7 @@ func drawPatrick(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
     head.fill(ellipse(422, 308, 22, 12, rot: -55), with: .color(.white.opacity(0.6)))   // highlight, top left
     let heat = min(0.9, angerTintAlpha(430, anger: s.anger, rage: s.rage) + strain * 0.25)
     head.fill(A.head, with: .color(hex(0xFF423E, Double(heat))))
+    for (x, y) in [(420, 300), (500, 320), (360, 500)] as [(CGFloat, CGFloat)] { head.fill(ellipse(x, y, 5, 5), with: .color(hex(A.spot))) }
     // Eyes (§6)
     let blink = min(1, abs(CGFloat(t.truncatingRemainder(dividingBy: 4.6)) - 0.08) / 0.08)
     let lookX = s.look.x
@@ -217,18 +223,18 @@ func drawPatrick(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
             let open: CGFloat = wide ? 1 : max(0.09, blink * (1 - max(s.squint, s.yawn, strain * 0.6) * 0.87 - s.bored * 0.5))
             let big: CGFloat = panic ? 1.25 : 1 + 0.2 * max(freeze, blank)
             eye.scale(1, open, around: pt(x, y))
-            let white = ellipse(x, y, 38 * big, 50 * big)
+            let white = ellipse(x, y, 40 * big, 52 * big)
             fill(eye, white, A.sclera, A.scleraShade)
-            eye.stroke(white, with: .color(hex(A.shade)), lineWidth: 8)  // light part, dark rim (§4.5)
+            eye.stroke(white, with: .color(hex(A.deep)), lineWidth: 8)   // light part, dark rim (§4.5)
             let c = pt(x - side * 6 + lookX * 12, y + 6 + lookY * 14)   // pupils a little toward the middle
-            eye.fill(ellipse(c.x, c.y, 20, 22), with: .color(hex(A.pupil)))
-            eye.fill(ellipse(c.x - 7, c.y - 8, 6, 7), with: .color(.white))
+            eye.fill(ellipse(c.x, c.y, 13, 14), with: .color(hex(A.pupil)))          // small black dots, like the show
+            eye.fill(ellipse(c.x - 4, c.y - 5, 4, 4), with: .color(.white))
         }
         var brow = head
         brow.translateBy(x: 0, y: s.anger * 14 - (panic ? 12 : 0) - freeze * 14 + strain * 6)
         brow.rotate(-side * (s.anger * 14 + strain * 12), around: pt(x, y - 66))
-        var arc = Path(); arc.move(to: pt(x - 30, y - 62)); arc.addQuadCurve(to: pt(x + 30, y - 66), control: pt(x + side * 4, y - 84))
-        brow.stroke(arc, with: .color(hex(A.pupil)), style: StrokeStyle(lineWidth: 17, lineCap: .round))
+        var arc = Path(); arc.move(to: pt(x - 28, y - 64)); arc.addCurve(to: pt(x + 28, y - 70), control1: pt(x - 12, y - 84), control2: pt(x + 10, y - 60))
+        brow.stroke(arc, with: .color(hex(A.pupil)), style: StrokeStyle(lineWidth: 9, lineCap: .round))   // thin, wavy brows
     }
     // Mouth (§6): flat top edge at y 478; 0.4 slot, 1 normal, 1.3 tall scream; grin widens it
     let mv1: CGFloat = ice ? max(s.mouth, 0.7 + 0.5 * lick) : s.mouth
@@ -298,21 +304,20 @@ func drawPatrick(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetStat
 // MARK: - Patrick: el paleti ve çapa noktaları
 
 extension HandPal {
-    static let patrick = HandPal(skin: (0xFFA3A0, 0xE86A72), light: (0xFFC4BE, 0xFFB2AE), outline: 0xC24A55, nail: 0xFFD9D6, tip: 0xE86A72)
+    static let patrick = HandPal(skin: (0xFFB6C3, 0xEE8AA0), light: (0xFFCDD6, 0xFFB6C3), outline: 0xD0607A, nail: 0xFFE0E6, tip: 0xEE8AA0)
 }
 
 extension CharFX {
     static let patrick = CharFX(motes: [0xFF8A8A, 0xE055C8, 0x8CCF3F, 0x8E4FC9], accent: 0xE055C8, drool: [0xFFE1E8, 0xFF6B6B],
                   dust: 0xC9906A, sigh: 0xFFE2E0, mouthY: 505, brain: pt(455, 160), brainX: 345...565,
                   brainYs: 95...240, zY: 280, eyes: [pt(415, 404), pt(495, 404)], mouth: pt(455, 505), steamX: (330, 580), steamY: 330...390, top: 95, hand: .patrick,
-                  hugRest: pt(612, 462), hugPivot: pt(591, 455), hugHand: pt(591, 595), faceW: 200)
+                  hugRest: pt(612, 462), hugPivot: pt(591, 455), hugHand: pt(591, 630), faceW: 200)
 }
 
-/// Şortun mor çiçeği: beş yaprak, açık göbek
+/// Şorttaki mor çiçek lekesi: dizideki gibi düzensiz, yuvarlak loblu bir leke
 private func patrickFlower(_ g: GraphicsContext, _ c: CGPoint) {
-    for k in 0..<5 {
-        let a = Double(k) / 5 * 2 * .pi - .pi / 2
-        g.fill(ellipse(c.x + CGFloat(cos(a)) * 15, c.y + CGFloat(sin(a)) * 15, 13, 13), with: .color(hex(PatrickArt.flower)))
+    for (dx, dy, r) in [(0, 0, 20), (-20, -10, 14), (18, -14, 13), (20, 12, 14), (-16, 16, 12)] as [(CGFloat, CGFloat, CGFloat)] {
+        g.fill(ellipse(c.x + dx, c.y + dy, r, r * 0.9), with: .color(hex(PatrickArt.flower)))
     }
-    g.fill(ellipse(c.x, c.y, 9, 9), with: .color(hex(PatrickArt.flowerMid)))
+    g.fill(ellipse(c.x + 2, c.y + 1, 9, 8), with: .color(hex(PatrickArt.flowerMid)))
 }

@@ -8,8 +8,8 @@ extension CharacterDef {
         persona: "Sen Samurai Jack'sin: macOS Dock'unun üstünde yaşayan, kum rengi kimonolu, topuzlu, belinde kılıcı olan, sakin ve onurlu bir samuray masaüstü asistanı. Kısa, ölçülü ve saygılı konuşursun; her işi sabırla yaparsın.",
         burst: [0xE5484D, 0xE3CFA4, 0xFFFFFF],
         fx: .jack, draw: drawJack,
-        brainHit: .rect(CGRect(x: 295, y: 88, width: 320, height: 140)),   // tepe topuzu ve üst saç
-        highFivePalm: pt(359, 374),
+        brainHit: .rect(CGRect(x: 305, y: 86, width: 300, height: 170)),   // tepe topuzu ve saç
+        highFivePalm: pt(372, 247),
         quirks: [Quirk(act: .jackSlash, title: "Yaprağı böl", duration: 4.5, tick: PetController.tickJackSlash),
             Quirk(act: .jackMeditate, title: "Meditasyon", duration: 6.0, tick: PetController.tickJackMeditate),
             Quirk(act: .jackLeap, title: "Büyük sıçrayış", duration: 3.5, tick: PetController.tickJackLeap)],
@@ -34,9 +34,9 @@ extension PetController {
         actLook = p < 0.3 ? pt(-0.7, -0.6 + 1.6 * p / 0.3) : pt(-0.5, 0.3)   // düşen yaprağı izler
         if once(0, p > 0.31) {
             flash = ("Hah!", 0xE5484D, now + 1.2)
-            burst(.spark, at: world(300, 470), count: 8, speed: 60...160, life: 0.25...0.5, size: 3...5, colors: [0xFFFFFF, 0xE5484D, 0xEEDDB6])
+            burst(.spark, at: world(300, 420), count: 8, speed: 60...160, life: 0.25...0.5, size: 3...5, colors: [0xFFFFFF, 0xE5484D, 0xEEDDB6])
         }
-        if once(1, p > 0.74) { glyph("tak", at: world(330, 600), color: 0xD8A441, size: 12); sqV += 0.5 }
+        if once(1, p > 0.74) { glyph("tak", at: world(470, 520), color: 0xD8A441, size: 12); sqV += 0.5 }
     }
 
     func tickJackMeditate(_ p: CGFloat, _ now: CFTimeInterval, _ dt: CGFloat) {

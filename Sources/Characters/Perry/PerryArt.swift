@@ -2,7 +2,8 @@ import SwiftUI
 
 // MARK: - Perry
 
-// Perry: an original design. He is a violet river-ranger platypus with a yellow rain hat, a pink bill and a flat paddle tail.
+// Perry the Platypus (Agent P), uyarlama (art bible §1): tall narrow teal body, big orange webbed feet, a cross-hatched beaver tail,
+// a wide orange bill, half-lidded eyes with brown pupils and a maroon-brown fedora.
 // Quirks:
 // - perryAgent (4 s): 25–35 % spin-hop and the hat pops; 35–85 % ranger focus: brows down, squint, fists up, slight crouch; 85–100 % relaxes.
 // - perryChatter (3 s): 5 % the bill opens; 15–80 % the lower bill flutters with sound arcs; 86–97 % a pleased blink.
@@ -10,30 +11,32 @@ import SwiftUI
 //   70–92 % the right hand salutes at the hat brim; 90–100 % the arms come down.
 enum PerryArt {
     // Palette (§4): saturated mid-tone teal, orange bill and feet, brown fedora. Detail lines are darker tones, never black or grey.
-    static let main: UInt32 = 0x27B5A6, top: UInt32 = 0x3FCFBE, bottom: UInt32 = 0x1C8F83
-    static let deep: UInt32 = 0x146B62
-    static let bill: UInt32 = 0xFFB347, billLow: UInt32 = 0xF08A12, billLine: UInt32 = 0xB35A00
-    static let tail: UInt32 = 0xD9853A, tailLow: UInt32 = 0xA9611F, tailLine: UInt32 = 0x7A4210
-    static let hat: UInt32 = 0xA06A35, hatLow: UInt32 = 0x7A4E22, hatLine: UInt32 = 0x4E3015
-    static let band: UInt32 = 0x4E3015, bandLow: UInt32 = 0x3A230F
-    static let sclera: UInt32 = 0xFFF8EC, pupil: UInt32 = 0x1B3F4A
+    static let main: UInt32 = 0x22A99B, top: UInt32 = 0x2DBCAD, bottom: UInt32 = 0x1B9184
+    static let deep: UInt32 = 0x0F5F57
+    static let bill: UInt32 = 0xFFB44A, billLow: UInt32 = 0xF39420, billLine: UInt32 = 0xB35A00
+    static let tail: UInt32 = 0xF8AE66, tailLow: UInt32 = 0xEC8F40, tailLine: UInt32 = 0xB86420
+    static let hat: UInt32 = 0x6E3A3A, hatLow: UInt32 = 0x4E2626, hatLine: UInt32 = 0x2E1414
+    static let band: UInt32 = 0x2A1414, bandLow: UInt32 = 0x1E0E0E
+    static let sclera: UInt32 = 0xFFFFFF, pupil: UInt32 = 0x3B2416
     static let glow: UInt32 = 0x10D6C2
     static let mouthIn: UInt32 = 0x7A2E0A, tongue: UInt32 = 0xFF7F6B
     static let strap: UInt32 = 0x3A230F, screen: UInt32 = 0x6CF2FF, screenDim: UInt32 = 0x2C8FB0
     // Shapes in SVG units. The feet centre is at (455, 792). Paired parts are defined on the right and mirrored around x = 455.
-    // Head and body are one bean shape. The face sits in its upper half.
-    static let body = svgPath("M455 215 C560 215 625 290 628 400 C632 500 650 600 640 680 C630 735 560 752 455 752 C350 752 280 735 270 680 C260 600 278 500 282 400 C285 290 350 215 455 215 Z")
-    static let tailShape = ellipse(455, 738, 238, 42)                        // flat paddle tail behind the legs, out on both sides
-    static let leg = svgPath("M462 690 L565 690 Q582 722 572 760 L462 760 Z")
-    static let foot = svgPath("M457 792 L457 768 Q462 744 515 744 Q585 742 618 774 Q626 792 612 792 Z")   // flat base 298-612
+    // Head and body are one tall, narrow shape, like the show. The face sits in its upper part.
+    static let body = svgPath("M455 212 C528 212 560 280 562 380 C565 480 576 600 570 686 C565 734 522 752 455 752 C388 752 345 734 340 686 C334 600 345 480 348 380 C350 280 382 212 455 212 Z")
+    // Beaver tail in tail space (origin behind the right hip), sticking out to the side with its cross-hatching
+    static let tailOrigin = pt(530, 650)
+    static let tailShape = svgPath("M-20 -34 Q110 -86 226 -46 Q272 -4 230 46 Q120 84 -20 40 Z")
+    static let leg = svgPath("M470 700 L516 700 L520 770 L476 770 Z")                      // thin leg
+    static let foot = svgPath("M462 792 L462 772 Q470 752 512 752 Q590 750 626 776 Q634 792 618 792 Z")   // big webbed foot, base 284-626
     // Duck bill seen from the front: one wide, flat upper bill; the smaller lower bill (jaw) drops under it
     static let upperBill = svgPath("M314 404 Q314 360 380 356 L530 356 Q596 360 596 404 Q596 446 552 452 L358 452 Q314 446 314 404 Z")
     static let lowerBill = svgPath("M366 448 L544 448 Q548 474 516 480 L394 480 Q362 474 366 448 Z")
-    static let crown = svgPath("M368 230 Q366 160 378 132 Q390 114 425 122 Q455 134 485 122 Q520 114 532 132 Q544 160 542 230 Z")   // fedora: pinched top
-    static let brim = ellipse(455, 228, 168, 24)
+    static let crown = svgPath("M372 232 Q370 160 382 132 Q394 112 428 120 Q455 132 482 120 Q516 112 528 132 Q540 160 538 232 Z")   // fedora: pinched top
+    static let brim = ellipse(455, 230, 175, 26)
     // The arm hangs in its own space: origin at the shoulder, tip at (0, armLength).
     static let armLength: CGFloat = 170
-    static let arm = Path(roundedRect: CGRect(x: -28, y: -25, width: 56, height: 200), cornerRadius: 28)
+    static let arm = Path(roundedRect: CGRect(x: -18, y: -18, width: 36, height: 196), cornerRadius: 18)   // thin arm
 }
 
 func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState) {
@@ -76,7 +79,8 @@ func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
             var glow = g
             glow.addFilter(.blur(radius: radius)); glow.opacity = alpha
             glow.fill(A.body, with: .color(hex(A.glow)))
-            glow.fill(A.tailShape, with: .color(hex(A.glow)))
+            var tg = glow; tg.translateBy(x: A.tailOrigin.x, y: A.tailOrigin.y); tg.rotate(by: .degrees(-28))
+            tg.fill(A.tailShape, with: .color(hex(A.glow)))
         }
     }
     // Soft ground shadow (§4.7)
@@ -86,14 +90,16 @@ func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     }
     // Tail: behind the legs. It swings with walking and music.
     var tail = g
-    let tailSwing: CGFloat = step * 5 + s.music * CGFloat(sin(t * 8)) * 5 + CGFloat(sin(t * 1.7)) * 1.5
-    tail.rotate(tailSwing, around: pt(455, 735))
+    let tailSwing: CGFloat = step * 5 + s.music * CGFloat(sin(t * 8)) * 6 + CGFloat(sin(t * 1.7)) * 2
+    tail.translateBy(x: A.tailOrigin.x, y: A.tailOrigin.y); tail.rotate(by: .degrees(Double(-28 + tailSwing)))
     fill(tail, A.tailShape, A.tail, A.tailLow)
     var hatch = tail
     hatch.clip(to: A.tailShape)
-    for dx in [-160, -110, -60, 60, 110, 160] as [CGFloat] {
-        hatch.stroke(line(455 + dx - 14, 705, 455 + dx + 14, 775), with: .color(hex(A.tailLine, 0.55)), lineWidth: 8)
+    for k in stride(from: -40, through: 240, by: 38) as StrideThrough<CGFloat> {   // cross-hatching
+        hatch.stroke(line(k, -90, k + 60, 90), with: .color(hex(A.tailLine, 0.6)), lineWidth: 8)
+        hatch.stroke(line(k + 60, -90, k, 90), with: .color(hex(A.tailLine, 0.6)), lineWidth: 8)
     }
+    tail.stroke(A.tailShape, with: .color(hex(A.tailLine)), lineWidth: 8)
     // Legs and webbed feet: each half lifts on its own
     for side in [-1, 1] as [CGFloat] {
         var leg = g
@@ -104,13 +110,13 @@ func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         leg.scale(side, 1, around: pt(455, 0))
         fill(leg, A.leg, A.top, A.bottom)
         fill(leg, A.foot, A.bill, A.billLow)
-        for (x1, x2) in [(528.0, 534.0), (572.0, 584.0)] as [(CGFloat, CGFloat)] {
+        for (x1, x2) in [(536.0, 542.0), (582.0, 594.0)] as [(CGFloat, CGFloat)] {
             leg.stroke(line(x1, 766, x2, 788), with: .color(hex(A.billLine)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
         }
     }
     // Body (head and torso in one), belly and highlight
     fill(g, A.body, A.top, A.bottom)
-    g.fill(ellipse(325, 430, 16, 34, rot: 15), with: .color(.white.opacity(0.55)))
+    g.fill(ellipse(372, 430, 12, 30, rot: 10), with: .color(.white.opacity(0.5)))
     let heat = angerTintAlpha(380, anger: s.anger, rage: s.rage)
     var tint = g
     tint.clip(to: A.body)
@@ -121,8 +127,8 @@ func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     // Arms: the angle is measured from hanging down (0) to straight up (180)
     var hands: [(GraphicsContext, PetGesture)] = []
     for side in [-1, 1] as [CGFloat] {
-        let shoulder = pt(455 + side * 160, 490)
-        var angle: CGFloat = 4 + step * side * 14 + CGFloat(sin(t * 2.3)) * 3
+        let shoulder = pt(455 + side * 104, 470)
+        var angle: CGFloat = 18 + step * side * 14 + CGFloat(sin(t * 2.3)) * 3   // arms held a little out, like the show
         var reach: CGFloat = 1
         let wave = s.waving && side > 0
         let salute = side > 0 && sal > 0.01
@@ -175,7 +181,7 @@ func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
             hand.scaleBy(x: 0.85, y: 0.85)
             hands.append((hand, kind))
         } else {
-            fill(limb, ellipse(0, A.armLength, 32, 30), A.top, A.deep)
+            fill(limb, ellipse(0, A.armLength, 22, 20), A.top, A.deep)
         }
     }
 
@@ -186,27 +192,30 @@ func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
     let nod: CGFloat = step * 3 + sleep * 5 + s.music * CGFloat(sin(t * 8)) * 6 + lag + CGFloat(sin(t)) * 1.0
     head.rotate(nod + chat * CGFloat(sin(t * 41)) * 1.5, around: pt(455, 520))
 
-    // Eyes on the teal face: blank, half-lidded "pet mode"; agent mode (fo) focuses them
+    // Eyes: big white eyes high on the head, a teal lid half down (the agent look), brown pupils glancing sideways
     let blink = min(1, abs(CGFloat(t.truncatingRemainder(dividingBy: 4.3)) - 0.08) / 0.08)
     let chirpBlink: CGFloat = s.act == .perryChatter ? smooth01(seg(p, 0.86, 0.9)) * (1 - smooth01(seg(p, 0.93, 0.97))) : 0
     let lk = pt(s.look.x * (1 - fo), min(1, s.look.y * (1 - fo) + wLook * 1.1))
     for side in [-1, 1] as [CGFloat] {
-        let x = 455 + side * 70, y: CGFloat = 310                                  // big eyes high on the head
-        if s.eyesRest || sleep > 0.5 {
-            var lid = Path(); lid.move(to: pt(x - 30, y)); lid.addQuadCurve(to: pt(x + 30, y), control: pt(x, y + 24))
-            head.stroke(lid, with: .color(hex(A.deep)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
-        } else {
-            var eye = head
-            let lids: CGFloat = 1 - max(s.squint, s.yawn, fo * 0.5) * 0.87 - s.bored * 0.5 - chirpBlink * 0.85 - 0.22 * (1 - fo)
-            let open: CGFloat = panic ? 1 : max(0.09, blink * lids)
-            let big: CGFloat = panic ? 1.3 : 1
-            eye.scale(1, open, around: pt(x, y))
-            let white = ellipse(x, y, 45 * big, 47 * big)
-            eye.fill(white, with: .color(hex(A.sclera)))
-            eye.stroke(white, with: .color(hex(A.deep)), lineWidth: 8)
-            let pupil = pt(x + lk.x * 12 + side * 7 * (1 - fo), y + 3 + lk.y * 12)   // pet mode: pupils drift apart
-            eye.fill(ellipse(pupil.x, pupil.y, 20, 21), with: .color(hex(A.pupil)))
-            eye.fill(ellipse(pupil.x - 6, pupil.y - 8, 6, 7), with: .color(.white))
+        let x = 455 + side * 52, y: CGFloat = 300
+        let big: CGFloat = panic ? 1.22 : 1
+        let white = ellipse(x, y, 44 * big, 44 * big)
+        let closed = s.eyesRest || sleep > 0.5
+        var lid: CGFloat = panic ? 0 : min(1, max(0.42 + 0.18 * fo, s.squint, s.yawn, s.bored * 0.75, chirpBlink))
+        if closed || blink < 1 { lid = max(lid, closed ? 1 : 1 - blink) }
+        head.fill(white, with: .color(hex(A.sclera)))
+        var eye = head; eye.clip(to: white)
+        let pupil = pt(x + 10 * (1 - fo) + lk.x * 14, y + 8 + lk.y * 12)
+        eye.fill(ellipse(pupil.x, pupil.y, 15 * big, 17 * big), with: .color(hex(A.pupil)))
+        eye.fill(ellipse(pupil.x - 5, pupil.y - 6, 4, 5), with: .color(.white))
+        let lidY = y - 46 * big + 92 * big * lid
+        eye.fill(Path(CGRect(x: x - 50, y: y - 50, width: 100, height: lidY - y + 50)),
+                 with: .linearGradient(Gradient(colors: [hex(A.top), hex(A.main)]), startPoint: pt(x, y - 50), endPoint: pt(x, lidY)))
+        eye.stroke(line(x - 50, lidY, x + 50, lidY), with: .color(hex(A.deep)), lineWidth: 8)
+        head.stroke(white, with: .color(hex(A.deep)), lineWidth: 8)
+        if closed {
+            var lash = Path(); lash.move(to: pt(x - 28, y + 6)); lash.addQuadCurve(to: pt(x + 28, y + 6), control: pt(x, y + 26))
+            head.stroke(lash, with: .color(hex(A.deep)), style: StrokeStyle(lineWidth: 9, lineCap: .round))
         }
         var brow = head
         brow.opacity = Double(min(1, max(fo, s.anger * 1.6, s.rage, panic ? 1 : 0)))   // brows only when he means business
@@ -240,12 +249,12 @@ func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
             }
         }
     }
-    drawAngerVein(head, at: pt(565, 282), t: t, anger: s.anger)
+    drawAngerVein(head, at: pt(540, 250), t: t, anger: s.anger)
 
     // Clickable object: the brown agent fedora
     var hat = head
     hat.translateBy(x: 0, y: s.brainDY - pop * 45)                            // perryAgent: hat pops on the spin
-    hat.rotate(s.brainTilt + pop * 6 - sal * 4, around: pt(455, 230))
+    hat.rotate(s.brainTilt - 5 + pop * 6 - sal * 4, around: pt(455, 230))     // worn at a slight tilt
     var hatAll = A.crown
     hatAll.addPath(A.brim)
     if s.brainHover {
@@ -269,13 +278,13 @@ func drawPerry(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
 // MARK: - Perry: el paleti ve çapa noktaları
 
 extension HandPal {
-    static let perry = HandPal(skin: (0x3FCFBE, 0x1C8F83), light: (0x7FE0D2, 0x5CCDBE), outline: 0x146B62, nail: 0xFFB347, tip: 0xF08A12)
+    static let perry = HandPal(skin: (0x2DBCAD, 0x1B9184), light: (0x6FD8CB, 0x4CC7B9), outline: 0x0F5F57, nail: 0xFFB44A, tip: 0xF39420)
 }
 
 extension CharFX {
-    static let perry = CharFX(motes: [0x3FCFBE, 0xFFB347, 0xA06A35, 0x6CF2FF], accent: 0x10D6C2, drool: [0x9FD4FF, 0x3FA9F5],
-                  dust: 0x7FB5AD, sigh: 0xD2F5EF, mouthY: 455, brain: pt(455, 180), brainX: 290...620,
-                  brainYs: 110...256, zY: 230, eyes: [pt(385, 310), pt(525, 310)], mouth: pt(455, 455), steamX: (280, 630),
-                  steamY: 262...320, top: 116, hand: .perry,
-                  hugRest: pt(600, 470), hugPivot: pt(615, 490), hugHand: pt(615, 660))
+    static let perry = CharFX(motes: [0x2DBCAD, 0xFFB44A, 0x6E3A3A, 0x6CF2FF], accent: 0x10D6C2, drool: [0x9FD4FF, 0x3FA9F5],
+                  dust: 0x7FB5AD, sigh: 0xD2F5EF, mouthY: 455, brain: pt(455, 180), brainX: 280...630,
+                  brainYs: 110...258, zY: 230, eyes: [pt(403, 300), pt(507, 300)], mouth: pt(455, 455), steamX: (340, 570),
+                  steamY: 250...300, top: 116, hand: .perry,
+                  hugRest: pt(552, 458), hugPivot: pt(559, 470), hugHand: pt(559, 640), faceW: 180)
 }

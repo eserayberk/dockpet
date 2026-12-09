@@ -2,20 +2,19 @@ import SwiftUI
 
 // MARK: - Johnny
 
-// Johnny Bravo: a vain muscle man with a glossy navy-black pompadour (clickable object), dark shades always on,
-// square cleft chin, huge V chest in a tight navy T-shirt, blue jeans, dark brown shoes. Drawn by the artist; palette,
-// shirt, jeans and shades brought to the character's look by the orchestrator. Quirks: johnnyComb (5 s; 0-15 % right fist with a blue comb rises, 15-70 % three
+// Johnny Bravo, uyarlama (art bible §1): tall blond pompadour (clickable object), black shades always on, square
+// cleft chin, huge V chest in a tight black T-shirt, blue jeans, dark brown shoes. Quirks: johnnyComb (5 s; 0-15 % right fist with a blue comb rises, 15-70 % three
 // strokes, quiff springs and sparkles, 70-100 % comb away, smirk), johnnyFlex (4.5 s; 0-15 % arms rise, 15-45 % double
 // biceps, chest puffs, 45-75 % body turns a little, lens sparkle, 75-100 % relax), johnnyKarate (4 s; 0-30 % left chop,
 // 30-60 % right chop with a hop, 60-85 % crane pose with the right leg lifted, bursts at the hands, 85-100 % quiff wobbles).
 enum JohnnyArt {
     // Palette (§4): saturated mid tones; detail lines are darker tones of the same hue, never black or grey.
     static let skinTop: UInt32 = 0xF6CA9D, skin: UInt32 = 0xF0B986, skinBottom: UInt32 = 0xD9975F, skinLine: UInt32 = 0xA0603A
-    static let shirtTop: UInt32 = 0x3A4785, shirtBottom: UInt32 = 0x222A52, shirtDeep: UInt32 = 0x161C3A   // navy, never black
+    static let shirtTop: UInt32 = 0x2C2C34, shirtBottom: UInt32 = 0x141418, shirtDeep: UInt32 = 0x050507   // black T-shirt, like the show
     static let shortsTop: UInt32 = 0x5A92EA, shortsBottom: UInt32 = 0x2C5FB3, shortsDeep: UInt32 = 0x1F4A8F   // jeans
     static let shoeTop: UInt32 = 0x8E4141, shoeBottom: UInt32 = 0x5A2424, shoeDeep: UInt32 = 0x3E1818, sole: UInt32 = 0xB07A6A
-    static let hairTop: UInt32 = 0x34417A, hairBottom: UInt32 = 0x1A1F38, hairDeep: UInt32 = 0x10142A, sheen: UInt32 = 0x7FA2FF
-    static let lensTop: UInt32 = 0x2E3658, lensBottom: UInt32 = 0x12162A, frame: UInt32 = 0x1F2440
+    static let hairTop: UInt32 = 0xFFEA4A, hairBottom: UInt32 = 0xF2CC12, hairDeep: UInt32 = 0xB89200, sheen: UInt32 = 0xFFFBD0   // blond pompadour
+    static let lensTop: UInt32 = 0x24242C, lensBottom: UInt32 = 0x08080A, frame: UInt32 = 0x101014
     static let eyeDeep: UInt32 = 0x5A2A14
     static let mouthTop: UInt32 = 0x8A2E2E, mouthBottom: UInt32 = 0x5E1A1A, tongue: UInt32 = 0xF07C7C, teeth: UInt32 = 0xFFF6E0
     static let comb: UInt32 = 0xE5484D, combDeep: UInt32 = 0xA32A2F
@@ -30,7 +29,7 @@ enum JohnnyArt {
     static let head = svgPath("M340 300 Q340 250 455 248 Q570 250 570 300 L570 400 Q570 470 515 488 Q455 500 395 488 Q340 470 340 400 Z")   // square jaw
     static let ear = ellipse(578, 382, 18, 28)
     static let sideburn = ellipse(563, 322, 11, 30)
-    // Clickable object: the navy-black pompadour (box 292-632 x 92-304)
+    // Clickable object: the blond pompadour (box 292-632 x 92-304)
     static let quiff = svgPath("M340 296 Q316 230 310 168 Q304 102 382 92 Q455 82 530 92 Q606 102 600 168 Q594 230 570 296 Q540 264 455 260 Q370 264 340 296 Z")   // pompadour: tall, sides tight to the temples
     static let curl = ellipse(505, 142, 72, 38, rot: -14)
     static let lens = Path(roundedRect: CGRect(x: 467, y: 330, width: 104, height: 62), cornerRadius: 22)   // right lens, centre (519, 361)
@@ -271,14 +270,14 @@ func drawJohnny(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState
         sm.stroke(dimple, with: .color(hex(A.skinLine)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
     }
 
-    // Clickable object: the navy-black pompadour springs like jelly (brainDY/brainTilt, comb strokes, karate wobble), grows on hover
+    // Clickable object: the blond pompadour springs like jelly (brainDY/brainTilt, comb strokes, karate wobble), grows on hover
     var hair = head
     hair.translateBy(x: 0, y: s.brainDY - combKick * 14)
     hair.rotate(s.brainTilt + wobble + combKick * 3, around: pt(455, 290))
     if s.brainHover {
         hair.scale(1.05, 1.05, around: pt(455, 290))
         var halo = hair; halo.scale(1.12, 1.12, around: pt(455, 200)); halo.addFilter(.blur(radius: 12))
-        halo.fill(A.quiff, with: .color(hex(0xFFE36B, 0.9)))
+        halo.fill(A.quiff, with: .color(hex(0x9FE3FF, 0.95)))
     }
     fill(hair, A.quiff, A.hairTop, A.hairBottom)
     var strands = hair
