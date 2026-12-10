@@ -2,7 +2,29 @@ import SwiftUI
 
 // MARK: - Ziyaret: aynı ağdaki başka bir DockPet'e git (Bonjour)
 
-let kVisitService = "_dockpet._tcp"
+/// Bu derlemenin kimliği: sürüm, `./build.sh` ile derlenmişse (yayın değilse) "-dev" ekiyle.
+/// Ziyaret yalnız kimliği aynı iki DockPet arasında olur (`visitBuildProblem`)
+let kVisitBuild: String = {
+    let release = Bundle.main.object(forInfoDictionaryKey: "DockPetChannel") as? String == "release"   // package.sh yazar
+    return Updater.current + (release ? "" : "-dev")
+}()
+/// Geliştirme derlemeleri ayrı serviste duyurulur: yayın derlemeleri onları hiç görmez, onlar da birbirini görür
+let kVisitService = kVisitBuild.hasSuffix("-dev") ? "_dockpet-dev._tcp" : "_dockpet._tcp"
+
+/// Ziyaret yalnız aynı derlemeler arasında olur. Farklıysa gönderene gösterilecek neden, aynıysa nil.
+/// `from`: gidenin derlemesi, `to`: gidilenin; nil: sürümünü bildirmeyen eski bir DockPet
+func visitBuildProblem(from: String?, to: String?) -> String? {
+    guard from != to else { return nil }
+    guard let from else { return "DockPet'in eski bir sürümde. Ziyaret için güncelle (kendiliğinden 30 dakika içinde güncellenir)" }
+    guard let to else { return "Karşıdaki DockPet eski bir sürümde. O güncellenince ziyaret edebilirsin" }
+    if from.hasSuffix("-dev") != to.hasSuffix("-dev") {
+        return to.hasSuffix("-dev") ? "Karşıdaki geliştirme sürümü kullanıyor, ziyaret edilemez" : "Geliştirme sürümüyle yalnız geliştirme sürümleri ziyaret edilebilir"
+    }
+    let f = from.replacingOccurrences(of: "-dev", with: ""), t = to.replacingOccurrences(of: "-dev", with: "")
+    return t.compare(f, options: .numeric) == .orderedAscending
+        ? "Karşıdaki DockPet eski sürümde (\(t), seninki \(f)). O güncellenince ziyaret edebilirsin"
+        : "DockPet'in eski sürümde (\(f), karşıdaki \(t)). Güncelleme 30 dakika içinde kendiliğinden gelir"
+}
 let kVisitPort: UInt16 = 47474
 /// Öfke nöbetinin süresi (sn)
 let kTantrum: Double = 2.6

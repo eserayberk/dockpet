@@ -27,6 +27,7 @@ struct VisitMsg: Codable {
     var yt: String? = nil         // visit: YouTube video kimliği (11 karakter); alan gömülü oynatıcıda açar
     var snd: Data? = nil          // visit: ses (en fazla 1 MB, JSON'da base64; büyüğü gönderirken AAC'ye sıkıştırılır); alanda bir kez kendiliğinden çalar
     var sname: String? = nil      // visit: sesin dosya adı
+    var ver: String? = kVisitBuild // gönderenin derlemesi; bu derlemenin kurduğu her mesajda var, eski sürümlerden gelende nil. visit: farklıysa ret
 }
 
 /// Ziyaretle giden ses. Alırken yeniden doğrulanır: AVAudioPlayer açabilmeli.
@@ -234,6 +235,9 @@ struct VisitPeer: Identifiable, Equatable {
     let endpoint: NWEndpoint
     let isSelf: Bool
     let manual: Bool
+    var build: String? = nil      // Bonjour'da duyurduğu derleme (kVisitBuild); eski sürümler duyurmaz
+    /// Gitmeden bilinen engel: yalnız Bonjour'da bulunanlarda (IP ile eklenenin derlemesini karşı taraf denetler)
+    var buildProblem: String? { isSelf || manual ? nil : visitBuildProblem(from: kVisitBuild, to: build) }
 }
 
 enum VisitNames {
@@ -311,7 +315,7 @@ final class VisitNet {
 
     func start(name: String) {
         startListener(name: name, fixed: true)
-        let b = NWBrowser(for: .bonjour(type: kVisitService, domain: nil), using: NWParameters())
+        let b = NWBrowser(for: .bonjourWithTXTRecord(type: kVisitService, domain: nil), using: NWParameters())
         b.browseResultsChangedHandler = { [weak self] results, _ in self?.found = results; self?.publish() }
         b.start(queue: .main)
         browser = b
@@ -322,7 +326,7 @@ final class VisitNet {
         let l: NWListener?
         if fixed, let p = NWEndpoint.Port(rawValue: kVisitPort) { l = try? NWListener(using: .tcp, on: p) } else { l = try? NWListener(using: .tcp) }
         guard let l else { if fixed { startListener(name: name, fixed: false) }; return }
-        l.service = NWListener.Service(name: name, type: kVisitService)
+        l.service = NWListener.Service(name: name, type: kVisitService, domain: nil, txtRecord: NWTXTRecord(["v": kVisitBuild]))
         l.serviceRegistrationUpdateHandler = { [weak self] change in
             if case .add(let ep) = change, case .service(let n, _, _, _) = ep { self?.myName = n; self?.publish() }
         }
@@ -347,7 +351,9 @@ final class VisitNet {
         var out: [VisitPeer] = []
         for r in found {
             guard case .service(let n, _, _, _) = r.endpoint, n != myName else { continue }
-            out.append(VisitPeer(id: "bonjour:" + n, name: n, endpoint: r.endpoint, isSelf: false, manual: false))
+            var build: String?
+            if case .bonjour(let txt) = r.metadata { build = txt["v"] }
+            out.append(VisitPeer(id: "bonjour:" + n, name: n, endpoint: r.endpoint, isSelf: false, manual: false, build: build))
         }
         out.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         for ip in manual {

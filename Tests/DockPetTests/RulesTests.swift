@@ -76,4 +76,15 @@ final class RulesTests: XCTestCase {
         XCTAssertTrue(lines.allSatisfy { $0.count <= kNoteCols })
         XCTAssertEqual(noteLines(String(repeating: "a", count: 45)).map(\.count), [20, 20, 5])     // boşluksuz uzun söz ortadan bölünür
     }
+
+    /// Ziyaret kuralı: aynı derleme geçer; sürüm ya da yayın/geliştirme farkı gönderene okunur bir nedenle durur
+    func testVisitBuildProblem() {
+        XCTAssertNil(visitBuildProblem(from: "1.13", to: "1.13"))
+        XCTAssertNil(visitBuildProblem(from: "1.13-dev", to: "1.13-dev"))
+        XCTAssertEqual(visitBuildProblem(from: "1.13", to: "1.12"), "Karşıdaki DockPet eski sürümde (1.12, seninki 1.13). O güncellenince ziyaret edebilirsin")
+        XCTAssertEqual(visitBuildProblem(from: "1.9", to: "1.10"), "DockPet'in eski sürümde (1.9, karşıdaki 1.10). Güncelleme 30 dakika içinde kendiliğinden gelir")
+        XCTAssertEqual(visitBuildProblem(from: "1.13", to: "1.13-dev"), "Karşıdaki geliştirme sürümü kullanıyor, ziyaret edilemez")
+        XCTAssertEqual(visitBuildProblem(from: "1.13-dev", to: "1.13"), "Geliştirme sürümüyle yalnız geliştirme sürümleri ziyaret edilebilir")
+        XCTAssertNotNil(visitBuildProblem(from: "1.13", to: nil))
+    }
 }

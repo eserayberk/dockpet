@@ -650,9 +650,15 @@ struct PeerPicker: View {
                                 .frame(width: 16)
                             Text(p.name)
                                 .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.white.opacity(p.isSelf ? 0.6 : 0.95))
+                                .foregroundStyle(.white.opacity(p.isSelf || p.buildProblem != nil ? 0.6 : 0.95))
                                 .lineLimit(1)
                             Spacer()
+                            if p.buildProblem != nil {                     // gidilemez: nedeni gitmeye çalışınca durum satırında
+                                Text(p.build.map { "sürüm " + $0.replacingOccurrences(of: "-dev", with: "") } ?? "eski sürüm")
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundStyle(hex(0xFFB547))
+                                    .lineLimit(1).fixedSize()
+                            }
                             if p.manual {
                                 Image(systemName: "xmark")
                                     .font(.system(size: 8.5, weight: .bold))

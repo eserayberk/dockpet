@@ -10,6 +10,7 @@ cd "$(dirname "$0")"
 APP=DockPet.app
 VERSION=${VERSION:-$(git describe --tags --abbrev=0 2>/dev/null | sed "s/^v//")}   # son v* etiketi; uygulama release'lerle bunu kıyaslar
 VERSION=${VERSION:-1.0}
+CHANNEL=${CHANNEL:-dev}           # release: package.sh (yayın). dev derlemeler ziyarette yalnız birbirini görür
 ARCHS=(${=ARCHS:-arm64})
 SOURCES=(Sources/**/*.swift)      # yalnız Sources/: art/ ve .claude/ altındaki .swift dosyaları derlemeye girmez; -wmo dosyalar arası inline için
 rm -rf "$APP"
@@ -52,7 +53,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSLocalNetworkUsageDescription</key><string>Zombin aynı ağdaki arkadaşlarının DockPet'ini ziyaret edebilsin ve onların zombileri sana gelebilsin diye.</string>
-  <key>NSBonjourServices</key><array><string>_dockpet._tcp</string></array>
+  <key>DockPetChannel</key><string>$CHANNEL</string>
+  <key>NSBonjourServices</key><array><string>_dockpet._tcp</string><string>_dockpet-dev._tcp</string></array>
 </dict>
 </plist>
 PLIST

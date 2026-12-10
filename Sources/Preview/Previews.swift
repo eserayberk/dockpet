@@ -448,8 +448,8 @@ func renderPreviews(to dir: String) {
         let vm = VisitModel()
         vm.shown = true
         let port = NWEndpoint.Port(rawValue: kVisitPort)!
-        vm.peers = [VisitPeer(id: "a", name: "Ali'nin MacBook Pro'su", endpoint: .hostPort(host: "10.0.0.2", port: port), isSelf: false, manual: false),
-                    VisitPeer(id: "b", name: "Zeynep MacBook Air", endpoint: .hostPort(host: "10.0.0.3", port: port), isSelf: false, manual: false),
+        vm.peers = [VisitPeer(id: "a", name: "Ali'nin MacBook Pro'su", endpoint: .hostPort(host: "10.0.0.2", port: port), isSelf: false, manual: false, build: kVisitBuild),
+                    VisitPeer(id: "b", name: "Zeynep MacBook Air", endpoint: .hostPort(host: "10.0.0.3", port: port), isSelf: false, manual: false),   // sürüm bildirmeyen eski DockPet: etiketi
                     VisitPeer(id: "ip:10.0.0.9", name: "10.0.0.9", endpoint: .hostPort(host: "10.0.0.9", port: port), isSelf: false, manual: true),
                     VisitPeer(id: "self", name: "Bu Mac (test)", endpoint: .hostPort(host: "127.0.0.1", port: port), isSelf: true, manual: false)]
         vm.selected = "a"
@@ -471,7 +471,7 @@ func renderPreviews(to dir: String) {
         let vm = VisitModel()
         vm.shown = true
         let port = NWEndpoint.Port(rawValue: kVisitPort)!
-        vm.peers = [VisitPeer(id: "a", name: "Ali'nin MacBook Pro'su", endpoint: .hostPort(host: "10.0.0.2", port: port), isSelf: false, manual: false)]
+        vm.peers = [VisitPeer(id: "a", name: "Ali'nin MacBook Pro'su", endpoint: .hostPort(host: "10.0.0.2", port: port), isSelf: false, manual: false, build: kVisitBuild)]
         vm.selected = "a"
         vm.image = im
         for (name, v) in [("visit_image", AnyView(VisitView(m: vm).frame(height: visitWindowSize().height))),
@@ -499,7 +499,7 @@ func renderPreviews(to dir: String) {
         vm.previewNoScroll = true
         let port = NWEndpoint.Port(rawValue: kVisitPort)!
         vm.peers = ["Ali", "Zeynep", "Mert", "Elif", "Can", "Deniz", "Ece", "Burak", "Selin"].enumerated().map { i, n in
-            VisitPeer(id: "p\(i)", name: "\(n)'in MacBook'u", endpoint: .hostPort(host: NWEndpoint.Host("10.0.0.\(i + 2)"), port: port), isSelf: false, manual: false)
+            VisitPeer(id: "p\(i)", name: "\(n)'in MacBook'u", endpoint: .hostPort(host: NWEndpoint.Host("10.0.0.\(i + 2)"), port: port), isSelf: false, manual: false, build: kVisitBuild)
         }
         vm.selected = "p0"
         vm.status = ("Yola çıktı: Ali'nin MacBook'u 🏃", false)
@@ -555,7 +555,7 @@ func renderPreviews(to dir: String) {
     d4.picking = true
     let port4 = NWEndpoint.Port(rawValue: kVisitPort)!
     d4.peers = ["Ali", "Zeynep", "Mert", "Elif", "Can", "Deniz"].enumerated().map { i, n in
-        VisitPeer(id: "p\(i)", name: "\(n)'in MacBook'u", endpoint: .hostPort(host: NWEndpoint.Host("10.0.0.\(i + 2)"), port: port4), isSelf: false, manual: false)
+        VisitPeer(id: "p\(i)", name: "\(n)'in MacBook'u", endpoint: .hostPort(host: NWEndpoint.Host("10.0.0.\(i + 2)"), port: port4), isSelf: false, manual: false, build: kVisitBuild)
     }
     renderDrop("drop_send", d4)
     let d5 = DropModel()                                   // bilinmeyen dosya: yalnız Gönder

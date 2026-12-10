@@ -42,8 +42,10 @@ final class VisitSessionTests: XCTestCase {
     }
 
     private static let port = NWEndpoint.Port(rawValue: kVisitPort)!
-    private let ali = VisitPeer(id: "a", name: "Ali'nin Mac'i", endpoint: .hostPort(host: "10.0.0.2", port: VisitSessionTests.port), isSelf: false, manual: false)
-    private let ayse = VisitPeer(id: "b", name: "Ayşe'nin Mac'i", endpoint: .hostPort(host: "10.0.0.3", port: VisitSessionTests.port), isSelf: false, manual: false)
+    private let ali = VisitPeer(id: "a", name: "Ali'nin Mac'i", endpoint: .hostPort(host: "10.0.0.2", port: VisitSessionTests.port), isSelf: false, manual: false,
+                                  build: kVisitBuild)
+    private let ayse = VisitPeer(id: "b", name: "Ayşe'nin Mac'i", endpoint: .hostPort(host: "10.0.0.3", port: VisitSessionTests.port), isSelf: false, manual: false,
+                                  build: kVisitBuild)
     private let me = VisitPeer(id: "self", name: "Bu Mac (test)", endpoint: .hostPort(host: "127.0.0.1", port: VisitSessionTests.port), isSelf: true, manual: false)
 
     private var suite: String!, defaults: UserDefaults!, host: Host!, net: Net!, visits: VisitSession!
@@ -275,7 +277,31 @@ final class VisitSessionTests: XCTestCase {
         XCTAssertEqual(t - home, g.actT + g.exitT, accuracy: 0.05, "dönünce hareketini yapıp gider")
     }
 
+    /// Ziyaret yalnız aynı derlemeler arasında: eski ya da farklı sürümden gelen reddedilir, nedeni gönderende görünür
+    func testOnlyTheSameBuildIsLetIn() {
+        var old = visit(); old.ver = nil
+        XCTAssertEqual(receive(old).reason, "DockPet'in eski bir sürümde. Ziyaret için güncelle (kendiliğinden 30 dakika içinde güncellenir)")
+        var other = visit(); other.ver = "0.1"
+        XCTAssertEqual(receive(other).t, "no")
+        XCTAssertNil(visits.guest)
+        XCTAssertEqual(receive(visit()).t, "ack", "aynı derleme; reddedilenler bekleme süresine sayılmaz")
+    }
+
     // MARK: Giden ziyaret
+
+    /// Bonjour'da farklı sürüm duyurana gidilmez: ağa bir şey gitmez, durum satırı nedenini söyler. IP ile eklenende karşı denetler
+    func testDoesNotSetOffToADifferentBuild() {
+        let eski = VisitPeer(id: "c", name: "Can", endpoint: .hostPort(host: "10.0.0.4", port: Self.port), isSelf: false, manual: false)
+        visits.peersChanged([eski])
+        visits.send(.wave)
+        XCTAssertTrue(net.sent.isEmpty)
+        XCTAssertEqual(visits.model.status?.text, "Karşıdaki DockPet eski bir sürümde. O güncellenince ziyaret edebilirsin")
+        let ip = VisitPeer(id: "ip:10.0.0.5", name: "10.0.0.5", endpoint: .hostPort(host: "10.0.0.5", port: Self.port), isSelf: false, manual: true)
+        visits.peersChanged([ip])
+        visits.send(.wave)
+        XCTAssertEqual(net.sent.count, 1)
+        XCTAssertEqual(net.sent.first?.msg.ver, kVisitBuild, "karşı taraf sürümü buradan denetler")
+    }
 
     func testNeedsAPeerAndOneVisitAtATime() {
         visits.send(.wave)

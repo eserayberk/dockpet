@@ -143,8 +143,9 @@ final class VisitHardeningTests: XCTestCase {
 
     /// İleriye uyumluluk: yeni sürümün eklediği alanlar eski sürümde çözülmeyi bozmaz
     func testUnknownExtraFieldsStillDecode() throws {
-        let m = try XCTUnwrap(decode(#"{"v":1,"t":"visit","from":"Ali","act":"wave","yeni":{"a":[1,2,{"b":null}]},"z":"ç","n":-3.5e10,"char":"fox"}"#))
+        var m = try XCTUnwrap(decode(#"{"v":1,"t":"visit","from":"Ali","act":"wave","yeni":{"a":[1,2,{"b":null}]},"z":"ç","n":-3.5e10,"char":"fox"}"#))
         XCTAssertEqual(m.char, "fox")
+        m.ver = kVisitBuild                                            // aynı derlemeden geldi
         XCTAssertEqual(receive(m).reply.t, "ack")
     }
 
@@ -168,10 +169,12 @@ final class VisitHardeningTests: XCTestCase {
             XCTAssertEqual(resolveVisit(VisitMsg(t: "visit", act: "wave", move: name))?.act, .wave, "kaldırılan ad move'da bilinmez: act'teki oynar")
         }
         let old = try XCTUnwrap(decode(#"{"v":1,"t":"visit","from":"Ali","id":"x","act":"volcano","text":"selam","delay":1.5}"#))
+        XCTAssertEqual(resolveVisit(old)?.act, .fist)
+        XCTAssertEqual(resolveVisit(old)?.visitor, .zombie)
         let (r, g) = receive(old)
-        XCTAssertEqual(r.t, "ack")
-        XCTAssertEqual(g?.act, .fist)
-        XCTAssertEqual(g?.s.charOverride, .zombie)
+        XCTAssertEqual(r.reason, "DockPet'in eski bir sürümde. Ziyaret için güncelle (kendiliğinden 30 dakika içinde güncellenir)",
+                       "çözülür ama sürümünü bildirmediği için gelemez; nedeni eski sürümde de görünür")
+        XCTAssertNil(g)
     }
 
     // MARK: resolveVisit
@@ -361,7 +364,7 @@ final class VisitHardeningTests: XCTestCase {
         let net = Net()
         let s = VisitSession(net: net, defaults: defaults, clock: { [now] in now })
         s.host = host
-        s.peersChanged([VisitPeer(id: "a", name: "Ali", endpoint: .hostPort(host: "10.0.0.2", port: 47474), isSelf: false, manual: false)])
+        s.peersChanged([VisitPeer(id: "a", name: "Ali", endpoint: .hostPort(host: "10.0.0.2", port: 47474), isSelf: false, manual: false, build: kVisitBuild)])
         for dur in [Double.nan, .infinity, -.infinity, -1, 0, 60, 1e300] {
             s.send(.wave)
             net.reply?(VisitMsg(t: "ack", dur: dur))

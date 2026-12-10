@@ -10,7 +10,7 @@
 set -e
 cd "$(dirname "$0")"
 
-ARCHS="arm64 x86_64" ./build.sh
+CHANNEL=release ARCHS="arm64 x86_64" ./build.sh
 
 OUT=dist
 STAGE=$OUT/DockPet

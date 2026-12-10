@@ -48,7 +48,7 @@ final class CompatibilityTests: XCTestCase {
         m.peek = "p"; m.yt = "dQw4w9WgXcQ"; m.snd = Data([2]); m.sname = "s.m4a"
         let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(m)) as! [String: Any]
         XCTAssertEqual(Set(json.keys), ["v", "t", "from", "id", "act", "text", "delay", "dur", "reason", "char", "move", "gif", "img",
-                                        "fname", "fsize", "fid", "fport", "peek", "yt", "snd", "sname"])
+                                        "fname", "fsize", "fid", "fport", "peek", "yt", "snd", "sname", "ver"])
         XCTAssertEqual(json["v"] as? Int, 1)
     }
 
@@ -57,6 +57,7 @@ final class CompatibilityTests: XCTestCase {
         let old = #"{"v":1,"t":"visit","from":"Ali","id":"x","act":"fist","delay":1.5}"#
         let m = try JSONDecoder().decode(VisitMsg.self, from: Data(old.utf8))
         XCTAssertEqual(m.act, "fist"); XCTAssertNil(m.move); XCTAssertNil(m.char)
+        XCTAssertNil(m.ver, "eski sürüm derlemesini göndermez: varsayılan değer çözülürken kullanılmaz")
         XCTAssertEqual(resolveVisit(m)?.act, .fist)
         XCTAssertEqual(resolveVisit(m)?.visitor, .zombie)
     }
