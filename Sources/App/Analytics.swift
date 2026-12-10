@@ -23,26 +23,52 @@ enum Analytics {
         return s
     }()
 
-    /// Kullanıcının bilerek yaptığı, seyrek işler: her biri bir olay
+    /// Bekleyen olaylar: tek tek gitmez, `flush` hepsini tek istekte yollar (30 dakikada bir, `kBatchMax`'ta ya da kapanırken)
+    private static var queue: [[String: Any]] = []
+    static let kBatchMax = 50
+    private static let stamp: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+
+    /// Kullanıcının bilerek yaptığı, seyrek işler: her biri bir olay, yaşandığı zamanla kuyruğa girer
     static func track(_ event: String, _ props: [String: Any] = [:]) {
-        guard on, enabled, let body = payload(event, props) else { return }
-        var r = URLRequest(url: URL(string: "https://us.i.posthog.com/i/v0/e/")!)
-        r.httpMethod = "POST"
-        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        r.httpBody = body
-        URLSession.shared.dataTask(with: r).resume()   // gönder ve unut: ağ yoksa olay kaybolur, uygulama etkilenmez
+        guard on, enabled, let e = entry(event, props) else { return }
+        queue.append(e)
+        if queue.count >= kBatchMax { flush() }
     }
 
-    /// Olayın gövdesi; JSON'a çevrilemeyen bir alan varsa nil (olay gitmez)
-    static func payload(_ event: String, _ props: [String: Any], id: String = Analytics.id) -> Data? {
+    /// Tek olay; JSON'a çevrilemeyen bir alanı varsa nil (o olay düşer, kuyruğun gerisi gider)
+    static func entry(_ event: String, _ props: [String: Any], id: String = Analytics.id, at: Date = Date()) -> [String: Any]? {
         var p = props
         p["$app_version"] = kVisitBuild          // yerel derlemeler "-dev" ekiyle gelir: PostHog'da süzülür
         p["char"] = gChar.rawValue
         p["$process_person_profile"] = false     // kişi profili yok; tekil kullanıcı distinct_id'den sayılır
-        return try? JSONSerialization.data(withJSONObject: ["api_key": key, "event": event, "distinct_id": id, "properties": p])
+        let e: [String: Any] = ["event": event, "distinct_id": id, "properties": p, "timestamp": stamp.string(from: at)]
+        return JSONSerialization.isValidJSONObject(e) ? e : nil
     }
 
-    /// Sık olan şeyler (dürtme, sürükleme, Claude olayları, kendiliğinden hareketler) tek tek gitmez: sayılır, `tick` toplu yollar
+    /// PostHog toplu gönderim gövdesi (`/batch/`)
+    static func batch(_ events: [[String: Any]]) -> Data? {
+        try? JSONSerialization.data(withJSONObject: ["api_key": key, "batch": events])
+    }
+
+    /// Kuyruğu tek istekte yollar. `wait`: kapanırken en fazla 2 sn bekler. İstatistik kapatıldıysa kuyruk gönderilmeden silinir
+    static func flush(wait: Bool = false) {
+        let events = queue
+        queue = []
+        guard on, enabled, !events.isEmpty, let body = batch(events) else { return }
+        var r = URLRequest(url: URL(string: "https://us.i.posthog.com/batch/")!)
+        r.httpMethod = "POST"
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.httpBody = body
+        let done = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: r) { _, _, _ in done.signal() }.resume()   // gönder ve unut: ağ yoksa olaylar kaybolur
+        if wait { _ = done.wait(timeout: .now() + 2) }
+    }
+
+    /// Sık olan şeyler (dürtme, sürükleme, Claude olayları, kendiliğinden hareketler) olay olmaz: sayılır, `tick` tek "usage" olayı yapar
     static func count(_ name: String) {
         if on { counts[name, default: 0] += 1 }
     }
@@ -55,13 +81,20 @@ enum Analytics {
         lastSettings = s
     }
 
-    /// Açılıştan 30 sn sonra ve 30 dakikada bir: biriken sayaçlar "usage" olarak gider; günde bir kez de ayarlarla birlikte "active"
-    /// shortcut: kapanırken son 30 dakikanın sayaçları gitmez; önemli olursa applicationWillTerminate'te de çağrılır
+    /// Açılıştan 30 sn sonra ve 30 dakikada bir: biriken sayaçlar "usage" olur, günde bir kez de ayarlarla "active"; kuyruk gider
     static func tick() {
         if !counts.isEmpty { track("usage", counts); counts = [:] }
         let today = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: .withFullDate)
-        guard today != day else { return }
-        day = today
-        track("active", (lastSettings ?? [:]).mapValues(\.base))
+        if today != day {
+            day = today
+            track("active", (lastSettings ?? [:]).mapValues(\.base))
+        }
+        flush()
+    }
+
+    /// Kapanırken (çıkış, güncelleme, yeni açılan kopya): sayaçlar ve kuyruk gider, en fazla 2 sn beklenir
+    static func finish() {
+        if !counts.isEmpty { track("usage", counts); counts = [:] }
+        flush(wait: true)
     }
 }
