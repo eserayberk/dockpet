@@ -119,6 +119,7 @@ final class VisitSession {
         guard let pid = model.selected, let peer = model.peers.first(where: { $0.id == pid }) else {
             model.status = ("Önce kime gideceğini seç", true); return
         }
+        if let why = peer.buildProblem { model.status = (why, true); return }
         h.visitCue(.leave, now: clock())
         let f = h.petFrame
         let (scr, openL, openR) = h.visitScreen(for: f)
@@ -225,6 +226,7 @@ final class VisitSession {
         let from = VisitNames.clean(m.from ?? "", max: 24)
         guard !from.isEmpty else { return VisitMsg(t: "no", reason: "Adsız ziyaret") }
         guard visitorsOn else { return VisitMsg(t: "no", reason: "Ziyaretçi kabul etmiyor 🚪") }
+        if let why = visitBuildProblem(from: m.ver, to: kVisitBuild) { return VisitMsg(t: "no", reason: why) }
         guard !blocked.contains(from) else { return VisitMsg(t: "no", reason: "Seni engellemiş 🚫") }
         guard guest == nil else { return VisitMsg(t: "no", reason: "Şu an başka bir misafiri var, birazdan dene") }
         if act == .bomb && h.hasBomb { return VisitMsg(t: "no", reason: "Elinde zaten bomba var 💣") }

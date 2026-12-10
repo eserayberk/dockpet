@@ -35,6 +35,9 @@ giderse"). Bu yüzden etiketten önce, güncel `main`'de:
 - `-beta` gibi ekler kullanma: her `v*` etiketi herkese yayınlanır ve `1.1-beta` uygulamaya göre `1.1`'den yeni sayılır.
 - Yerelde `./build.sh` sürümü son `v*` etiketinden alır (etiket yoksa `1.0`). Bu sayede `./build.sh install` ile
   kurduğun kopya yayınlanan sürümle aynı numarayı taşır ve release tarafından ezilmez.
+- Ziyaret yalnız aynı sürümdeki DockPet'ler arasında olur; eski sürümdekine gidilemez, nedeni gönderene yazılır.
+  `./build.sh` derlemeleri geliştirme derlemesidir: yayın derlemeleri onları ziyaret listesinde görmez, onlar da
+  yalnız birbirini görür. Yayın derlemesini `package.sh` yapar (`CHANNEL=release`).
 
 ## Kimler güncellenir?
 
