@@ -454,7 +454,8 @@ final class PetBody {
                 }
             } else if walkingNow && ground - f.origin.y > 2 {
                 // yürürken daha yüksek zeminli (Dock'lu) monitöre geçti: zıplayarak çıkar
-                vy = sqrt(2 * 1800 * max(0.35, gSize) * (ground - f.origin.y + 14 * max(0.4, gSize)))
+                let rise: CGFloat = ground - f.origin.y + 14 * max(0.4, gSize)
+                vy = sqrt(2 * 1800 * max(0.35, gSize) * rise)
             } else {
                 f.origin.y = ground
                 state.airborne = false
