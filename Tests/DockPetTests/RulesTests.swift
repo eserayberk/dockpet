@@ -67,4 +67,13 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(CharKind.coco.def.speech?("Selam"), "Coco.")
         XCTAssertNil(CharKind.zombie.def.speech)
     }
+
+    /// Yapışkan not: satır en çok kNoteCols harf, kelime sınırından bölünür; kısa mesaj tek satır
+    func testNoteLinesWrapAtMaxColumns() {
+        XCTAssertEqual(noteLines("Toplantıya gel!"), ["Toplantıya gel!"])
+        let lines = noteLines("Öğle yemeğine çıkıyoruz, sen de gel; aşağıda bekliyoruz")
+        XCTAssertEqual(lines, ["Öğle yemeğine", "çıkıyoruz, sen de", "gel; aşağıda", "bekliyoruz"])
+        XCTAssertTrue(lines.allSatisfy { $0.count <= kNoteCols })
+        XCTAssertEqual(noteLines(String(repeating: "a", count: 45)).map(\.count), [20, 20, 5])     // boşluksuz uzun söz ortadan bölünür
+    }
 }

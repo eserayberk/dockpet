@@ -477,6 +477,8 @@ func renderPreviews(to dir: String) {
         for (name, v) in [("visit_image", AnyView(VisitView(m: vm).frame(height: visitWindowSize().height))),
                           ("visit_image_empty", AnyView(VisitView(m: { let e = VisitModel(); e.shown = true; e.dropTarget = true; return e }()).frame(height: visitWindowSize().height))),
                           ("visit_gift", AnyView(GiftView(gift: .image(im), from: "Ali", dl: GiftDownload(), onOpen: {}, onSave: {}, onClose: {}))),
+                          ("visit_note", AnyView(NoteView(text: "Toplantıya gel!", from: "Ali", onClose: {}))),
+                          ("visit_note_long", AnyView(NoteView(text: "Öğle yemeğine çıkıyoruz, sen de gel; aşağıda bekliyoruz 🍕", from: "Zeynep", onClose: {}))),
                           ("visit_file", AnyView(VisitView(m: { let e = VisitModel(); e.shown = true; e.peers = vm.peers; e.selected = "a"
                               e.file = VisitFile(name: "rapor.pdf", size: 48_000); return e }()).frame(height: visitWindowSize().height))),
                           ("visit_gift_file", AnyView(GiftView(gift: .file(VisitFile(name: "rapor.pdf", size: 48_000)), from: "Ali", dl: GiftDownload(),

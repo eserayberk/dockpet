@@ -59,10 +59,9 @@ extension PetController {
             gs.walking = false
             if gu.once(1) {
                 gu.exitFromX = gu.x
-                if let gift = gu.gift {
-                    showGift(gift, from: gu.from, at: pt(gu.x, gu.ground + kFootPad + svgHeight(charFX(gu.s.charOverride ?? .fallback).top) + 8),
-                             screen: gu.screen)
-                }
+                let head = pt(gu.x, gu.ground + kFootPad + svgHeight(charFX(gu.s.charOverride ?? .fallback).top) + 8)
+                if let gift = gu.gift { showGift(gift, from: gu.from, at: head, screen: gu.screen) }
+                if !gu.text.isEmpty { showNote(gu.text, from: gu.from, at: head, screen: gu.screen) }
             }
             runGuestAct(gu, at: t - gu.enterT, dt: dt, now: now, hostHead: hostHead)
             gu.exitFromX = gu.x

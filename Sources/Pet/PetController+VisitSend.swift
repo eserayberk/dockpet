@@ -331,9 +331,42 @@ extension PetController {
         infoFlash("\(from) \(what) getirdi 🎁", 0xB49CFF, CACurrentMediaTime() + 2.6)
     }
 
-    /// Polaroidi fareyle taşır (ekran koordinatında: pencere kaydıkça görünüm koordinatı titremesin)
-    func dragGift(_ active: Bool) {
-        guard let gp = visits.giftPanel, active else { visits.giftDrag = nil; return }
+    /// Misafirin mesajı: yapışkan not olarak bırakılır, ✕ ile kapanana kadar kalır. Hediye de geldiyse polaroidin köşesine yapışır
+    func showNote(_ text: String, from: String, at p: CGPoint, screen: CGRect) {
+        if visits.notePanels.count >= kMaxNotes { closeNote(visits.notePanels[0]) }       // ağdan sınırsız not gelip ekranı doldurmasın
+        let np = KeyPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let host = NSHostingView(rootView: NoteView(text: text, from: from,
+                                                    onClose: { [weak self, weak np] in if let np { self?.closeNote(np) } },
+                                                    onDrag: { [weak self, weak np] active in self?.dragGift(active, np) }))
+        let size = host.fittingSize
+        np.isOpaque = false
+        np.backgroundColor = .clear
+        np.hasShadow = false
+        np.level = .statusBar
+        np.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        np.hidesOnDeactivate = false
+        np.contentView = host
+        np.setContentSize(size)
+        np.onCancel = { [weak self, weak np] in if let np { self?.closeNote(np) } }
+        let k = CGFloat(visits.notePanels.count % 5) * 16                                 // üst üste binmesin: biraz kaydır
+        var o = NSPoint(x: p.x - size.width / 2 + k, y: p.y - k)
+        if let g = visits.giftPanel?.frame { o = NSPoint(x: g.maxX - 48 + k, y: g.minY + 6 - k) }
+        o.x = max(screen.minX + 4, min(screen.maxX - size.width - 4, o.x))
+        o.y = max(screen.minY + 4, min(screen.maxY - size.height - 4, o.y))
+        np.setFrameOrigin(NSPoint(x: round(o.x), y: round(o.y)))
+        np.orderFrontRegardless()
+        visits.notePanels.append(np)
+    }
+
+    func closeNote(_ np: NSPanel) {
+        np.orderOut(nil)
+        np.contentView = nil
+        visits.notePanels.removeAll { $0 === np }
+    }
+
+    /// Polaroidi ya da notu fareyle taşır (ekran koordinatında: pencere kaydıkça görünüm koordinatı titremesin)
+    func dragGift(_ active: Bool, _ panel: NSPanel? = nil) {
+        guard let gp = panel ?? visits.giftPanel, active else { visits.giftDrag = nil; return }
         let m = NSEvent.mouseLocation
         if visits.giftDrag == nil { visits.giftDrag = (m, gp.frame.origin) }
         if let d = visits.giftDrag { gp.setFrameOrigin(NSPoint(x: d.origin.x + m.x - d.mouse.x, y: d.origin.y + m.y - d.mouse.y)) }

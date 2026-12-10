@@ -231,6 +231,62 @@ struct GiftView: View {
     }
 }
 
+/// Yapışkan notta bir satıra en çok bu kadar harf sığar; aşan söz alt satıra geçer, not uzar
+let kNoteCols = 20
+/// Ekranda en çok bu kadar not kalır; yenisi gelince en eskisi kalkar
+let kMaxNotes = 6
+/// Mesajı kelime sınırından satırlara böler (kelime satırdan uzunsa ortadan)
+func noteLines(_ text: String, cols: Int = kNoteCols) -> [String] {
+    let cs = Array(text)
+    return typingWrap(cs, cols: cols).map { String(cs[$0]).trimmingCharacters(in: .whitespaces) }
+}
+
+/// Misafirin mesajı: ekranda kalan sarı yapışkan not. Genişliği en uzun satır, yüksekliği satır sayısı kadar
+struct NoteView: View {
+    let text: String
+    let from: String
+    let onClose: () -> Void
+    var onDrag: (Bool) -> Void = { _ in }
+    @State private var shown = false
+    static let font: NSFont = {
+        let f = NSFont.systemFont(ofSize: 15, weight: .semibold)
+        return f.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 15) } ?? f
+    }()
+    var body: some View {
+        let lines = noteLines(text)
+        let w = max(96, ceil(lines.map { ($0 as NSString).size(withAttributes: [.font: Self.font]).width }.max() ?? 0))
+        VStack(alignment: .leading, spacing: 8) {
+            Text(lines.joined(separator: "\n"))
+                .font(Font(Self.font)).foregroundStyle(hex(0x3B3320))
+                .lineSpacing(1)
+                .fixedSize()
+            Text("— \(from)")
+                .font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(hex(0x3B3320, 0.55))
+                .lineLimit(1).truncationMode(.tail)
+                .frame(width: w, alignment: .trailing)
+        }
+        .frame(width: w, alignment: .leading)
+        .padding(.horizontal, 14).padding(.top, 22).padding(.bottom, 11)
+        .background(
+            LinearGradient(colors: [hex(0xFFF2A0), hex(0xFFE36E)], startPoint: .top, endPoint: .bottom)
+                .overlay(alignment: .top) { hex(0xF2C94C, 0.45).frame(height: 12) }          // yapışkan şerit
+        )
+        .overlay(alignment: .topTrailing) {
+            Button(action: onClose) {
+                Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(hex(0x3B3320, 0.35))
+            }
+            .buttonStyle(PressStyle()).help("Kapat").padding(4)
+        }
+        .shadow(color: .black.opacity(0.3), radius: 8, x: 0, y: 4)
+        .rotationEffect(.degrees(2))
+        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in onDrag(true) }.onEnded { _ in onDrag(false) })
+        .padding(18)
+        .scaleEffect(shown ? 1 : 0.3, anchor: .bottom)
+        .opacity(shown ? 1 : 0)
+        .onAppear { withAnimation(.spring(response: 0.42, dampingFraction: 0.62)) { shown = true } }
+    }
+}
+
 struct VisitView: View {
     @ObservedObject var m: VisitModel
 
