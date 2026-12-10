@@ -59,10 +59,9 @@ extension PetController {
             gs.walking = false
             if gu.once(1) {
                 gu.exitFromX = gu.x
-                if let gift = gu.gift {
-                    showGift(gift, from: gu.from, at: pt(gu.x, gu.ground + kFootPad + svgHeight(charFX(gu.s.charOverride ?? .fallback).top) + 8),
-                             screen: gu.screen)
-                }
+                let head = pt(gu.x, gu.ground + kFootPad + svgHeight(charFX(gu.s.charOverride ?? .fallback).top) + 8)
+                if let gift = gu.gift { showGift(gift, from: gu.from, at: head, screen: gu.screen) }
+                if !gu.text.isEmpty { showNote(gu.text, from: gu.from, at: head, screen: gu.screen) }
             }
             runGuestAct(gu, at: t - gu.enterT, dt: dt, now: now, hostHead: hostHead)
             gu.exitFromX = gu.x
@@ -92,7 +91,7 @@ extension PetController {
 
         gs.origin = pt(gu.x - w / 2, gu.ground + gu.lift)
         let showText = waiting || (t >= gu.enterT - 0.4 && t < gu.enterT + gu.actT + 0.4)
-        let words = gs.chibiTapTarget == nil ? gu.text : "ばか、ばか、ばか！"
+        let words = gs.chibiTapTarget == nil ? "" : "ばか、ばか、ばか！"                 // mesaj balonda değil, yapışkan notta (showNote)
         state.guest = GuestDraw(s: gs, name: gu.from, text: waiting ? "Evde yok… bekliyorum ⏳" : words, showText: showText, prop: gu.prop,
                                 spectators: gs.tantrumTime == nil ? [] : gu.spectators)
         _ = k

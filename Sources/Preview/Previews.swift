@@ -365,7 +365,7 @@ func renderPreviews(to dir: String) {
             }
         }
         gs.look = CGPoint(x: 0.9, y: 0.1)
-        host.guest = GuestDraw(s: gs, name: "Mustafa", text: act == .nah ? "Toplantıya gel!" : "Kolay gelsin 💕", showText: act != .fist)
+        host.guest = GuestDraw(s: gs, name: "Mustafa", text: "", showText: false)          // mesaj balonda gösterilmez (yapışkan not)
         let ox = host.origin.x
         savePNG(ZStack(alignment: .bottomLeading) {
             Canvas { g, size in drawScreenFx(&g, size: size, t: 1, s: host) }.frame(width: w, height: h)
@@ -477,6 +477,8 @@ func renderPreviews(to dir: String) {
         for (name, v) in [("visit_image", AnyView(VisitView(m: vm).frame(height: visitWindowSize().height))),
                           ("visit_image_empty", AnyView(VisitView(m: { let e = VisitModel(); e.shown = true; e.dropTarget = true; return e }()).frame(height: visitWindowSize().height))),
                           ("visit_gift", AnyView(GiftView(gift: .image(im), from: "Ali", dl: GiftDownload(), onOpen: {}, onSave: {}, onClose: {}))),
+                          ("visit_note", AnyView(NoteView(text: "Toplantıya gel!", from: "Ali", onClose: {}))),
+                          ("visit_note_long", AnyView(NoteView(text: "Öğle yemeğine çıkıyoruz, sen de gel; aşağıda bekliyoruz 🍕", from: "Zeynep", onClose: {}))),
                           ("visit_file", AnyView(VisitView(m: { let e = VisitModel(); e.shown = true; e.peers = vm.peers; e.selected = "a"
                               e.file = VisitFile(name: "rapor.pdf", size: 48_000); return e }()).frame(height: visitWindowSize().height))),
                           ("visit_gift_file", AnyView(GiftView(gift: .file(VisitFile(name: "rapor.pdf", size: 48_000)), from: "Ali", dl: GiftDownload(),

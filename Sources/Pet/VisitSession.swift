@@ -95,6 +95,8 @@ final class VisitSession {
     var giftPanel: NSPanel?
     var giftPlayer: AVAudioPlayer?
     var giftDrag: (mouse: NSPoint, origin: NSPoint)?
+    /// Misafirlerin bıraktığı yapışkan notlar (✕ ile kapanana kadar ekranda; en eskisi `kMaxNotes`'ta kalkar)
+    var notePanels: [NSPanel] = []
 
     init(net: VisitLink = VisitNet(), defaults: UserDefaults = .standard, clock: @escaping () -> CFTimeInterval = CACurrentMediaTime) {
         self.net = net
