@@ -365,7 +365,7 @@ func renderPreviews(to dir: String) {
             }
         }
         gs.look = CGPoint(x: 0.9, y: 0.1)
-        host.guest = GuestDraw(s: gs, name: "Mustafa", text: act == .nah ? "Toplantıya gel!" : "Kolay gelsin 💕", showText: act != .fist)
+        host.guest = GuestDraw(s: gs, name: "Mustafa", text: "", showText: false)          // mesaj balonda gösterilmez (yapışkan not)
         let ox = host.origin.x
         savePNG(ZStack(alignment: .bottomLeading) {
             Canvas { g, size in drawScreenFx(&g, size: size, t: 1, s: host) }.frame(width: w, height: h)

@@ -91,7 +91,7 @@ extension PetController {
 
         gs.origin = pt(gu.x - w / 2, gu.ground + gu.lift)
         let showText = waiting || (t >= gu.enterT - 0.4 && t < gu.enterT + gu.actT + 0.4)
-        let words = gs.chibiTapTarget == nil ? gu.text : "ばか、ばか、ばか！"
+        let words = gs.chibiTapTarget == nil ? "" : "ばか、ばか、ばか！"                 // mesaj balonda değil, yapışkan notta (showNote)
         state.guest = GuestDraw(s: gs, name: gu.from, text: waiting ? "Evde yok… bekliyorum ⏳" : words, showText: showText, prop: gu.prop,
                                 spectators: gs.tantrumTime == nil ? [] : gu.spectators)
         _ = k
