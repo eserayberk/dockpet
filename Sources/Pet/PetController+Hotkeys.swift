@@ -8,6 +8,7 @@ extension PetController {
         let now = CACurrentMediaTime()
         guard now - lastHotkeyAt > 0.25, outgoing == nil else { return }    // basılı tutunca yığılmasın; ziyaretteyken yok
         lastHotkeyAt = now
+        Analytics.track("hotkey", ["action": a.rawValue])
         if mood.sleeping { mood.wake(startle: false) }
         mood.poke()
         switch a {

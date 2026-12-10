@@ -213,13 +213,14 @@ final class PetController: NSObject {
                                                             name: Notification.Name("local.dockpet.mood"), object: nil,
                                                             suspensionBehavior: .deliverImmediately)
         settings.onEffects = { [weak self] in self?.toggleEffects(); self?.syncSettings() }
+        settings.onStats = { [weak self] in Analytics.enabled.toggle(); self?.syncSettings() }
         settings.onAutostart = { [weak self] in
             guard let self else { return }
             self.setAutoStart(!self.state.autoOn)
             self.syncSettings()
         }
-        settings.onJump = { [weak self] in self?.jump() }
-        settings.onChomp = { [weak self] in self?.chomp(CACurrentMediaTime()) }
+        settings.onJump = { [weak self] in Analytics.track("button", ["name": "jump"]); self?.jump() }
+        settings.onChomp = { [weak self] in Analytics.track("button", ["name": "chomp"]); self?.chomp(CACurrentMediaTime()) }
         settings.onHide = { [weak self] in self?.toggleHidden() }
         settings.onClose = { [weak self] in self?.closeSettings() }
         settings.onSize = { [weak self] in self?.setPetSize($0) }
@@ -233,17 +234,18 @@ final class PetController: NSObject {
         claude.refreshStatus()
         chatModel.onSend = { [weak self] in self?.sendChat($0) }
         chatModel.onSuggestion = { [weak self] in self?.chatSuggestion($0) }
-        chatModel.onStop = { [weak self] in self?.chatProcess?.terminate() }
+        chatModel.onStop = { [weak self] in Analytics.track("chat_stop"); self?.chatProcess?.terminate() }
         chatModel.onNew = { [weak self] in
+            Analytics.track("chat_new")
             self?.chatProcess?.terminate()
             self?.chatModel.messages = []
             self?.chatModel.busy = false
         }
         chatModel.onClose = { [weak self] in self?.closeChat() }
-        chatModel.onLogin = { [weak self] in self?.claude.openLogin() }
+        chatModel.onLogin = { [weak self] in Analytics.track("claude_login"); self?.claude.openLogin() }
         chatModel.onCycleModel = { [weak self] in self?.cycleClaudeModel() }
         settings.onClaudeModel = { [weak self] in self?.cycleClaudeModel() }
-        settings.onClaudeLogin = { [weak self] in self?.claude.openLogin() }
+        settings.onClaudeLogin = { [weak self] in Analytics.track("claude_login"); self?.claude.openLogin() }
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(youtubeEvent(_:)),
                                                             name: Notification.Name("local.dockpet.youtube"), object: nil,
                                                             suspensionBehavior: .deliverImmediately)
@@ -292,22 +294,24 @@ final class PetController: NSObject {
         }
         clipStore.onNew = { [weak self] in
             guard let self else { return }
+            Analytics.count("clip_new")
             self.brainSwallow()
             self.fetchYouTubeTitles()
             // YouTube linki kopyalandıysa özetlemeyi teklif et
             if let t = self.clipStore.items.first?.text.trimmingCharacters(in: .whitespacesAndNewlines),
                !t.contains(" "), let u = URL(string: t), YouTube.isYouTube(u), AgyCLI.shared.path != nil {
+                Analytics.count("youtube_offer")
                 self.pendingYouTube = (u, CACurrentMediaTime() + 12)
                 self.brainV -= 200
             }
         }
         clipModel.onCopy = { [weak self] in self?.copyFromHistory($0) }
-        clipModel.onDelete = { [weak self] in self?.clipStore.remove($0) }
+        clipModel.onDelete = { [weak self] in Analytics.track("clip_delete"); self?.clipStore.remove($0) }
         clipModel.onSummarize = { [weak self] item in
             guard let u = URL(string: item.text.trimmingCharacters(in: .whitespacesAndNewlines)), YouTube.isYouTube(u) else { return }
             self?.eatYouTube(u)       // pano paneli kapanır, özet paneli açılır
         }
-        clipModel.onClear = { [weak self] in self?.clipStore.clear() }
+        clipModel.onClear = { [weak self] in Analytics.track("clip_clear"); self?.clipStore.clear() }
         clipModel.onClose = { [weak self] in self?.closeClipboard() }
         popups.pollClipboard { [weak self] in self?.clipStore.poll() }
 
@@ -315,12 +319,13 @@ final class PetController: NSObject {
         dropModel.onSend = { [weak self] in self?.sendDropped(to: $0) }
         dropModel.onCopyText = { [weak self] in
             guard let self, let t = self.dropModel.resultText else { return }
+            Analytics.track("drop_result", ["action": "copy"])
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(t, forType: .string)
             self.dropModel.copied = true
         }
         dropModel.onSaveText = { [weak self] in self?.saveDropText() }
-        dropModel.onReveal = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
+        dropModel.onReveal = { Analytics.track("drop_result", ["action": "reveal"]); NSWorkspace.shared.activateFileViewerSelecting([$0]) }
         dropModel.onClose = { [weak self] in self?.closeDrop() }
 
         // kare ekran tazelemesine bağlı: hareket her karede bir adım ilerler (60 Hz zamanlayıcı 120 Hz ekranda düzensiz adım atıyordu)

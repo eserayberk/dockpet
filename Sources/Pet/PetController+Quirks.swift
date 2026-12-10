@@ -16,6 +16,7 @@ extension PetController: QuirkHost {
     func quirkCue(_ c: QuirkCue, now: CFTimeInterval) {
         switch c {
         case .start(let a):
+            Analytics.count("quirk")
             if body.walkingNow { saveX() }
             body.walkingNow = false
             state.walking = false

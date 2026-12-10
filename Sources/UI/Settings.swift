@@ -17,6 +17,7 @@ final class SettingsModel: ObservableObject {
     @Published var windows = false
     @Published var voice = false
     @Published var windowPush = false
+    @Published var stats = true
     @Published var axTrusted = false
     @Published var hotkeys: [HotkeyRowData] = []
     var previewNoScroll = false                // önizleme: ImageRenderer ScrollView içeriğini çizemez
@@ -48,6 +49,7 @@ final class SettingsModel: ObservableObject {
     var onHotkeyReset: () -> Void = {}
     var onCharacter: (CharKind) -> Void = { _ in }
     var onAutostart: () -> Void = {}
+    var onStats: () -> Void = {}
     var onClip: () -> Void = {}
     var onClaude: () -> Void = {}
     var onRemToggle: (ReminderKind) -> Void = { _ in }
@@ -174,6 +176,7 @@ struct SettingsView: View {
             ForEach(SettingsTab.allCases, id: \.self) { t in
                 TabButton(tab: t, selected: m.tab == t, ns: tabNS) {
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { m.tab = t }
+                    Analytics.track("settings_tab", ["tab": t.rawValue])
                 }
             }
         }
@@ -207,6 +210,8 @@ struct SettingsView: View {
                       isOn: m.windowPush && m.axTrusted, index: 8, shown: m.shown, action: m.onWindowPush)
             ToggleRow(icon: "sunrise.fill", title: "Açılışta başlat", subtitle: "Bilgisayar açılınca gelir",
                       isOn: m.autostart, index: 9, shown: m.shown, action: m.onAutostart)
+            ToggleRow(icon: "chart.bar.fill", title: "Kullanım istatistiği", subtitle: "Anonim, ad ve metin gitmez",
+                      isOn: m.stats, index: 10, shown: m.shown, action: m.onStats)
             UpdateRow(m: m)
         }
     }

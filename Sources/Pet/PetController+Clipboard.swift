@@ -29,6 +29,7 @@ extension PetController {
     func closeClipboard() { popups.close(.clipboard) }
 
     func copyFromHistory(_ item: ClipItem) {
+        Analytics.track("clip_copy")
         clipStore.copy(item)
         clipModel.copiedID = clipStore.items.first?.id
         chomp(CACurrentMediaTime())

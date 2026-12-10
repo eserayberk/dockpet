@@ -30,6 +30,7 @@ extension PetController: ReminderHost {
     }
 
     func reminderDidStart(_ k: ReminderKind) {
+        Analytics.count("reminder_\(k.rawValue)")
         body.walkingNow = false
         state.walking = false
         brainV -= 260
@@ -40,6 +41,7 @@ extension PetController: ReminderHost {
 
     func reminderDidEnd(_ k: ReminderKind, done: Bool, waterToday: Int) {
         guard done else { return }
+        Analytics.count("reminder_\(k.rawValue)_done")
         let now = CACurrentMediaTime()
         switch k {
         case .water:

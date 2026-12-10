@@ -16,6 +16,7 @@ extension PetController {
 
     func openMenu() {
         guard !menuIsOpen, !state.dragging else { return }
+        Analytics.count("menu")
         closeClipboard()
         closeDrop()
         menuIsOpen = true

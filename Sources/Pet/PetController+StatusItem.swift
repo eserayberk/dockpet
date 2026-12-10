@@ -19,6 +19,7 @@ extension PetController {
 
     @objc func toggleHidden() {
         petHidden.toggle()
+        Analytics.track("hide", ["hidden": petHidden])
         hideItem?.title = petHidden ? "Göster" : "Gizle"
         guard petHidden else { panel.orderFrontRegardless(); return }
         popups.dismiss(); closeMenu()
@@ -43,12 +44,14 @@ extension PetController {
         switch settings.update {
         case .checking, .installing: return
         case .available(let r):
+            Analytics.track("update", ["action": "install"])
             guard Updater.canInstall else { settings.update = .failed("Uygulamalar klasöründe değil"); return }
             settings.update = .installing
             Task { @MainActor in
                 if await Updater.install(r) { quit() } else { settings.update = .failed("Kurulamadı, tekrar dene") }
             }
         default:
+            Analytics.track("update", ["action": "check"])
             settings.update = .checking
             Task { @MainActor in
                 do { settings.update = try await Updater.latest().map { .available($0) } ?? .upToDate }

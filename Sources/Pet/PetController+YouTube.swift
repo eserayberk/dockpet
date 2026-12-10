@@ -26,6 +26,7 @@ extension PetController {
 
     func eatYouTube(_ url: URL) {
         guard dropModel.busy == nil else { brainV -= 120; return }
+        Analytics.track("youtube")
         if let e = SummaryCache.shared.get(url) {                  // daha önce özetlendiyse hemen göster
             closeMenu()
             dropModel.reset([url])

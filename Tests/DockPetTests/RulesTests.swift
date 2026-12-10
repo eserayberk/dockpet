@@ -87,4 +87,17 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(visitBuildProblem(from: "1.13-dev", to: "1.13"), "Geliştirme sürümüyle yalnız geliştirme sürümleri ziyaret edilebilir")
         XCTAssertNotNil(visitBuildProblem(from: "1.13", to: nil))
     }
+
+    func testAnalyticsStaysOffOutsideTheApp() {
+        XCTAssertFalse(Analytics.on, "yalnız AppDelegate açar: testler, --render ve check.sh olay göndermez")
+    }
+
+    func testAnalyticsPayloadIsJSON() throws {
+        let snap: [String: AnyHashable] = ["walk": true, "size": 1.25, "hotkeys_off": 2, "claude_model": "Sonnet"]
+        let data = try XCTUnwrap(Analytics.payload("active", snap.mapValues(\.base), id: "test"), "ayar görüntüsü JSON'a çevrilmeli")
+        let props = try XCTUnwrap((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["properties"] as? [String: Any])
+        XCTAssertEqual(props["walk"] as? Bool, true)
+        XCTAssertEqual(props["size"] as? Double, 1.25)
+        XCTAssertNotNil(props["$app_version"])
+    }
 }
