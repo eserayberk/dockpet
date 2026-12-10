@@ -5,6 +5,7 @@ extension PetController: MoodHost {
 
     func setCharacter(_ k: CharKind) {
         guard k != gChar else { return }
+        Analytics.track("character", ["to": k.rawValue])      // "char" alanı eskisi
         gChar = k
         UserDefaults.standard.set(k.rawValue, forKey: "character")
         state.particles.removeAll()
@@ -37,6 +38,7 @@ extension PetController: MoodHost {
     func moodCue(_ c: MoodCue, now: CFTimeInterval) {
         switch c {
         case .sleep:
+            Analytics.count("sleep")
             if body.walkingNow { saveX() }
             body.walkingNow = false
             state.walking = false

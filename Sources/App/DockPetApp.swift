@@ -15,12 +15,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var updateTimer: Timer?
     func applicationDidFinishLaunching(_ notification: Notification) {
         closeOtherCopies()
+        Analytics.on = true
         controller = PetController()
         if CommandLine.arguments.contains("--open-settings") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.controller?.openSettings() }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.checkUpdate() }
-        updateTimer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { [weak self] _ in self?.checkUpdate() }
+        // 30 sn sonra ve 30 dakikada bir: istatistik (Claude'un giriş durumu arka planda okunur, o zamana belli olur) ve güncelleme
+        let periodic = { [weak self] in
+            self?.controller?.syncSettings()
+            Analytics.tick()
+            self?.checkUpdate()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: periodic)
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { _ in periodic() }
     }
 
     /// Aynı uygulamanın başka bir kopyası açıksa (ör. açılışta başlayan eski sürüm) kapatır: ekranda iki pet olmaz,

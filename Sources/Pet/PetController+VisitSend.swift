@@ -30,6 +30,7 @@ extension PetController: VisitHost {
             temper.endGesture()
             endAct()
         case .unreachable:
+            Analytics.track("visit_fail")
             brainV -= 120
         case .bombPassed:
             bombGame.pass(); state.bomb = nil; temper.endGesture()
@@ -307,7 +308,10 @@ extension PetController {
         case .youtube(let id):
             onSave = { NSWorkspace.shared.open(URL(string: "https://www.youtube.com/watch?v=\(id)")!) }   // ⬇︎ yerine: YouTube'da aç
         }
-        let view = GiftView(gift: gift, from: from, dl: dl, onOpen: onOpen, onSave: onSave,
+        let open = onOpen, save = onSave
+        let view = GiftView(gift: gift, from: from, dl: dl,
+                            onOpen: { Analytics.track("gift", ["action": "open", "kind": gift.kind]); open() },
+                            onSave: save.map { s in { Analytics.track("gift", ["action": "save", "kind": gift.kind]); s() } },
                             onClose: { [weak self] in self?.closeGift() },
                             onDrag: { [weak self] active in self?.dragGift(active) })
         let host = NSHostingView(rootView: view)

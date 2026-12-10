@@ -82,6 +82,7 @@ extension PetController: WindowGamesHost {
     }
 
     func winGameDidEnd(_ g: WinGame) {
+        Analytics.count("window_\(g.kind)")
         if panel.level != .statusBar {                                   // saklanırken pencerenin arkasındaydı
             panel.level = .statusBar
             if panel.isVisible && !petHidden { panel.orderFrontRegardless() }

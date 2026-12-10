@@ -17,6 +17,7 @@ extension PetController {
 
     func eat(_ urls: [URL]) {
         guard dropModel.busy == nil else { brainV -= 120; return }   // hâlâ çiğniyor
+        Analytics.track("drop", ["files": urls.count, "ext": urls.first?.pathExtension.lowercased() ?? ""])
         soothe(0.5)                                                 // karnı doyunca yatışır
         closeMenu()
         dropModel.reset(urls)                                       // açık başka panel openDrop'ta kapanır
@@ -57,6 +58,7 @@ extension PetController {
     }
 
     func runDrop(_ a: DropAction) {
+        Analytics.track("drop_action", ["action": "\(a)"])
         if a == .send { dropModel.picking = true; return }
         guard dropModel.busy == nil, let first = dropModel.files.first else { return }
         let all = dropModel.files
@@ -169,6 +171,7 @@ extension PetController {
 
     func saveDropText() {
         guard let t = dropModel.resultText, let first = dropModel.files.first else { return }
+        Analytics.track("drop_result", ["action": "save"])
         let isSummary = dropModel.resultTitle == "Özet" || dropModel.resultTitle == "Video özeti"
         var base = first
         if !first.isFileURL {

@@ -30,6 +30,11 @@ extension PetController: ReactionHost {
 
     func reactionCue(_ c: ReactionCue, now: CFTimeInterval) {
         switch c {
+        case .beat: break                                            // her vuruşta gelir: sayılmaz
+        case .lowBattery: Analytics.count("reaction_lowBattery")
+        default: Analytics.count("reaction_\(c)")
+        }
+        switch c {
         case .screenshot:
             beginReaction(look: CGPoint(x: 0, y: -0.2), mouth: 1.2, for: 1.8)
             poseUntil = now + 1.8

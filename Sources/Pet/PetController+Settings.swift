@@ -54,6 +54,18 @@ extension PetController {
         let auto = AutoStart.isOn
         state.autoOn = auto
         if settings.autostart != auto { settings.autostart = auto }
+        if settings.stats != Analytics.enabled { settings.stats = Analytics.enabled }
+        var snap: [String: AnyHashable] = [
+            "hidden": petHidden, "walk": walkMode, "effects": effects, "size": (Double(gSize) * 100).rounded() / 100, "mood": mood.on,
+            "react": reactions.on, "rude": temper.rudeOn, "voice": voiceOn, "visitors": visits.visitorsOn,
+            "windows": windows.on, "window_push": windows.pushReal && trusted, "autostart": auto, "clipboard": clipStore.enabled,
+            "claude_hooks": hooks, "claude_cli": claude.ready, "agy": AgyCLI.shared.path != nil, "ytdlp": AgyCLI.shared.ytdlp != nil, "klipy": Klipy.key != nil,
+            "hotkeys_off": hc.off.count, "hotkeys_custom": hc.combos.filter { $0.value != $0.key.defaultCombo }.count,
+            "claude_model": claude.modelName, "visit_blocked": visits.blocked.count, "visit_ips": UserDefaults.standard.stringArray(forKey: "visitManual")?.count ?? 0,
+        ]
+        for (k, on) in reminders.store.on { snap["rem_\(k.rawValue)"] = on }
+        for (k, min) in reminders.store.minutes { snap["rem_\(k.rawValue)_min"] = min }
+        Analytics.settings(snap)
     }
 
     func openSettings() {

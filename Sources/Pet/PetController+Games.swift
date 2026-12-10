@@ -9,6 +9,7 @@ extension PetController {
         gamesModel.onClose = { [weak self] in self?.popups.close(.games) }
         gamesModel.onPick = { [weak self] g in
             guard let self else { return }
+            Analytics.track("game", ["game": "\(g)"])
             self.popups.close(.games)
             if g == .typing { self.basket.stop(); self.openTyping(); return }
             self.basket.start(g, near: self.petFrame)                 // açık başka oyun kapanır
@@ -181,6 +182,7 @@ extension PetController: BasketHost {
             front.orderFrontRegardless()
             infoFlash("Basketbol! Topu potaya at 🏀", 0xFF8A3D, now + 2.4)
         case .stopped(let points):
+            Analytics.track("game_end", ["game": "\(basket.game)"])
             basketPanels.forEach { $0.orderOut(nil) }
             state.balloons = []
             state.balloonHUD = nil
@@ -189,6 +191,7 @@ extension PetController: BasketHost {
                 burst(.spark, at: p, count: 10, speed: 40...130, life: 0.3...0.6, size: 3...5, colors: [0xFF8A3D, 0xFFB547, 0xFFF3A0], wide: true)
             }
         case .score(let at, let score):
+            Analytics.count("basket_score")
             burst(.spark, at: pt(at.x, at.y - 20 * basket.k), count: 12, speed: 60...160, life: 0.4...0.8, size: 3...5,
                   colors: [0xFFB547, 0xFF8A3D, 0xFFF3A0], up: true, wide: true)
             if outgoing == nil && !state.dragging {
@@ -216,6 +219,7 @@ extension PetController: BasketHost {
             wideGlyph("+\(points)", at: at, color: 0xFFB547, size: 16 * basket.k, v: CGVector(dx: 0, dy: 60), life: 0.8)
             if outgoing == nil && !state.dragging && points > 1 { brainV -= 120; sqV += 0.5 }
         case .roundOver(let score, let best, let record):
+            Analytics.track("game_round", ["game": "balloons", "score": score, "record": record])
             guard outgoing == nil, !state.dragging else { return }
             if record {
                 brainV -= 300; sqV += 1.6; headV -= 90
@@ -224,6 +228,7 @@ extension PetController: BasketHost {
                 infoFlash("Süre bitti! \(score) · rekor \(best)", 0xFF8A3D, now + 2.4)
             }
         case .miss(let count, let best, let record):
+            Analytics.track("game_round", ["game": "juggle", "score": count, "record": record])
             guard outgoing == nil, !state.dragging else { return }
             if record {
                 brainV -= 300; sqV += 1.6; headV -= 90
@@ -247,7 +252,8 @@ extension PetController: TypeRunnerHost {
             if done % 10 == 0 { brainV -= 240; sqV += 1.2 }
         case .wrong:
             sqV += 0.4
-        case .over:
+        case .over(let time, let words, _, let record):
+            Analytics.track("game_round", ["game": "typing", "score": words, "seconds": Int(time), "record": record])
             dizzyUntil = now + 2.4
             sqV += 2; headV += 150; brainV -= 300
         }

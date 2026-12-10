@@ -18,6 +18,7 @@ extension PetController {
             return
         }
         guard claude.ready, !chatModel.busy else { return }
+        Analytics.track("chat")
         let history = chatModel.messages.filter { !$0.error && !$0.text.isEmpty }.suffix(12)
         chatModel.messages.append(ChatMsg(user: true, text: display ?? text))
         let reply = ChatMsg(user: false, text: "")
@@ -56,6 +57,7 @@ extension PetController {
     }
 
     func chatSuggestion(_ s: String) {
+        Analytics.track("chat_suggestion", ["text": s])                 // sabit öneri etiketi, kullanıcı metni değil
         let clip = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         switch s {
         case "Panodakini özetle", "Panodakini İngilizceye çevir":

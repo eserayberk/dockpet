@@ -64,6 +64,7 @@ extension PetController: BombHost {
 
     /// Süre doldu: büyük patlama, yüz is olur, başı döner
     func bombExploded(side bombSide: CGFloat, now: CFTimeInterval) {
+        Analytics.count("bomb_explode")
         let c = world(455 + bombSide * 230, 300), k = max(0.6, gSize)
         state.bomb = nil
         temper.endGesture()

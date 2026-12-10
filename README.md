@@ -26,6 +26,8 @@ Hazır paket: [son sürümün DMG'si](https://github.com/quaxel/dockpet/releases
 
 Kurulduktan sonra DockPet kendini günceller: açılıştan 30 sn sonra ve 30 dakikada bir GitHub'daki son release'e bakar, daha yeni bir sürüm varsa indirip kurar ve yeniden başlar.
 
+DockPet anonim kullanım istatistiği gönderir (PostHog): rastgele bir kimlik, sürüm, seçili karakter, ayarlar, hangi özelliğin ne kadar kullanıldığı, oyun skorları ve bırakılan dosyanın uzantısı. Ad, yazılan metin, dosya içeriği ve IP gitmez. **Ayarlar › Genel › Kullanım istatistiği**'nden kapatılır.
+
 ## Derleme
 
 ```bash

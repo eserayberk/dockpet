@@ -4,7 +4,10 @@ extension PetController: AngerHost {
     // MARK: Öfke (kademeler, nöbet, okşama ve el hareketleri AngerEngine'de; burada görsel etkileri)
 
     /// Öfkeyi artırır; kademe atlayınca söylenir, 1'e ulaşınca patlar (ziyaret hareketleri ve karakterler de çağırır)
-    func addAnger(_ amount: CGFloat, reason: AngerReason) { temper.add(amount, reason: reason) }
+    func addAnger(_ amount: CGFloat, reason: AngerReason) {
+        if reason == .thrown { Analytics.count("throw") }       // yalnız sert fırlatma (hız > 500) buraya gelir
+        temper.add(amount, reason: reason)
+    }
 
     /// Yatıştırır (okşama, yemek)
     func soothe(_ amount: CGFloat) { temper.soothe(amount) }
@@ -23,6 +26,7 @@ extension PetController: AngerHost {
             endAct()
             brainV -= 260; headV -= 120; sqV += 1.2
         case .rage:
+            Analytics.count("rage")
             endAct()
             sqV -= 2; headV -= 200; brainV -= 400
             burst(.spark, at: world(455, 330), count: 14, speed: 120...300, life: 0.5...0.9, size: 3.5...6,

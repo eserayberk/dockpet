@@ -32,6 +32,7 @@ extension PetController: PetBodyHost {
     func bodyCue(_ c: BodyCue, now: CFTimeInterval) {
         switch c {
         case .grabbed:
+            Analytics.count("drag")
             temper.shake(nil)
             chompStart = nil
         case .shaken(let sgn):
@@ -96,6 +97,7 @@ extension PetController: PetBodyHost {
             return
         }
         if !claudeWaiting.isEmpty { claudeWaiting.removeAll() }   // "gördüm" — el sallamayı bırak
+        Analytics.count("poke")
         jump()
         temper.pokeAnger()
     }

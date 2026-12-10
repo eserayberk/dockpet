@@ -13,6 +13,7 @@ extension PetController: PopupHost {
     func popupScreen(for f: NSRect) -> CGRect { body.currentScreen(for: f).visible }
 
     func popupWillOpen(_ k: PopupKind) {
+        Analytics.track("panel", ["panel": "\(k)"])
         body.walkingNow = false
         state.walking = false
     }

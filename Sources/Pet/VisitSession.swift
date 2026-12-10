@@ -139,6 +139,8 @@ final class VisitSession {
                            fport: net.port, peek: file?.peek, yt: yt,
                            snd: model.audio?.data, sname: model.audio?.name)
         let carrying = model.hasAttachment
+        Analytics.track("visit", ["act": act.rawValue, "self": peer.isSelf, "text": msg.text != nil, "gif": msg.gif != nil,
+                                  "image": msg.img != nil, "file": msg.fname != nil, "youtube": msg.yt != nil, "sound": msg.snd != nil])
         let who = peer.isSelf ? "Bu Mac" : peer.name
         model.sending = true
         model.status = (carrying ? "\(who) hediye götürülüyor… 🎁" : "\(who) bağlanıyor…", false)
@@ -273,6 +275,8 @@ final class VisitSession {
         let g = Guest(act: act, from: from, text: VisitNames.clean(m.text ?? "", max: 60), hostX: homeMidX,
                       ground: h.visitGround(scr), screen: scr, delay: m.delay ?? 0, char: visitor, shakeOnly: shakeOnly, gift: gift, now: now)
         guest = g
+        Analytics.track("visit_in", ["act": act.rawValue, "from_char": visitor.rawValue, "text": !g.text.isEmpty,
+                                     "gif": gifURL != nil, "gift": gift?.kind ?? "none"])
         if let u = gifURL {
             // KLIPY GIF'i doğrudan KLIPY'den yüklenir; misafir hareketine başlamadan gelirse o bırakır, sonra gelirse hemen gösterilir
             loadGIF(u) { [weak self, weak g] d in

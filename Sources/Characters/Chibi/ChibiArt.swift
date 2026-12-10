@@ -104,7 +104,7 @@ func drawChibi(_ g: inout GraphicsContext, size: CGSize, t: Double, s: PetState)
         let wave = !panic && s.waving && side > 0
         let fist = !panic && (s.rage > 0.05 || (s.stomping && side > 0))
         var deg = sin(t * 2.4) * 3 * (1 - sl) - sl * 7
-        if panic { deg = s.grab == nil ? 72 + sin(t * 14 + side) * 21 : s.hangLimb * side + sin(t * 14 + side) * 8 }
+        if panic { let w = sin(t * 14 + side); deg = s.grab == nil ? 72 + w * 21 : s.hangLimb * side + w * 8 }
         else if fist { deg = 128 + sin(t * 24 + side) * 12 }
         else if wave { deg = 122 + sin(t * 9) * 10 }
         else if s.posing { deg = 104 }

@@ -18,6 +18,7 @@ extension PetController {
             let isNew = claudeWaiting[sid] == nil
             claudeWaiting[sid] = ClaudeWait(project: project, idle: idle, since: claudeWaiting[sid]?.since ?? now)
             if isNew {
+                Analytics.count("claude_wait")
                 // dikkat çek: küçük zıplama ve beyin sıçraması
                 brainV -= 260
                 headV -= 90
@@ -26,6 +27,7 @@ extension PetController {
         case "UserPromptSubmit", "PostToolUse":
             claudeWaiting[sid] = nil
         case "Stop":
+            Analytics.count("claude_done")
             claudeWaiting[sid] = nil
             claudeDone = ("Claude bitti ✓ · " + project, now + 6)
             if !state.airborne && !state.dragging { jump() }
