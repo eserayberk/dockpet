@@ -30,6 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateTimer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { _ in periodic() }
     }
 
+    func applicationWillTerminate(_ notification: Notification) { Analytics.finish() }
+
     /// Aynı uygulamanın başka bir kopyası açıksa (ör. açılışta başlayan eski sürüm) kapatır: ekranda iki pet olmaz,
     /// ziyaret portunu eski kod tutmaz (eski kopya gelen Aira'yı zombi çiziyordu). En yeni açılan kalır.
     func closeOtherCopies() {

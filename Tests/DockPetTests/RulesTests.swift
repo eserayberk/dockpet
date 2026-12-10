@@ -92,10 +92,20 @@ final class RulesTests: XCTestCase {
         XCTAssertFalse(Analytics.on, "yalnız AppDelegate açar: testler, --render ve check.sh olay göndermez")
     }
 
-    func testAnalyticsPayloadIsJSON() throws {
+    /// Olaylar tek istekte gider: her biri kendi zamanıyla; JSON'a çevrilemeyen olay düşer, gerisini bozmaz
+    func testAnalyticsBatchIsJSON() throws {
         let snap: [String: AnyHashable] = ["walk": true, "size": 1.25, "hotkeys_off": 2, "claude_model": "Sonnet"]
-        let data = try XCTUnwrap(Analytics.payload("active", snap.mapValues(\.base), id: "test"), "ayar görüntüsü JSON'a çevrilmeli")
-        let props = try XCTUnwrap((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["properties"] as? [String: Any])
+        let at = Date(timeIntervalSince1970: 1_800_000_000)
+        let active = try XCTUnwrap(Analytics.entry("active", snap.mapValues(\.base), id: "test", at: at), "ayar görüntüsü JSON'a çevrilmeli")
+        XCTAssertNil(Analytics.entry("bozuk", ["x": Date()], id: "test"), "JSON'a çevrilemeyen alan")
+        let data = try XCTUnwrap(Analytics.batch([active, try XCTUnwrap(Analytics.entry("panel", ["panel": "chat"], id: "test"))]))
+        let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNotNil(body["api_key"])
+        let events = try XCTUnwrap(body["batch"] as? [[String: Any]])
+        XCTAssertEqual(events.map { $0["event"] as? String }, ["active", "panel"])
+        XCTAssertEqual(events[0]["distinct_id"] as? String, "test")
+        XCTAssertEqual(events[0]["timestamp"] as? String, "2027-01-15T08:00:00.000Z", "gönderildiği değil, yaşandığı zaman")
+        let props = try XCTUnwrap(events[0]["properties"] as? [String: Any])
         XCTAssertEqual(props["walk"] as? Bool, true)
         XCTAssertEqual(props["size"] as? Double, 1.25)
         XCTAssertNotNil(props["$app_version"])
